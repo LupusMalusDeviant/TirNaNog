@@ -127,7 +127,8 @@ tirnanog new --profile <id>     # startet eine Sitzung mit dem Profil
   OpenCode Chat Completions. AGY lässt sich an keine Quelle binden, Codex nicht an Strata.
 - Abgelehnt wird beim Anlegen, mit einem Satz warum: Schalter und Unterbefehle, die ohne Terminal starten;
   Schalter, die die Zustimmung überspringen (`--dangerously-…`, `--yolo`, `--auto`,
-  `--permission-mode bypassPermissions`, `-a never`); ein Anfangstext; `--model` in den Argumenten (das
+  `--permission-mode bypassPermissions`, `-a never`); Schalter für Konfiguration (`-c`, `--config`,
+  `--settings` – die setzt der Hub selbst); ein Anfangstext; `--model` in den Argumenten (das
   Modell hat sein eigenes Feld); Variablen mit Zugangsdaten und solche, die die CLI umlenken
   (`…_BASE_URL`, `CLAUDE_CODE_USE_…`, `OPENCODE_CONFIG…`). Eine Variable entfernen geht immer.
 - Keine Sitzung bekommt eine Schlüsselvariable, gleich mit welchem Profil; was entfernt wurde, steht als

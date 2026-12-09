@@ -78,8 +78,9 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
     Schritt 20. Die Ansicht „Profile" ist nach der gewählten Variante A gebaut (Liste und Seite, Dialog zum
     Anlegen, Bearbeiten und Kopieren, Löschen mit Rückfrage) und an einem Probedienst geprüft: angelegt,
     geändert, kopiert und gelöscht über die Oberfläche, abgelehnte Eingaben mit Grund, ein nicht startbares
-    Profil, ein Profil mit laufender Sitzung (ein reines PowerShell-Terminal). Offen: die Nachträge N25 bis
-    N42 und die Fragen F1 bis F3 in Vertrag 0004 und die Abnahme am Bildschirm (Prüfliste unten).
+    Profil, ein Profil mit laufender Sitzung (ein reines PowerShell-Terminal). Die Nachträge N25 bis
+    N43 in Vertrag 0004 sind am 2026-12-09 abgenommen, F1 und F2 mit a) entschieden. Offen: die Proben am
+    Bildschirm (Prüfliste unten) und F3 (Schritt 20).
 20. [braucht Nutzer/Unreal/Hardware] Abnahme: je eine Sitzung „OpenCode mit Ollama" und „Claude Code mit
     Strata" auf diesem Rechner.
 
@@ -211,10 +212,10 @@ der Ansicht „Quellen" (links in der Leiste): dort mit den Knöpfen „Starten"
 
 1. [erledigt am 2026-12-09] Variante A der Ansicht „Profile" gewählt (Liste und Seite, wie „Projekte" und
    „Quellen").
-2. Nachträge N25 bis N42 in Vertrag 0004 lesen und abnehmen oder ändern lassen.
-3. Die Fragen F1 bis F3 dort entscheiden: welche Betriebsarten ein Profil nennen darf, was mit
-   Konfigurationsschaltern (`-c`, `--settings`) geschieht, und ob Claude Code weitere Modellvariablen
-   braucht (das zeigt erst Schritt 20).
+2. [erledigt am 2026-12-09] Nachträge N25 bis N42 in Vertrag 0004 abgenommen.
+3. [erledigt am 2026-12-09] F1 a): die Betriebsarten bleiben erlaubt. F2 a): `-c`, `--config` und
+   `--settings` sind in den Argumenten eines Profils abgelehnt (Nachtrag N43, gebaut). F3 – ob Claude Code
+   weitere Modellvariablen braucht – zeigt erst Schritt 20.
 4. Vorher `scripts\publish.ps1`. `dist\tirnanog.exe profile ls`: die fünf eingebauten Profile, vier davon
    mit „dein Abo", die Shell mit „lokal"; in der Spalte START „bereit" oder „nein:" mit dem Grund.
 5. In der Ansicht „Profile" (links in der Leiste) mit „+ Profil" ein Profil „Claude Code mit Ollama"

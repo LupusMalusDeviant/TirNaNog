@@ -41,6 +41,14 @@ public static class ProfileRules
         ("-a", "never"),
     ];
 
+    /// <summary>
+    /// Schalter, mit denen eine CLI ihre Konfiguration für den Start bekommt (Vertrag 0004, F2 a). Darüber
+    /// ließe sich abschalten, wann sie fragt (<c>-c approval_policy="never"</c>), oder die Bindung an die
+    /// Quelle umlenken; der Adapter setzt sie selbst. <c>-c</c> heißt bei Claude Code „letzte Unterhaltung
+    /// fortsetzen": auch das gehört nicht in ein Profil, das Fortsetzen macht der Hub.
+    /// </summary>
+    public static IReadOnlyList<string> ConfigSwitches { get; } = ["-c", "--config", "--settings"];
+
     /// <summary>Schalter, die einen Anfangstext mitgeben; der ginge ohne Tastendruck als Zug ab.</summary>
     public static IReadOnlyList<string> PromptSwitches { get; } = ["-i", "--prompt-interactive"];
 
@@ -86,7 +94,7 @@ public static class ProfileRules
 
     /// <summary>
     /// Prüft die Argumente eines Profils (Regel 22): kein Headless-Schalter und kein Headless-Unterbefehl,
-    /// kein Schalter, der die Zustimmung überspringt, kein Anfangstext und kein Modell. Liefert den Grund
+    /// kein Schalter, der die Zustimmung überspringt, keine Konfiguration, kein Anfangstext und kein Modell. Liefert den Grund
     /// für das erste Argument, das nicht geht, sonst null.
     /// </summary>
     public static string? ArgumentProblem(IReadOnlyList<string> arguments)
@@ -149,6 +157,12 @@ public static class ProfileRules
             if (value is not null && ConsentValues.Any(c => c.Switch == name && c.Value == value))
             {
                 return $"{name} {value} überspringt deine Zustimmung. Das geht in keinem Profil.";
+            }
+
+            if (ConfigSwitches.Contains(name, StringComparer.Ordinal))
+            {
+                return $"{name} reicht der CLI eine Konfiguration durch; damit ließe sich abschalten, wann sie fragt. "
+                    + "Die Konfiguration für den Start setzt der Hub selbst.";
             }
 
             if (ModelSwitches.Contains(name, StringComparer.Ordinal))

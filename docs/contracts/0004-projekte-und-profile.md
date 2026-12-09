@@ -2,8 +2,9 @@
 
 Status: **Abgenommen** · 2026-12-09 · E1 bis E5 entschieden, jeweils a) · Nachträge N1 bis N10 aus dem Bau
 von Schritt 17 und Befund B1 bis B7 zur Bindung je CLI abgenommen am 2026-12-09 (B7 in der Fassung a) ·
-Nachträge N11 bis N24 aus dem Bau von Schritt 18 abgenommen am 2026-12-09 · **Nachträge N25 bis N42 und die
-Fragen F1 bis F3 aus dem Bau von Schritt 19 zur Abnahme offen**
+Nachträge N11 bis N24 aus dem Bau von Schritt 18 abgenommen am 2026-12-09 · Nachträge N25 bis N43 aus dem
+Bau von Schritt 19 und Variante A der Ansicht „Profile" abgenommen am 2026-12-09, F1 und F2 entschieden,
+jeweils a) · F3 bleibt bis zur Abnahme in Schritt 20 offen
 
 Deckt Stufe C des Plans 0002 (Schritte 16 bis 20). Entscheidung dahinter: ADR 0004 (Profile aus CLI mal
 Modell-Quelle). Der Nutzer hat den Vertrag am 2026-12-09 abgenommen, mit den Änderungen an den Verträgen
@@ -421,18 +422,19 @@ Regel 14.
 | N23 | Module | Der Start ohne Fenster und die Frage, wer einen Port hält, liegen in `TirNaNog.Pty` (`DetachedProcess`, `LocalPorts`), weil nur dort native Aufrufe stehen. Im Dienst darf dafür `SourceProcesses` Prozesse erkennen und beenden, und `HttpSourceProbe` ist neben `HttpFeedTransport` die zweite benannte Klasse, die HTTP spricht – nur `GET`, nur die Pfade aus Regel 13, nur dieser Rechner, ohne Weiterleitung. Beides prüfen die Architekturtests. |
 | N24 | Befehlszeile | `tirnanog source ls \| start <quelle> \| stop <quelle>`, je mit `--json`. `ls` markiert mit `*`, was der Hub gestartet hat, und nennt den Grund in Klammern. Anlegen, Ändern und Entfernen gibt es bisher nur im Protokoll; die Oberfläche bekommt sie mit der Ansicht „Quellen". |
 
-## Nachträge aus dem Bau von Schritt 19 – zur Abnahme offen
+## Nachträge aus dem Bau von Schritt 19 – abgenommen am 2026-12-09
 
 Beim Bau der Profile (Kern, Adapter, Dienst und Befehlszeile, 2026-12-09) hat sich gezeigt, was die Regeln
-18 bis 25 offen lassen. So ist es gebaut und mit Tests belegt; **abgenommen ist davon noch nichts.** Die
-Ansicht „Profile" ist nach der gewählten Variante A gebaut (Abschnitt „Oberfläche"). An einer laufenden CLI
-ist keine Zeile der Bindung geprüft (Planschritt 20).
+18 bis 25 offen lassen. So ist es gebaut und mit Tests belegt. Der Nutzer hat die Nachträge und die nach
+Variante A gebaute Ansicht „Profile" (Abschnitt „Oberfläche") am 2026-12-09 abgenommen und F1 und F2
+entschieden; N43 kommt aus der Entscheidung zu F2. Wo ein Nachtrag dem Text oben widerspricht, gilt der
+Nachtrag. An einer laufenden CLI ist keine Zeile der Bindung geprüft (Planschritt 20).
 
 | Nr. | Stelle | Nachtrag |
 |---|---|---|
 | N25 | `Session` | Neu sind `billing`, `sourceId` und `model`: worüber die Sitzung bei ihrem Start lief. Ändert sich das Profil danach, bleibt der Stand der laufenden Sitzung stehen (Regel 25). Sitzungen aus einer Fassung vor Schritt 19 tragen hier `null`; die Oberfläche zeigt dann, was ihr Profil heute sagt. |
 | N26 | Module, `IHarnessAdapter` | Der Adapter sagt mit `SourceApi`, welche Sprache seine CLI zu einer Quelle spricht (`null`: keine), bindet mit `Bind(quelle, modell)` und nennt mit `ModelArguments(modell)` den Schalter für ein Modell ohne Quelle (`null`: die CLI hat keinen). `LaunchRequest` trägt Quelle und Modell. Kann ein Adapter die Quelle nicht binden, baut er keinen Start: lieber kein Start als einer, der still etwas anderes anspricht als angezeigt (`-32003`). |
-| N27 | Regel 22, Zustimmung | Als Schalter, der die Zustimmung des Nutzers überspringt, gelten in `arguments`: alles, was mit `--dangerously-` beginnt, dazu `--allow-dangerously-skip-permissions`, `--yolo`, `--auto` und die Paare `--permission-mode bypassPermissions`, `--ask-for-approval never`, `-a never` (auch in der Form `--schalter=wert`). Siehe F1 und F2. |
+| N27 | Regel 22, Zustimmung | Als Schalter, der die Zustimmung des Nutzers überspringt, gelten in `arguments`: alles, was mit `--dangerously-` beginnt, dazu `--allow-dangerously-skip-permissions`, `--yolo`, `--auto` und die Paare `--permission-mode bypassPermissions`, `--ask-for-approval never`, `-a never` (auch in der Form `--schalter=wert`). Siehe F1 und N43. |
 | N28 | Regel 22, Anfangstext | Abgelehnt sind auch `-i` und `--prompt-interactive` und jedes Argument ohne Schalter davor (ein „Anfangstext"): ein Profil gibt der CLI keinen Auftrag mit. Ein Unterbefehl aus der Headless-Liste (0003 B4) ist als bloßes Wort an jeder Stelle abgelehnt, auch hinter einem Schalter, weil der Hub nicht weiß, ob dieser einen Wert nimmt. |
 | N29 | Regel 24 | `--model` und `-m` sind in `arguments` abgelehnt: das Modell steht im Feld `model`, sonst stünde in der Anzeige etwas anderes als im Start. |
 | N30 | Regel 23, Umgebung | Über die Regel hinaus abgelehnt: jede Variable `TIRNANOG_*` (setzen wie entfernen; die gehören dem Hub) und, beim Setzen, alles, was die CLI an einen anderen Anbieter lenkt: Namen auf `_BASE_URL` oder `_API_BASE` und Namen, die mit `CLAUDE_CODE_USE_`, `GOOGLE_GENAI_USE_` oder `OPENCODE_CONFIG` beginnen. Wohin eine Sitzung spricht, sagt allein die Quelle des Profils. Entfernen (`null`) bleibt erlaubt. Namen bestehen aus den Buchstaben A bis Z, Ziffern und `_` und beginnen nicht mit einer Ziffer. |
@@ -448,8 +450,10 @@ ist keine Zeile der Bindung geprüft (Planschritt 20).
 | N40 | Bindung, Einzelheiten | Claude Code: `ANTHROPIC_AUTH_TOKEN` trägt den Platzhalter `tirnanog-lokal`; das Modell steht zusätzlich in `ANTHROPIC_DEFAULT_OPUS_MODEL`, `…_SONNET_MODEL`, `…_HAIKU_MODEL`, `…_FABLE_MODEL` und `CLAUDE_CODE_SUBAGENT_MODEL`, damit kein Nebenauftrag ein Modell des Abos anspricht. Codex: `--oss --local-provider ollama` nur für eine Quelle der Art `ollama` auf Port 11434, sonst ein eigener Anbieter `tirnanog` über `-c`, immer mit der Adresse der Quelle. OpenCode: der Anbieter heißt `tirnanog` (`@ai-sdk/openai-compatible`), `model` und `small_model` nennen beide das Modell des Profils, `enabled_providers` lässt nur ihn zu. Die Argumente des Profils stehen vor denen der Bindung. |
 | N41 | Mitteilungen | `profile.changed` kommt auch, wenn sich nur `startable`, `reason` oder `billing` ändern, weil die Quelle ihren Stand gewechselt hat; es kommt nur bei einer Änderung, nicht bei jeder Abfrage der Quelle. |
 | N42 | Befehlszeile | `tirnanog profile ls [--json]` zeigt Profil, CLI, „läuft über" (`dein Abo`, `lokal`, `über die Quelle ins Netz`), Quelle, Modell und `bereit` oder `nein: <Grund>`. |
+| N43 | Regel 22, Konfiguration | Aus F2 a): `-c`, `--config` und `--settings` sind in `arguments` abgelehnt, auch in der Form `--schalter=wert`. Darüber ließe sich abschalten, wann die CLI fragt, oder die Bindung an die Quelle umlenken; der Adapter setzt diese Schalter für den Start selbst (Signale, Bindung). `-c` heißt bei Claude Code „letzte Unterhaltung fortsetzen" und ist damit ebenfalls abgelehnt: fortgesetzt wird über den Hub. |
 
-**Fragen an den Nutzer, vor der Abnahme zu entscheiden:**
+**Fragen an den Nutzer. Entschieden am 2026-12-09: F1 a) und F2 a); die anderen Fassungen sind verworfen
+und stehen nur noch zum Nachlesen da. F3 ist keine Wahl und bleibt bis Schritt 20 offen.**
 
 - **F1 – Welche Betriebsarten bleiben in einem Profil erlaubt?** Gebaut ist: erlaubt bleiben
   `--permission-mode auto`, `acceptEdits` und `plan` (Claude Code), `--approve-for-me` (Codex) und

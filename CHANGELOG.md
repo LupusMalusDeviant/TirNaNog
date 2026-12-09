@@ -63,7 +63,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   des Profils („Läuft über", „Start", Sitzungen mit diesem Profil) und einem Dialog zum Anlegen, Bearbeiten
   und Kopieren, der mit den Regeln des Dienstes prüft und vorher sagt, worüber das Profil liefe. „Neue
   Sitzung" auf der Seite eines Profils öffnet den Dialog mit diesem Profil vorbelegt.
-- Vertrag 0004: Nachträge N25 bis N42 und die Fragen F1 bis F3 aus dem Bau der Profile, zur Abnahme offen.
+- Vertrag 0004: Nachträge N25 bis N43 aus dem Bau der Profile und die Ansicht „Profile" (Variante A),
+  abgenommen am 2026-12-09; F1 und F2 mit a) entschieden, F3 bleibt bis Schritt 20 offen.
+- Profile: `-c`, `--config` und `--settings` in den Argumenten werden abgelehnt (Vertrag 0004, N43): die
+  Konfiguration für den Start setzt der Hub selbst.
 
 ### Geändert
 
