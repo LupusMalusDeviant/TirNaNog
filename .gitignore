@@ -1,0 +1,35 @@
+bin/
+obj/
+artifacts/
+TestResults/
+
+# >>> brokkr:governance
+# Geheimnisse und Schlüssel
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+secrets.h
+
+# Datenbank-Abzüge und Logs
+*.dump
+*.sql.gz
+*.log
+
+# Werkzeuge
+.vs/
+.idea/
+*.user
+.DS_Store
+.relay/runs/
+# <<< brokkr:governance
+
+# Veroeffentlichte Programme (scripts/publish.ps1)
+dist/
+
+# Relay: Laufzeitstand (Warteschlange mit Sitzungsmarke, Zwischendateien); roles.json bleibt versioniert
+.relay/queue.json
+.relay/queue.json.bak
+.relay/tmp/

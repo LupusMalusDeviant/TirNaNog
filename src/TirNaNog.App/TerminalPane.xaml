@@ -1,0 +1,22 @@
+<UserControl x:Class="TirNaNog.App.TerminalPane"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+             Loaded="OnLoaded">
+    <Border x:Name="Frame" BorderThickness="0,2,0,0" BorderBrush="Transparent">
+        <DockPanel>
+            <Border DockPanel.Dock="Top" Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,7">
+                <DockPanel>
+                    <Border x:Name="Pill" DockPanel.Dock="Right" CornerRadius="9" Padding="9,2"
+                            VerticalAlignment="Center" Visibility="Collapsed">
+                        <TextBlock x:Name="PillText" FontSize="11" />
+                    </Border>
+                    <TextBlock x:Name="TitleText" Text="Keine Sitzung" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" Margin="0,0,12,0" />
+                </DockPanel>
+            </Border>
+            <wv2:WebView2 x:Name="Web" />
+        </DockPanel>
+    </Border>
+</UserControl>

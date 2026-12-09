@@ -1,0 +1,56 @@
+using TirNaNog.Protocol;
+
+namespace TirNaNog.Dienst;
+
+/// <summary>Wo der Dienst seine Daten hält und auf welcher Pipe er lauscht.</summary>
+public sealed record HubOptions(string DataDir, string PipeName)
+{
+    /// <summary>%LOCALAPPDATA%\TirNaNog und die Pipe des angemeldeten Nutzers (Vertrag 0001 und 0002).</summary>
+    public static HubOptions Default() => new(DataPaths.Root(), PipeNames.Control());
+}
+
+/// <summary>
+/// Das Protokoll des Dienstes auf der Platte. Hier stehen Ereignisse, nie Umgebungen oder Eingaben:
+/// Zugangsdaten können so nicht hineingeraten (Vertrag 0001).
+/// </summary>
+public sealed class HubLog
+{
+    private readonly Lock _lock = new();
+    private readonly string? _file;
+
+    public HubLog(string? dataDir)
+    {
+        if (dataDir is null)
+        {
+            return;
+        }
+
+        var folder = Path.Combine(dataDir, "logs");
+        Directory.CreateDirectory(folder);
+        _file = Path.Combine(folder, "dienst.log");
+    }
+
+    public void Write(string message)
+    {
+        if (_file is null)
+        {
+            return;
+        }
+
+        var line = $"{DateTimeOffset.UtcNow:yyyy-MM-ddTHH:mm:ss.fffZ} {message}{Environment.NewLine}";
+        lock (_lock)
+        {
+            try
+            {
+                File.AppendAllText(_file, line);
+            }
+            catch (IOException)
+            {
+                // Ein volles oder gesperrtes Protokoll darf keine Sitzung stören.
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+}

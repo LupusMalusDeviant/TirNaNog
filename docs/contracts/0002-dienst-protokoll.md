@@ -1,0 +1,172 @@
+# Vertrag 0002 – Dienst-Protokoll
+
+Status: **Abgenommen** · 2026-12-09
+
+## Zweck
+
+Die eine Schnittstelle zwischen dem Dienst (`tirnanog serve`) und seinen Clients: der WPF-Oberfläche, der
+Befehlszeile und später dem Dirigenten. Wer eine Sitzung startet, ansieht, beschreibt oder beendet, tut es
+hierüber. Der Vertrag deckt Stufe A und B des Plans 0002 ab; spätere Stufen ergänzen Methoden in eigenen
+Verträgen, ohne bestehende zu ändern.
+
+## Schnittstelle
+
+### Transport
+
+- **Steuerkanal:** Named Pipe `\\.\pipe\tirnanog-<SID>`, wobei `<SID>` die Sicherheitskennung des Nutzers ist.
+  Zugriff nur für diesen Nutzer. Mehrere Clients gleichzeitig.
+- **Rahmung:** JSON-RPC 2.0, eine Nachricht je Zeile (UTF-8, `\n`), keine Zeilenumbrüche innerhalb.
+- **Datenkanal:** je angehängtem Terminal eine eigene Named Pipe mit rohen Bytes in beide Richtungen
+  (Ausgabe der CLI zum Client, Tastatureingabe zum Dienst). Ihr Name kommt aus `session.attach`.
+  Terminal-Bytes laufen nie über den Steuerkanal.
+- **Fassung:** `protocol` ist eine ganze Zahl, beginnend bei `1`. Sie steigt nur bei unverträglichen Änderungen.
+
+### Datentypen
+
+```jsonc
+// Session
+{
+  "id": "01JEXAMPLE0000000000000000",   // ULID, vom Dienst vergeben
+  "title": "Vertrag 0002 schreiben",
+  "profileId": "claude-abo",
+  "harnessId": "claude",                // claude | codex | opencode | agy | generic
+  "projectId": "tirnanog",              // oder null
+  "cwd": "X:\\CodingAdventures2\\TirNaNog",
+  "state": "working",                   // starting | idle | working | blocked | done | exited | failed
+  "stateSince": "2026-12-09T10:31:00Z",
+  "stateDetail": "Bash",                // frei, kurz; z. B. Werkzeugname oder Grund der Sperre; oder null
+  "stateSource": "signal",              // signal | log | output | process
+  "attention": false,                   // true: verlangt den Nutzer und wurde noch nicht angesehen
+  "pid": 12345,                         // oder null
+  "harnessSessionId": "…",              // Kennung der CLI zum Fortsetzen, oder null
+  "createdAt": "2026-12-09T10:30:00Z",
+  "lastActivityAt": "2026-12-09T10:31:05Z",
+  "endedAt": null,
+  "exitCode": null
+}
+
+// Harness
+{ "id": "claude", "name": "Claude Code", "installed": true, "version": "2.1.340",
+  "path": "C:\\Users\\…\\claude.exe",
+  "capabilities": { "signals": true, "resume": true, "usage": true } }
+
+// Profile (Stufe A: fest eingebaut, je installiertem Harness eines; Pflege folgt in Stufe C)
+{ "id": "claude-abo", "name": "Claude Code (Abo)", "harnessId": "claude",
+  "billing": "subscription",            // subscription | local
+  "startable": true, "reason": null }   // reason: warum nicht startbar
+```
+
+Zeitangaben sind UTC in ISO 8601. Unbekannte Felder werden beim Lesen ignoriert, nie abgelehnt.
+
+### Methoden (Client an Dienst)
+
+| Methode | Parameter | Ergebnis |
+|---|---|---|
+| `hub.hello` | `{ client, protocol }` | `{ version, protocol, pid, startedAt }` |
+| `harness.list` | – | `Harness[]` |
+| `profile.list` | – | `Profile[]` |
+| `session.list` | `{ includeEnded?: bool }` | `Session[]` |
+| `session.get` | `{ sessionId }` | `Session` |
+| `session.create` | `{ profileId, cwd, title?, projectId?, cols, rows }` | `Session` |
+| `session.attach` | `{ sessionId, cols, rows }` | `{ dataPipe, replayBytes }` |
+| `session.detach` | `{ sessionId }` | `{}` |
+| `session.resize` | `{ sessionId, cols, rows }` | `{}` |
+| `session.sendText` | `{ sessionId, text, submit: bool }` | `{}` |
+| `session.markSeen` | `{ sessionId }` | `Session` |
+| `session.stop` | `{ sessionId, mode: "graceful" \| "kill" }` | `Session` |
+| `session.resume` | `{ sessionId, cols, rows }` | `Session` (neue Sitzung, die die alte fortsetzt) |
+| `session.remove` | `{ sessionId }` | `{}` (nur beendete Sitzungen) |
+| `signal.report` | `{ sessionId, token, event, payload? }` | `{}` |
+
+Festlegungen:
+
+- `hub.hello` ist die erste Nachricht jeder Verbindung. Passt `protocol` nicht, antwortet der Dienst mit
+  Fehler `-32001` und beiden Fassungen; danach schließt er die Verbindung.
+- `session.create` startet die CLI sofort im angegebenen Ordner und liefert die Sitzung im Zustand `starting`.
+- `session.attach`: der Dienst schreibt zuerst `replayBytes` Bytes aus dem Puffer der Sitzung auf den
+  Datenkanal (höchstens 4 MiB, beginnend an einer Zeilengrenze), danach die laufende Ausgabe. Ist die Größe
+  des Clients eine andere als die bisherige, wird das Terminal auf die neue Größe gestellt, was die CLI zum
+  Neuzeichnen bringt. Mehrere Clients dürfen dieselbe Sitzung ansehen; es gilt die zuletzt gesetzte Größe.
+- `session.sendText` schreibt `text` als Eingabe in das Terminal, bei `submit: true` gefolgt von Enter. Das
+  ist dieselbe Wirkung wie Tippen; es ist der einzige Weg, auf dem der Hub einer CLI etwas „sagt".
+- `session.markSeen` setzt `attention` auf `false`; eine Sitzung in `done` geht damit in `idle` über.
+- `session.stop` mit `graceful` sendet Strg+C und wartet bis zu 5 Sekunden, danach wird der Prozessbaum
+  beendet; `kill` beendet ihn sofort.
+- `signal.report` wird nur von `tirnanog signal` gerufen. `token` ist ein Zufallswert, den der Dienst der
+  Sitzung beim Start in die Umgebung gibt (`TIRNANOG_SESSION`, `TIRNANOG_TOKEN`); ohne passenden Wert wird
+  das Signal verworfen.
+
+### Mitteilungen (Dienst an Client)
+
+| Mitteilung | Inhalt | Wann |
+|---|---|---|
+| `session.changed` | `Session` | bei jeder Änderung einer Sitzung, auch beim Anlegen |
+| `session.removed` | `{ sessionId }` | nach `session.remove` |
+| `hub.notice` | `{ level: "info" \| "warn" \| "error", text, sessionId? }` | z. B. „API-Schlüssel aus der Umgebung entfernt" |
+
+Jeder verbundene Client bekommt alle Mitteilungen. `lastActivityAt` allein löst höchstens eine Mitteilung je
+Sekunde und Sitzung aus.
+
+### Befehlszeile
+
+Jeder Befehl ist genau ein Protokollaufruf und kennt `--json` für die rohe Antwort.
+
+| Befehl | Aufruf |
+|---|---|
+| `tirnanog serve` | startet den Dienst; ein zweiter Start meldet den laufenden und endet mit 0 |
+| `tirnanog ls [--all]` | `session.list` |
+| `tirnanog new --profile <id> [--cwd <ordner>] [--title <text>]` | `session.create` |
+| `tirnanog send <sitzung> <text> [--no-submit]` | `session.sendText` |
+| `tirnanog stop <sitzung> [--kill]` | `session.stop` |
+| `tirnanog signal --event <name>` | `signal.report`; liest die Angaben des Hooks von der Standardeingabe |
+
+`tirnanog signal` endet immer mit 0 und schreibt nichts auf die Standardausgabe, damit ein nicht
+erreichbarer Dienst nie eine CLI stört.
+
+## Fehler und Grenzen
+
+| Code | Bedeutung |
+|---|---|
+| `-32600` bis `-32603`, `-32700` | wie in JSON-RPC 2.0 festgelegt |
+| `-32001` | Protokollfassung passt nicht (`data`: `{ client, server }`) |
+| `-32002` | Sitzung unbekannt |
+| `-32003` | Profil unbekannt oder nicht startbar (`data.reason`) |
+| `-32004` | Ordner fehlt oder ist nicht lesbar |
+| `-32005` | Zustand erlaubt die Aktion nicht (z. B. `sendText` an eine beendete Sitzung) |
+| `-32006` | Start der CLI gescheitert (`data.detail`: Meldung des Betriebssystems) |
+
+- Eine Zeile über 1 MiB auf dem Steuerkanal beendet die Verbindung.
+- Bricht ein Client ab, laufen seine Sitzungen weiter; seine Datenkanäle werden geschlossen.
+- Liest ein Client seinen Datenkanal nicht, hält der Dienst höchstens 4 MiB für ihn vor und verwirft dann die
+  ältesten Bytes; die CLI wird nie von einem langsamen Client aufgehalten.
+- Der Dienst nimmt nur Verbindungen des Nutzers an, dem er gehört. Es gibt keine weitere Anmeldung.
+
+## Offene Punkte
+
+1. **Bildschirm nach dem Anhängen.** Puffer plus Größenänderung reicht für CLIs, die neu zeichnen. Zeichnet
+   eine CLI nicht neu, bräuchte der Dienst einen mitlaufenden Terminal-Zustand. Das wird in Stufe A an den
+   vier CLIs geprüft und erst dann entschieden.
+2. **Ereignisverlauf.** Ob der Dienst die Zustandswechsel einer Sitzung als abrufbaren Verlauf führt
+   (`session.history`), entscheidet sich mit der Statusübersicht in Stufe B.
+
+## Aus Stufe A: zur Abnahme vorgeschlagen
+
+Beim Bau der Stufe A (2026-12-09) hat sich gezeigt, was der abgenommene Text offen lässt. Die Punkte 1 bis 4
+sind so gebaut und getestet, wie sie hier stehen, und gelten erst mit der Abnahme als Vertrag; die Punkte 5
+und 6 sind Fragen und noch nicht gebaut.
+
+1. **Zwei Variablen für Tests und einen zweiten Dienst.** `TIRNANOG_PIPE` ersetzt den Namen der Pipe,
+   `TIRNANOG_DATA` den Datenordner. Der Dienst gibt jeder Sitzung `TIRNANOG_PIPE` mit, damit `tirnanog signal`
+   den Dienst erreicht, der die Sitzung gestartet hat.
+2. **`--json` bei einem Fehler.** Die rohe Antwort ist dann der Fehler: `{"jsonrpc":"2.0","error":{…}}` auf
+   der Standardausgabe, die lesbare Meldung zusätzlich auf der Fehlerausgabe, Exit-Code 1.
+3. **`tirnanog new` ohne Terminal.** Die Sitzung startet mit 120 × 30 Zeichen; die Oberfläche stellt beim
+   Anhängen ihre eigene Größe ein. Ein relativer Ordner bei `--cwd` gilt ab dem Ordner des Aufrufers.
+4. **`tirnanog signal` liest die Standardeingabe nur, wenn sie JSON ist,** und nur bis 768 KiB; alles
+   andere bleibt weg, das Signal zählt trotzdem. Der Befehl startet den Dienst nie selbst.
+5. **Frage: den Dienst beenden.** Es gibt keinen Befehl dafür. Wer den Dienst nach einem Update neu starten
+   will, muss heute den Prozess beenden. Vorschlag: Methode `hub.shutdown` und `tirnanog serve --stop`.
+6. **Frage: Zustand nach `session.stop`.** Beendet der Nutzer eine Sitzung, deren CLI auf Strg+C nicht
+   reagiert (PowerShell etwa), endet sie nach 5 Sekunden durch den Dienst und steht als `failed` in der
+   Liste, weil der Exit-Code nicht 0 ist. Vorschlag: ein vom Nutzer verlangtes Ende ist `exited` mit dem
+   Hinweis „vom Nutzer beendet".

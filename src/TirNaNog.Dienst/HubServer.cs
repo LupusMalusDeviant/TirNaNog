@@ -1,0 +1,352 @@
+using System.Collections.Concurrent;
+using System.IO.Pipes;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using System.Threading.Channels;
+using TirNaNog.Core;
+using TirNaNog.Protocol;
+
+namespace TirNaNog.Dienst;
+
+/// <summary>Auf dieser Pipe läuft schon ein Dienst.</summary>
+public sealed class HubAlreadyRunningException : Exception
+{
+    public HubAlreadyRunningException()
+        : this("Der Dienst läuft bereits.")
+    {
+    }
+
+    public HubAlreadyRunningException(string message)
+        : base(message)
+    {
+    }
+
+    public HubAlreadyRunningException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}
+
+/// <summary>
+/// Der Steuerkanal des Dienstes (Vertrag 0002): nimmt Verbindungen auf der Named Pipe an, bildet jede
+/// Methode auf die Sitzungsverwaltung ab und schickt Mitteilungen an alle angemeldeten Clients.
+/// </summary>
+public sealed class HubServer : IAsyncDisposable
+{
+    private readonly HubOptions _options;
+    private readonly SessionManager _sessions;
+    private readonly HubLog _log;
+    private readonly string _version;
+    private readonly DateTimeOffset _startedAt;
+    private readonly ConcurrentDictionary<Client, byte> _clients = new();
+    private NamedPipeServerStream _listener;
+
+    /// <param name="listener">Die mit <see cref="Claim"/> belegte Pipe; sie gehört von nun an dem Server.</param>
+    public HubServer(
+        HubOptions options, SessionManager sessions, HubLog log, string version, TimeProvider time, NamedPipeServerStream listener)
+    {
+        _listener = listener;
+        _options = options;
+        _sessions = sessions;
+        _log = log;
+        _version = version;
+        _startedAt = time.GetUtcNow();
+        _sessions.OnSessionChanged = session =>
+            Broadcast(Methods.SessionChanged, RpcConnection.ToElement(session, ProtocolJson.Default.Session));
+        _sessions.OnSessionRemoved = id => Broadcast(
+            Methods.SessionRemoved,
+            RpcConnection.ToElement(new SessionRemovedNotice(id), ProtocolJson.Default.SessionRemovedNotice));
+        _sessions.OnNotice = notice =>
+            Broadcast(Methods.HubNotice, RpcConnection.ToElement(notice, ProtocolJson.Default.HubNotice));
+    }
+
+    /// <summary>
+    /// Belegt die Pipe als Erster. Gibt es sie schon, läuft ein anderer Dienst:
+    /// <see cref="HubAlreadyRunningException"/>. Das geschieht vor allem anderen, damit ein zweiter Start
+    /// weder Ablage noch Protokoll des laufenden Dienstes anfasst.
+    /// </summary>
+    public static NamedPipeServerStream Claim(string pipeName)
+    {
+        try
+        {
+            return CreateListener(pipeName, first: true);
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+        {
+            throw new HubAlreadyRunningException($"Auf {pipeName} läuft bereits ein Dienst.", e);
+        }
+    }
+
+    /// <summary>Nimmt Verbindungen an und tickt einmal je Sekunde, bis abgebrochen wird.</summary>
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        _log.Write($"Dienst {_version} gestartet, Pipe {_options.PipeName}.");
+        var ticker = TickAsync(cancellationToken);
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                var pipe = _listener;
+                await pipe.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+
+                // Der nächste Zuhörer steht, bevor diese Verbindung bedient wird: die Pipe ist nie unbesetzt.
+                _listener = CreateListener(_options.PipeName, first: false);
+                _ = ServeAsync(pipe, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Regulärer Halt.
+        }
+        finally
+        {
+            await ticker.ConfigureAwait(false);
+            _log.Write("Dienst beendet.");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _listener.DisposeAsync().ConfigureAwait(false);
+
+        foreach (var client in _clients.Keys)
+        {
+            await client.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private static JsonElement Result<T>(T value, JsonTypeInfo<T> type) => RpcConnection.ToElement(value, type);
+
+    private static JsonElement Done() => Result(new Empty(), ProtocolJson.Default.Empty);
+
+    private static NamedPipeServerStream CreateListener(string pipeName, bool first) => new(
+        pipeName,
+        PipeDirection.InOut,
+        NamedPipeServerStream.MaxAllowedServerInstances,
+        PipeTransmissionMode.Byte,
+        PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | (first ? PipeOptions.FirstPipeInstance : PipeOptions.None));
+
+    private async Task TickAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            {
+                _sessions.Tick();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Regulärer Halt.
+        }
+    }
+
+    private async Task ServeAsync(NamedPipeServerStream pipe, CancellationToken cancellationToken)
+    {
+        var client = new Client();
+        client.Connection = new RpcConnection(pipe, (method, parameters, ct) => HandleAsync(client, method, parameters, ct));
+        _clients[client] = 0;
+        var outbound = client.PumpAsync(cancellationToken);
+        try
+        {
+            await client.Connection.RunAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _clients.TryRemove(client, out _);
+            _sessions.DetachAll(client);
+            client.Outbound.Writer.TryComplete();
+            await outbound.ConfigureAwait(false);
+            await client.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private void Broadcast(string method, JsonElement payload)
+    {
+        foreach (var client in _clients.Keys)
+        {
+            if (client.Greeted)
+            {
+                client.Outbound.Writer.TryWrite((method, payload));
+            }
+        }
+    }
+
+    private async Task<JsonElement> HandleAsync(Client client, string method, JsonElement? parameters, CancellationToken cancellationToken)
+    {
+        if (method == Methods.HubHello)
+        {
+            return Hello(client, RpcConnection.ReadParams(parameters, ProtocolJson.Default.HelloParams));
+        }
+
+        if (!client.Greeted)
+        {
+            throw new RpcException(ErrorCodes.InvalidRequest, "Die erste Nachricht einer Verbindung ist hub.hello.");
+        }
+
+        switch (method)
+        {
+            case Methods.HarnessList:
+                return Result(_sessions.ListHarnesses(), ProtocolJson.Default.IReadOnlyListHarness);
+
+            case Methods.ProfileList:
+                return Result(_sessions.ListProfiles(), ProtocolJson.Default.IReadOnlyListProfile);
+
+            case Methods.SessionList:
+                {
+                    var includeEnded = parameters is { ValueKind: JsonValueKind.Object }
+                        && RpcConnection.ReadParams(parameters, ProtocolJson.Default.SessionListParams).IncludeEnded == true;
+                    return Result(_sessions.List(includeEnded), ProtocolJson.Default.IReadOnlyListSession);
+                }
+
+            case Methods.SessionGet:
+                return SessionResult(_sessions.Get(SessionId(parameters)));
+
+            case Methods.SessionCreate:
+                {
+                    var create = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SessionCreateParams);
+                    Require(create.ProfileId, "profileId");
+                    Require(create.Cwd, "cwd");
+                    return SessionResult(_sessions.Create(create));
+                }
+
+            case Methods.SessionAttach:
+                {
+                    var attach = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SessionAttachParams);
+                    Require(attach.SessionId, "sessionId");
+                    return Result(_sessions.Attach(attach, client), ProtocolJson.Default.SessionAttachResult);
+                }
+
+            case Methods.SessionDetach:
+                _sessions.Detach(SessionId(parameters), client);
+                return Done();
+
+            case Methods.SessionResize:
+                {
+                    var resize = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SessionResizeParams);
+                    Require(resize.SessionId, "sessionId");
+                    _sessions.Resize(resize);
+                    return Done();
+                }
+
+            case Methods.SessionSendText:
+                {
+                    var send = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SessionSendTextParams);
+                    Require(send.SessionId, "sessionId");
+                    if (send.Text is null)
+                    {
+                        throw new RpcException(ErrorCodes.InvalidParams, "Parameter fehlt: text");
+                    }
+
+                    await _sessions.SendTextAsync(send).ConfigureAwait(false);
+                    return Done();
+                }
+
+            case Methods.SessionMarkSeen:
+                return SessionResult(_sessions.MarkSeen(SessionId(parameters)));
+
+            case Methods.SessionStop:
+                {
+                    var stop = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SessionStopParams);
+                    Require(stop.SessionId, "sessionId");
+                    return SessionResult(await _sessions.StopAsync(stop).ConfigureAwait(false));
+                }
+
+            case Methods.SessionResume:
+                {
+                    var resume = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SessionResumeParams);
+                    Require(resume.SessionId, "sessionId");
+                    return SessionResult(_sessions.Resume(resume));
+                }
+
+            case Methods.SessionRemove:
+                _sessions.Remove(SessionId(parameters));
+                return Done();
+
+            case Methods.SignalReport:
+                {
+                    var signal = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SignalReportParams);
+                    Require(signal.SessionId, "sessionId");
+                    Require(signal.Token, "token");
+                    Require(signal.Event, "event");
+                    _sessions.ReportSignal(signal);
+                    return Done();
+                }
+
+            default:
+                throw new RpcException(ErrorCodes.MethodNotFound, $"Unbekannte Methode: {method}");
+        }
+    }
+
+    private JsonElement Hello(Client client, HelloParams hello)
+    {
+        if (hello.Protocol != ProtocolVersion.Current)
+        {
+            // Nach der Antwort schließt der Dienst die Verbindung (Vertrag 0002).
+            client.CloseSoon();
+            throw new RpcException(
+                ErrorCodes.ProtocolMismatch,
+                $"Protokollfassung passt nicht: Client {hello.Protocol}, Dienst {ProtocolVersion.Current}.",
+                Result(new MismatchData(hello.Protocol, ProtocolVersion.Current), ProtocolJson.Default.MismatchData));
+        }
+
+        client.Greeted = true;
+        return Result(
+            new HelloResult(_version, ProtocolVersion.Current, Environment.ProcessId, _startedAt),
+            ProtocolJson.Default.HelloResult);
+    }
+
+    private static JsonElement SessionResult(Session session) => Result(session, ProtocolJson.Default.Session);
+
+    private static string SessionId(JsonElement? parameters)
+    {
+        var id = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SessionIdParams).SessionId;
+        Require(id, "sessionId");
+        return id;
+    }
+
+    private static void Require(string? value, string name)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new RpcException(ErrorCodes.InvalidParams, $"Parameter fehlt: {name}");
+        }
+    }
+
+    /// <summary>Eine Verbindung mit ihrer Warteschlange für Mitteilungen; die Reihenfolge bleibt erhalten.</summary>
+    private sealed class Client : IAsyncDisposable
+    {
+        public RpcConnection Connection { get; set; } = null!;
+
+        public Channel<(string Method, JsonElement Payload)> Outbound { get; } =
+            Channel.CreateUnbounded<(string, JsonElement)>(new UnboundedChannelOptions { SingleReader = true });
+
+        public volatile bool Greeted;
+
+        public async Task PumpAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                await foreach (var (method, payload) in Outbound.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    await Connection.NotifyAsync(method, payload, ProtocolJson.Default.JsonElement, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+            }
+            catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException)
+            {
+                // Der Client ist weg; seine Mitteilungen verfallen.
+            }
+        }
+
+        /// <summary>Schließt die Verbindung kurz nach der laufenden Antwort.</summary>
+        public void CloseSoon() => _ = Task.Run(async () =>
+        {
+            await Task.Delay(200).ConfigureAwait(false);
+            await DisposeAsync().ConfigureAwait(false);
+        });
+
+        public ValueTask DisposeAsync() => Connection.DisposeAsync();
+    }
+}

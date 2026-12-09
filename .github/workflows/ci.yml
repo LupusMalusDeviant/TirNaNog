@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    env:
+      CI: "true"
+      DOTNET_NOLOGO: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      # Dieselbe Pruefung wie lokal: die Logik steht in scripts/verify, nicht hier.
+      - name: verify (Linux)
+        if: runner.os != 'Windows'
+        run: sh scripts/verify.sh
+      - name: verify (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/verify.ps1
+
+  # Hausstandard (brokkr check --strict, Vertrag 0007). Das Binary kommt aus dem privaten Brokkr-Repo und wird
+  # gegen SHA256SUMS geprüft; ohne Secret BROKKR_TOKEN (brokkr ci secret) gibt es nur eine Warnung.
+  brokkr-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.BROKKR_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: brokkr check --strict
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::Secret BROKKR_TOKEN fehlt (brokkr ci secret): Hausstandard nicht geprüft."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/brokkr" && cd "$RUNNER_TEMP/brokkr"
+          gh release download --repo LupusMalusDeviant/brokkr --pattern 'brokkr-*-linux-x64' --pattern SHA256SUMS
+          sha256sum -c --ignore-missing SHA256SUMS
+          bin="$(ls brokkr-*-linux-x64)" && chmod +x "$bin"
+          "./$bin" check --strict --dir "$GITHUB_WORKSPACE" --no-update-check

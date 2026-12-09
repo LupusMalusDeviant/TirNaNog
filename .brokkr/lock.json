@@ -1,0 +1,366 @@
+{
+  "schemaVersion": 1,
+  "brokkr": "0.2.0",
+  "vorlage": {
+    "id": "dotnet-cli",
+    "version": "0.2.0"
+  },
+  "bausteine": [
+    {
+      "id": "agentic",
+      "version": "2.5.0"
+    },
+    {
+      "id": "ci-github",
+      "version": "1.6.0"
+    },
+    {
+      "id": "ci-gitlab",
+      "version": "1.5.0"
+    },
+    {
+      "id": "docs",
+      "version": "1.1.0"
+    },
+    {
+      "id": "dotnet-quality",
+      "version": "1.0.0"
+    },
+    {
+      "id": "governance",
+      "version": "1.3.0"
+    },
+    {
+      "id": "release-signing",
+      "version": "1.0.1"
+    },
+    {
+      "id": "verify",
+      "version": "1.0.0"
+    }
+  ],
+  "params": {
+    "AgentClient": "shared",
+    "AgentHooks": "true",
+    "AgentSurface": "cli",
+    "CiHost": "github",
+    "CiImage": "mcr.microsoft.com/dotnet/sdk:10.0",
+    "License": "proprietary",
+    "Name": "TirNaNog",
+    "Owner": "Lupus Malus Deviant",
+    "SignSubject": "CN=Lupus Malus Deviant",
+    "SignThumbprint": "6FD35F81A08EFF9409E67355906FD1B793939A2D",
+    "Stack": "dotnet",
+    "Summary": "Agent-Harness-Hub: eine Oberflaeche fuer alle Agent-CLIs"
+  },
+  "files": {
+    ".claude/policy.json": "sha256:484f44505787af037f532483b9f7bf2e3b303c22a49f652ab6f3b02e192b0d15",
+    ".claude/release.json": "sha256:e308e5a20efaf13a00da067ed236e4d10a775acc5daaaf1490f16220c07fd237",
+    ".claude/settings.json": "sha256:394c6e743e1603e2cc64b439fce6328befe931c98323f6e973616442c478c79d",
+    ".claude/verify.json": "sha256:91042ebf8a8eb6ac3113d41d8a317c456765bfa8618a3dfa70cba7e6435a6171",
+    ".editorconfig": "sha256:d6727500506bcce785b32c53505182f0b0991e178621f16a65bd5e47ed86a02a",
+    ".gitattributes": "sha256:4094a60a53d592cd86b88940fe69b7c8468394cef8f0afd685d8704c49d6e916",
+    ".github/PULL_REQUEST_TEMPLATE.md": "sha256:d7e02d853337f1d7db0589d9d09ae005fa6a50ec3b1aee2ce4f1ff4ceda47a63",
+    ".github/workflows/ci.yml": "sha256:b4e76fab6fba3c2ceed8946d8b379b5c53c5f7cef662a7c9cdb7241d7bdcfa23",
+    ".github/workflows/release.yml": "sha256:db4a104afcb25ba46452ed794986251ac7d8838e36f0b230d63e92369c204c9d",
+    ".github/workflows/security.yml": "sha256:b305b303c33435a5756def4a0fe30cfbbd055d7e3256e09ce5bdcc4cb82e6037",
+    ".gitignore": "sha256:231fcc2d6fc09a34da1aa8dddfff699ceaae50a2c7dc1ce27d8199da1a81957a",
+    ".gitlab-ci.yml": "sha256:8188e4cb4bd9d3ac7582fed5108e4ad85b9a251c316972e43370b8a06920a29c",
+    ".relay/roles.json": "sha256:21f0a764ff5c5070c8926ac9e3cc34fd47f3266c5dafd9a09e41484c8a1033c9",
+    "AGENTS.md": "sha256:0bb684ba9ab19c0715a68480c9368d03d5c236bf5b05d11a9c53ca05f6cae8f6",
+    "CHANGELOG.md": "sha256:87977a3c85c43aa0154ca08c2d43429841e71429fd5bb7a665e9f9b2e71bb19b",
+    "CLAUDE.md": "sha256:56f17be04152048cd65bded8dcd936e31322de431d074400e53c0e66002b728f",
+    "CONTRIBUTING.md": "sha256:30ee0cade8394c2b8b631e048bcaeede2db65576caba2326d3ad0748576d0fec",
+    "Directory.Build.props": "sha256:42df34205d91887801325a04c334285584db46024ac7a0b88a27fb06cc8dddcb",
+    "Directory.Packages.props": "sha256:594154f421d5b3db5259f18472e9b58c1163ee95bd3421624fec496e5701df20",
+    "LICENSE": "sha256:ade63e79a1f07bb257a8cf99c303b35a34fc509cc4febc9439cc8d6e4644efa2",
+    "README.md": "sha256:57ed7b5cb3b1834605c75f37080dd7fa95db661f9742cefd2accda1f955ce9c5",
+    "SECURITY.md": "sha256:5627c035c47418e17c4c500cfe769372883a29a807d298bf81d5114cfe9287cd",
+    "TirNaNog.slnx": "sha256:10f0ca83d53001a37481ee8ca367da097ca84a3e4102eed6d6ced155ba3c0cd1",
+    "ci/release.gitlab-ci.yml": "sha256:2a267b004215a5196974243e6e14396a312ad0a8875a4320c65ddfb7c61ac93f",
+    "docs/adr/0000-vorlage.md": "sha256:3805dded20bca98a0bcf9497c9e66ea059cb4a1c3d91a4d0ef9cf4b806f660d4",
+    "docs/adr/0001-echte-cli-im-terminal.md": "sha256:9847a5c66b6e6b792d13655f56242e4e5ee7d916a671ec2863a72cdf490a35a5",
+    "docs/adr/0002-dienst-plus-oberflaeche.md": "sha256:583c0cc569556f3a68e5ddce44c841c1791de2cbb13f1f98f5e1cb64627bfd77",
+    "docs/adr/0003-terminal-darstellung.md": "sha256:40d45b31624f12b256301a98520e0eb44f6a90536c5f6c6797dbf482e36be275",
+    "docs/adr/0004-profile-aus-cli-und-modellquelle.md": "sha256:f2ac2aee84a4be56af7057430681a128d4e9ada92d6b35e4279c6711d200f83b",
+    "docs/adr/0005-mcp-und-skills.md": "sha256:3ba07fb256cb06e5615ce7512dad2ff4a3cee2883f8a5606e75fc50fc390b730",
+    "docs/adr/0006-status-signale.md": "sha256:cdb1e7f6e07b018869956a330e0ff5ec6168c2c664d401e5536cce11d6a6dc76",
+    "docs/adr/0007-hausregeln-gestaffelt.md": "sha256:8e9102180bdca8244db063eafb77c33faab6e9732a868825420b3d5e39193e1d",
+    "docs/adr/README.md": "sha256:d154eb8cbc2d84493abd92a69bdd84cca7697a2ac10e74a7443485f53696b1d9",
+    "docs/blueprints/README.md": "sha256:9cbbe9335f4ac3feccc9b0a1a961f90ee1b8fa1f6b891d641664109a9892429c",
+    "docs/contracts/0000-vorlage.md": "sha256:8e98b2f97e66967f3dcb23620ed84201b305e8798f190d4cdfc81ac785e3842e",
+    "docs/contracts/0001-grundriss.md": "sha256:3338d0a3a959f4a85ddd1bc71b2561478e8edd18b77a5945f1e31c64db23d524",
+    "docs/contracts/0002-dienst-protokoll.md": "sha256:dbb1ea50bfd2ea246f975c5d208a0029f83a4aeba8520f5329e7492e024f5a29",
+    "docs/contracts/0003-harness-adapter.md": "sha256:aec5da4f251fca7bc3533a134cb2eff33c4ba51c96febd0b8ade3debab149b58",
+    "docs/contracts/README.md": "sha256:2b257506d747fa44e958ba78bb852eeed2ccb05a1a529c462847500bcef672e8",
+    "docs/plans/0000-vorlage.md": "sha256:23ec61b443327f2539876a15d89c30d133f517013119d534944190b9df4d4a47",
+    "docs/plans/0001-aufbau.md": "sha256:d349c6a17acf416ac635fb886abd206c3e28ce3e490c3a5eea90ec540a624c58",
+    "docs/plans/0002-schaltpult.md": "sha256:62c70c6472a34a4d1e491ab1ad453ad2686bdc5f860fc8b7f3d7f8cfe162434e",
+    "docs/plans/README.md": "sha256:54c4c6e20a7a67e584a499e2eef3c68191902da53df453e69b7003a847e5954a",
+    "docs/prd/README.md": "sha256:3b6ddfcf5dac51330acdc7e57ffddd5bb7d7219c82388587d414b35250189500",
+    "docs/reviews/REVIEW_LOG.md": "sha256:426f3b758cbbd175da18818aff15f68d3f9050d25b9de1d6477f92d718511237",
+    "docs/runbooks/README.md": "sha256:252f111b9cfd2c50c5289445e2556cc8d153fd1cff2dd19dbfb235474919c704",
+    "docs/runbooks/signing.md": "sha256:2e1521d2428292672290b7c4ee9d684a0cda9ba03ecef408ab19fda3f677e85a",
+    "global.json": "sha256:fa16fc88d3f77ebdd7d72020989212acfd98400c485554f41921a11b4d780882",
+    "nuget.config": "sha256:132d7e664de0bc6f5b5ed1885c29a610d7e100370473c05d550aa19b85bf5aba",
+    "scripts/publish.ps1": "sha256:2dc3924793b7feb8553d7cee04cd6e86462337ec1f23759804b187d70d0406bb",
+    "scripts/publish.sh": "sha256:0f492c7a9753d961b8670b2d70ce96ea52a15626d24741662ad003c57077a5f1",
+    "scripts/sign.ps1": "sha256:65bf8d309addea7cc7f1f0b2523decf406142982b6e046104b4b95dc791daeb3",
+    "scripts/verify.ps1": "sha256:19af619b80ada1f4eb35d832dcb121d578897014920b863ceaf7f141631e003e",
+    "scripts/verify.sh": "sha256:8338ed8faa9e320591e8c68d25ccef18680d63c12a08aa7b66b6a8d4343275f8",
+    "src/TirNaNog/Cli.cs": "sha256:c3b7df5fc748ed73c769bf54696365a52b42f39a8658b287a30204258d64969b",
+    "src/TirNaNog/Commands/Greet.cs": "sha256:26be4430c4e06b40c63bc8d2211a07d988b7b4f42851c02249eb3ec71e7c37e3",
+    "src/TirNaNog/Commands/Ls.cs": "sha256:7513955404b7433db7502f0cbbe5454a1377b1b9d03a90aef09d67998c0109ed",
+    "src/TirNaNog/Commands/New.cs": "sha256:40a1fd1ff57f824d129827fd88bd69fad47256fcf5a8a5d52504713310f72462",
+    "src/TirNaNog/Commands/Send.cs": "sha256:0679e3104d0eee66702b44691a8c6f27f05f165fc96529b7e56e95113acd49d7",
+    "src/TirNaNog/Commands/Serve.cs": "sha256:277a6011bef00c92bda9313e03a5bf45ed12bc9bdfdbae8305844fe50411e3ec",
+    "src/TirNaNog/Commands/Signal.cs": "sha256:87d1ce3730454f5f94beb05ce82ab19025a6f560d2ac545d5fd1abfe1548025e",
+    "src/TirNaNog/Commands/Stop.cs": "sha256:dea9b06e61b8c573676a25b32e39dc589f0564f7e55ab1fe3dd830e522048aef",
+    "src/TirNaNog/Program.cs": "sha256:f92571058fdccb526b30366f9c5d14287d8faff5a0531f787f15cacca44fa38e",
+    "src/TirNaNog/TirNaNog.csproj": "sha256:72e4d9dca51c91a3b02f69f157a16ab9ae541fe60886759b584f0b3d4935f9b9",
+    "tests/Directory.Build.props": "sha256:5f974e678ef695f85e99864674df49670315ac5f96b2202a1faf5d80c4cda95a",
+    "tests/TirNaNog.Tests/AdaptersTests.cs": "sha256:0fef49601d19f8688d61a1a8472490650e1c3e7e43f7b75f9c9f0fda46cf91e6",
+    "tests/TirNaNog.Tests/ArchitectureTests.cs": "sha256:dcabfd0a06a85bea1da4b6f0d6e8e1a1c86f258695bbf4f72fbe2cb1bf4e2935",
+    "tests/TirNaNog.Tests/CliTests.cs": "sha256:0aff8f0827c3481ea22622ba529538f76c6cdfc4c71436c9e17a66b7b7152b53",
+    "tests/TirNaNog.Tests/CommandLineTests.cs": "sha256:2f8ca9b3b95fe6105e90a34f89e7c08ba84139c36aead152074524e0757d7601",
+    "tests/TirNaNog.Tests/ConPtyTests.cs": "sha256:174a4e54b7a1db733301c46593257d2feab112b5714912d1d400e389b11fef85",
+    "tests/TirNaNog.Tests/HubServiceTests.cs": "sha256:b9e64eae705dfbcfd92a821df702ca7300087edfda154a8985d1f0ebdf551479",
+    "tests/TirNaNog.Tests/LineReaderTests.cs": "sha256:8df058b890dd2092d0823cff74eb18ea9a8c86ec783bd7fbadcd5ae0962f7cb3",
+    "tests/TirNaNog.Tests/LsCommandTests.cs": "sha256:d60ee4f3aa45443f0acb83c2b535f760b444b121cdbc631a715be9ff776b7e89",
+    "tests/TirNaNog.Tests/NewCommandTests.cs": "sha256:d1aaa3e5bdff4708789a3d1bcc2382e5567fc496e6e43a0e8a0c7714b804e76a",
+    "tests/TirNaNog.Tests/OutputBufferTests.cs": "sha256:99dd53b98dcd558c3da67702d52f68ebbe011bcf6a4c8d6e96b0a39da6fdf827",
+    "tests/TirNaNog.Tests/RpcConnectionTests.cs": "sha256:1e7849ea7f9139895b0fb9d8ea610495df8c81fa9a7b8e945d5b072dd81df284",
+    "tests/TirNaNog.Tests/SendCommandTests.cs": "sha256:bd5f242687d81d19b3beac1ce7718fed68259a9f47f92f98859981bff017bec3",
+    "tests/TirNaNog.Tests/ServeCommandTests.cs": "sha256:b2e325bf29e60046aa6f49c77c479486cc3a49d2e48a38876c8e3ab6a1da601f",
+    "tests/TirNaNog.Tests/SessionTrackerTests.cs": "sha256:57ea0ec8e928cbd972676a014ea8d73f92b72ada6ba6c0ded0052cb7a1935bba",
+    "tests/TirNaNog.Tests/SignalCommandTests.cs": "sha256:434aea447f88778a4d9ce065e04a4290723cad23b49f0387ec7d67b95cb539ee",
+    "tests/TirNaNog.Tests/StateMachineTests.cs": "sha256:2fa9754fd2444f081a3eba91ad1627c7a33e8e9208d49808031259ca706833d1",
+    "tests/TirNaNog.Tests/StopCommandTests.cs": "sha256:1c4e38bf4f83a44a882d7e85168a91cff6a42e9b21630705ff22c984d72d1d09",
+    "tests/TirNaNog.Tests/SubscriptionGuardTests.cs": "sha256:06ad8ab67718550ec6fe2e066791e40ebbae656833647749bf21b944129b532e",
+    "tests/TirNaNog.Tests/TirNaNog.Tests.csproj": "sha256:1372f2235ca04536b2713b5677487677c6a6f2a6d08e9898cdda62b3b053f4dd",
+    "tests/TirNaNog.Tests/UlidTests.cs": "sha256:9f4b81d76574c3328193f1b3439448b90f1d6b48b07f87c7739cd76423113cee"
+  },
+  "teile": [
+    {
+      "id": "adr",
+      "version": "1.0.0",
+      "name": "EchteCliImTerminal"
+    },
+    {
+      "id": "adr",
+      "version": "1.0.0",
+      "name": "DienstPlusOberflaeche"
+    },
+    {
+      "id": "adr",
+      "version": "1.0.0",
+      "name": "TerminalDarstellung"
+    },
+    {
+      "id": "adr",
+      "version": "1.0.0",
+      "name": "ProfileAusCliUndModellquelle"
+    },
+    {
+      "id": "adr",
+      "version": "1.0.0",
+      "name": "McpUndSkills"
+    },
+    {
+      "id": "adr",
+      "version": "1.0.0",
+      "name": "StatusSignale"
+    },
+    {
+      "id": "adr",
+      "version": "1.0.0",
+      "name": "HausregelnGestaffelt"
+    },
+    {
+      "id": "contract",
+      "version": "1.0.0",
+      "name": "DienstProtokoll"
+    },
+    {
+      "id": "contract",
+      "version": "1.0.0",
+      "name": "HarnessAdapter"
+    },
+    {
+      "id": "plan",
+      "version": "1.0.1",
+      "name": "Schaltpult"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "StateMachine"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "SessionTracker"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "SubscriptionGuard"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "Ulid"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "OutputBuffer"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "CommandLine"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "ConPty"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "LineReader"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "RpcConnection"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "HubService"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "Adapters"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "name": "Serve"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "name": "Ls"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "name": "New"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "name": "Send"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "name": "Stop"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "name": "Signal"
+    }
+  ],
+  "resolvedCatalog": [
+    {
+      "id": "adr",
+      "version": "1.0.0",
+      "source": "eingebaut",
+      "digest": "sha256:0cbffc3ffbb0031b0d8a2adcccd5a57b547d8fc1f5c6f606f0e5d2f7e510e326"
+    },
+    {
+      "id": "agentic",
+      "version": "2.5.0",
+      "source": "eingebaut",
+      "digest": "sha256:2af2a86403ceaf35036021091eb4df29f600521eda3f118c7bb534b3163e6f8d"
+    },
+    {
+      "id": "ci-github",
+      "version": "1.6.0",
+      "source": "eingebaut",
+      "digest": "sha256:6604816a26417abf0e851e5f778574041b5efb0bc62a6cd54dd9c58bd6d7f7fa"
+    },
+    {
+      "id": "ci-gitlab",
+      "version": "1.5.0",
+      "source": "eingebaut",
+      "digest": "sha256:78a723afcfb442bf55b667ccf13df9601a0323f437a1323a51819d9a150bad10"
+    },
+    {
+      "id": "contract",
+      "version": "1.0.0",
+      "source": "eingebaut",
+      "digest": "sha256:7ebf4d2df51ec71897af0282d2d09dab71a81e996cf8a20badac165afd57be75"
+    },
+    {
+      "id": "docs",
+      "version": "1.1.0",
+      "source": "eingebaut",
+      "digest": "sha256:c8e25e15e07ea805511a2006f28692fff8af86cbaa15fb416a9155db276810b0"
+    },
+    {
+      "id": "dotnet-cli",
+      "version": "0.2.0",
+      "source": "eingebaut",
+      "digest": "sha256:642d5d73e386c4730363bb59831d662df35bb01d82552fd0c518f492e5a0b37d"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "source": "eingebaut",
+      "digest": "sha256:1c4887e71fc80be839436f5c51c45db9a1189ea378421069f7b0ffe33d833b5c"
+    },
+    {
+      "id": "dotnet-quality",
+      "version": "1.0.0",
+      "source": "eingebaut",
+      "digest": "sha256:7a1ae3ecc703dfb1cfeceeacbf54baab34e9db52482c69955087a27ec79a0a7b"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "source": "eingebaut",
+      "digest": "sha256:466f8827fd53ccc754686e1dc80fefa9d985c1bf5c34d90c386e96271388ed74"
+    },
+    {
+      "id": "governance",
+      "version": "1.3.0",
+      "source": "eingebaut",
+      "digest": "sha256:49d9cf76530507ec0d1a9bc6c4581307e3968a976de9a546a5039b17df1a48e5"
+    },
+    {
+      "id": "plan",
+      "version": "1.0.1",
+      "source": "eingebaut",
+      "digest": "sha256:0696250cff58a0724bc6b6f88a82ce9ec083c148ab25de581fb6e8759822f6f5"
+    },
+    {
+      "id": "release-signing",
+      "version": "1.0.1",
+      "source": "eingebaut",
+      "digest": "sha256:4f155c7745a9f49550118a10796ac5b3732d9f8c95f8d5e1d8350cebd75da91b"
+    },
+    {
+      "id": "verify",
+      "version": "1.0.0",
+      "source": "eingebaut",
+      "digest": "sha256:1b0c468c0510e1db4b7a54781453a2c06eb93a1818a3cb3976a8662e14367f61"
+    }
+  ]
+}

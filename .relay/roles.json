@@ -1,0 +1,18 @@
+{
+  "roles": {
+    "reviewer": {
+      "brief": "Abnahme-Review nur lesend: prüft den Branch gegen Verträge in docs/contracts und den Plan in docs/plans, führt scripts/verify aus und meldet Funde nach Hoch/Mittel/Niedrig mit Datei:Zeile. Ändert nie Dateien.",
+      "owns": [],
+      "effort": "high",
+      "allowedTools": ["Read", "Grep", "Glob", "Bash(git diff:*)", "Bash(git log:*)", "Bash(sh scripts/verify.sh)"],
+      "disallowedTools": ["Edit", "Write", "Bash(git push:*)"]
+    },
+    "doku": {
+      "brief": "Hält docs/blueprints und docs/runbooks auf dem Stand des Codes. Ändert keinen Code.",
+      "owns": ["docs/blueprints/", "docs/runbooks/"],
+      "effort": "medium",
+      "allowedTools": ["Read", "Grep", "Glob", "Write", "Edit"],
+      "disallowedTools": ["Bash(git push:*)"]
+    }
+  }
+}

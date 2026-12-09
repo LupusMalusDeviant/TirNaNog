@@ -1,0 +1,74 @@
+name: release
+
+# Auf Tag v<Version>: Version gegen VersionPrefix prüfen, Native-AOT-Dateien bauen,
+# die Windows-Datei signieren (Secrets SIGN_PFX_BASE64, SIGN_PFX_PASSWORD) und prüfen,
+# alles an einen Release-Entwurf hängen. Veröffentlicht wird der Entwurf von Hand.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Version gegen Tag
+        run: |
+          v="$(dotnet msbuild src/TirNaNog/TirNaNog.csproj -getProperty:VersionPrefix)"
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME passt nicht zu VersionPrefix $v"; exit 1; }
+      - name: Release-Entwurf anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes "Siehe CHANGELOG.md."
+
+  build:
+    needs: prepare
+    name: build (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { rid: win-x64, os: windows-latest, ext: ".exe" }
+          - { rid: linux-x64, os: ubuntu-24.04, ext: "" }
+          - { rid: linux-arm64, os: ubuntu-24.04-arm, ext: "" }
+    env:
+      CI: "true"
+      DOTNET_NOLOGO: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Publish (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq clang zlib1g-dev
+          sh scripts/publish.sh ${{ matrix.rid }}
+      - name: Publish (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/publish.ps1 -Rid ${{ matrix.rid }}
+      - name: Signieren und prüfen
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
+          SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
+        run: ./scripts/sign.ps1 -Files artifacts/${{ matrix.rid }}/tir-na-nog.exe
+      - name: An den Release hängen
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          cp "artifacts/${{ matrix.rid }}/tir-na-nog${{ matrix.ext }}" "dist/tir-na-nog-${{ matrix.rid }}${{ matrix.ext }}"
+          gh release upload "$GITHUB_REF_NAME" "dist/tir-na-nog-${{ matrix.rid }}${{ matrix.ext }}" --clobber

@@ -1,0 +1,57 @@
+using System.Text.Json.Serialization;
+
+namespace TirNaNog.Core;
+
+/// <summary>Zustand einer Sitzung (Vertrag 0003). Die JSON-Namen sind Teil des Protokolls.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<SessionState>))]
+public enum SessionState
+{
+    [JsonStringEnumMemberName("starting")]
+    Starting,
+
+    [JsonStringEnumMemberName("idle")]
+    Idle,
+
+    [JsonStringEnumMemberName("working")]
+    Working,
+
+    [JsonStringEnumMemberName("blocked")]
+    Blocked,
+
+    [JsonStringEnumMemberName("done")]
+    Done,
+
+    [JsonStringEnumMemberName("exited")]
+    Exited,
+
+    [JsonStringEnumMemberName("failed")]
+    Failed,
+}
+
+/// <summary>Woher ein Zustand stammt, aufsteigend nach Vertrauen. Der Prozess gilt immer sofort.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<StateSource>))]
+public enum StateSource
+{
+    [JsonStringEnumMemberName("process")]
+    Process,
+
+    [JsonStringEnumMemberName("output")]
+    Output,
+
+    [JsonStringEnumMemberName("log")]
+    Log,
+
+    [JsonStringEnumMemberName("signal")]
+    Signal,
+}
+
+/// <summary>Wie ein Profil abgerechnet wird; daran hängt der Abo-Schutz (ADR 0001).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<Billing>))]
+public enum Billing
+{
+    [JsonStringEnumMemberName("subscription")]
+    Subscription,
+
+    [JsonStringEnumMemberName("local")]
+    Local,
+}

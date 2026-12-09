@@ -1,0 +1,175 @@
+using System.IO.Pipes;
+using System.Text.Json;
+using TirNaNog.Core;
+
+namespace TirNaNog.Protocol;
+
+/// <summary>
+/// Client des Dienstes: verbindet sich, meldet sich mit hub.hello an und bietet jede Methode aus
+/// Vertrag 0002 als Aufruf. Oberfläche und Befehlszeile benutzen nur diese Klasse.
+/// </summary>
+public sealed class HubClient : IAsyncDisposable
+{
+    private readonly RpcConnection _connection;
+    private readonly Task _reader;
+
+    private HubClient(RpcConnection connection, Task reader, HelloResult hub)
+    {
+        _connection = connection;
+        _reader = reader;
+        Hub = hub;
+    }
+
+    /// <summary>Was der Dienst bei der Anmeldung über sich gesagt hat.</summary>
+    public HelloResult Hub { get; }
+
+    /// <summary>Wird ausgelöst, sobald die Verbindung endet.</summary>
+    public CancellationToken Closed => _connection.Closed;
+
+    /// <summary>
+    /// Verbindet und meldet an. Ist kein Dienst da, endet der Versuch nach <paramref name="timeout"/> mit
+    /// <see cref="TimeoutException"/>; passt die Fassung nicht, mit <see cref="RpcException"/> -32001.
+    /// </summary>
+    public static async Task<HubClient> ConnectAsync(
+        string pipeName,
+        string clientName,
+        TimeSpan timeout,
+        Action<string, JsonElement?>? onNotification,
+        CancellationToken cancellationToken)
+    {
+        var pipe = new NamedPipeClientStream(
+            ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        try
+        {
+            await pipe.ConnectAsync(timeout, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await pipe.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
+        var connection = new RpcConnection(pipe, handler: null, onNotification);
+        var reader = Task.Run(() => connection.RunAsync(CancellationToken.None), CancellationToken.None);
+        try
+        {
+            var hub = await connection.CallAsync(
+                Methods.HubHello,
+                new HelloParams(clientName, ProtocolVersion.Current),
+                ProtocolJson.Default.HelloParams,
+                ProtocolJson.Default.HelloResult,
+                cancellationToken).ConfigureAwait(false);
+            return new HubClient(connection, reader, hub);
+        }
+        catch
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    public Task<IReadOnlyList<Harness>> ListHarnessesAsync(CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.HarnessList, new Empty(), ProtocolJson.Default.Empty,
+            ProtocolJson.Default.IReadOnlyListHarness, cancellationToken);
+
+    public Task<IReadOnlyList<Profile>> ListProfilesAsync(CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.ProfileList, new Empty(), ProtocolJson.Default.Empty,
+            ProtocolJson.Default.IReadOnlyListProfile, cancellationToken);
+
+    public Task<IReadOnlyList<Session>> ListSessionsAsync(bool includeEnded, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SessionList, new SessionListParams(includeEnded), ProtocolJson.Default.SessionListParams,
+            ProtocolJson.Default.IReadOnlyListSession, cancellationToken);
+
+    public Task<Session> GetSessionAsync(string sessionId, CancellationToken cancellationToken) =>
+        SessionCallAsync(Methods.SessionGet, sessionId, cancellationToken);
+
+    public Task<Session> CreateSessionAsync(SessionCreateParams parameters, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SessionCreate, parameters, ProtocolJson.Default.SessionCreateParams,
+            ProtocolJson.Default.Session, cancellationToken);
+
+    public Task<SessionAttachResult> AttachAsync(string sessionId, int cols, int rows, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SessionAttach, new SessionAttachParams(sessionId, cols, rows),
+            ProtocolJson.Default.SessionAttachParams, ProtocolJson.Default.SessionAttachResult, cancellationToken);
+
+    public Task DetachAsync(string sessionId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SessionDetach, new SessionIdParams(sessionId), ProtocolJson.Default.SessionIdParams,
+            ProtocolJson.Default.Empty, cancellationToken);
+
+    public Task ResizeAsync(string sessionId, int cols, int rows, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SessionResize, new SessionResizeParams(sessionId, cols, rows),
+            ProtocolJson.Default.SessionResizeParams, ProtocolJson.Default.Empty, cancellationToken);
+
+    public Task SendTextAsync(string sessionId, string text, bool submit, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SessionSendText, new SessionSendTextParams(sessionId, text, submit),
+            ProtocolJson.Default.SessionSendTextParams, ProtocolJson.Default.Empty, cancellationToken);
+
+    public Task<Session> MarkSeenAsync(string sessionId, CancellationToken cancellationToken) =>
+        SessionCallAsync(Methods.SessionMarkSeen, sessionId, cancellationToken);
+
+    public Task<Session> StopAsync(string sessionId, StopMode mode, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SessionStop, new SessionStopParams(sessionId, mode), ProtocolJson.Default.SessionStopParams,
+            ProtocolJson.Default.Session, cancellationToken);
+
+    public Task<Session> ResumeAsync(string sessionId, int cols, int rows, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SessionResume, new SessionResumeParams(sessionId, cols, rows),
+            ProtocolJson.Default.SessionResumeParams, ProtocolJson.Default.Session, cancellationToken);
+
+    public Task RemoveAsync(string sessionId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SessionRemove, new SessionIdParams(sessionId), ProtocolJson.Default.SessionIdParams,
+            ProtocolJson.Default.Empty, cancellationToken);
+
+    public Task ReportSignalAsync(SignalReportParams parameters, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SignalReport, parameters, ProtocolJson.Default.SignalReportParams,
+            ProtocolJson.Default.Empty, cancellationToken);
+
+    /// <summary>Roher Aufruf; für Tests und für Methoden späterer Stufen.</summary>
+    public Task<JsonElement> CallAsync(string method, JsonElement? parameters, CancellationToken cancellationToken) =>
+        _connection.CallAsync(method, parameters, cancellationToken);
+
+    /// <summary>Öffnet den Datenkanal, dessen Namen session.attach geliefert hat.</summary>
+    public static async Task<Stream> OpenDataPipeAsync(string dataPipe, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        var pipe = new NamedPipeClientStream(
+            ".", dataPipe, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        try
+        {
+            await pipe.ConnectAsync(timeout, cancellationToken).ConfigureAwait(false);
+            return pipe;
+        }
+        catch
+        {
+            await pipe.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _connection.DisposeAsync().ConfigureAwait(false);
+        try
+        {
+            await _reader.ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException)
+        {
+            // Die Leseschleife endet mit der Verbindung; das ist hier kein Fehler.
+        }
+    }
+
+    private Task<Session> SessionCallAsync(string method, string sessionId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            method, new SessionIdParams(sessionId), ProtocolJson.Default.SessionIdParams,
+            ProtocolJson.Default.Session, cancellationToken);
+}

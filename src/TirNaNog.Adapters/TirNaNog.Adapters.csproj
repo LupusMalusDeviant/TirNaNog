@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Je Harness ein Adapter (Vertrag 0003). Kennt nur den Kern; den Rechner sieht er über IHost. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TirNaNog.Core\TirNaNog.Core.csproj" />
+  </ItemGroup>
+
+</Project>

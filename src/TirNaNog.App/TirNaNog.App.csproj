@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- WPF-Oberfläche: Übersicht und Terminals. Client des Dienstes, kennt nur das Protokoll (Vertrag 0001). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Die CI baut auch unter Linux; dort läuft die Oberfläche nicht, aber sie soll übersetzen. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>TirNaNog.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TirNaNog.Protocol\TirNaNog.Protocol.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Terminal: xterm.js als eingecheckte Dateien, kein Node-Build, kein Nachladen (ADR 0003). -->
+    <Content Include="web\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="TirNaNog.Tests" />
+  </ItemGroup>
+
+</Project>

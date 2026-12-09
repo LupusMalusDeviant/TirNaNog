@@ -1,0 +1,136 @@
+using TirNaNog.Adapters;
+using TirNaNog.Core;
+using TirNaNog.Pty;
+
+namespace TirNaNog.Dienst;
+
+/// <summary>
+/// Eine laufende Sitzung im Dienst: Pseudo-Terminal, Puffer, Zustand und die angehängten Terminals.
+/// Alles Veränderliche steht unter <see cref="Gate"/>.
+/// </summary>
+internal sealed class LiveSession
+{
+    private readonly Lock _inputGate = new();
+
+    public LiveSession(
+        string id,
+        string title,
+        Profile profile,
+        IHarnessAdapter adapter,
+        string? projectId,
+        string cwd,
+        string token,
+        IPty pty,
+        int cols,
+        int rows,
+        DateTimeOffset now)
+    {
+        Id = id;
+        Title = title;
+        Profile = profile;
+        Adapter = adapter;
+        ProjectId = projectId;
+        Cwd = cwd;
+        Token = token;
+        Pty = pty;
+        Cols = cols;
+        Rows = rows;
+        CreatedAt = now;
+        LastActivityAt = now;
+        LastOutputAt = now;
+        Tracker = new SessionTracker(now);
+    }
+
+    public Lock Gate { get; } = new();
+
+    public string Id { get; }
+
+    public string Title { get; }
+
+    public Profile Profile { get; }
+
+    public IHarnessAdapter Adapter { get; }
+
+    public string? ProjectId { get; }
+
+    public string Cwd { get; }
+
+    /// <summary>Der Zufallswert, den nur diese Sitzung in ihrer Umgebung hat; er weist ihre Signale aus.</summary>
+    public string Token { get; }
+
+    public IPty Pty { get; }
+
+    public OutputBuffer Buffer { get; } = new();
+
+    public SessionTracker Tracker { get; }
+
+    public List<DataChannel> Channels { get; } = [];
+
+    public DateTimeOffset CreatedAt { get; }
+
+    public DateTimeOffset LastActivityAt { get; set; }
+
+    public DateTimeOffset LastOutputAt { get; set; }
+
+    /// <summary>Wann zuletzt eine Mitteilung zu dieser Sitzung hinausging; für die Grenze von einer je Sekunde.</summary>
+    public DateTimeOffset LastNotifiedAt { get; set; }
+
+    /// <summary>Es gibt Aktivität, die noch nicht mitgeteilt ist.</summary>
+    public bool Dirty { get; set; }
+
+    public bool SignalSeen { get; set; }
+
+    public int Cols { get; set; }
+
+    public int Rows { get; set; }
+
+    public DateTimeOffset? EndedAt { get; set; }
+
+    public int? ExitCode { get; set; }
+
+    /// <summary>Wird erfüllt, sobald die Sitzung beendet und abgelegt ist.</summary>
+    public TaskCompletionSource<Session> Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Unbekannte Signale, die für diese Sitzung schon einmal protokolliert wurden.</summary>
+    public HashSet<string> LoggedEvents { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Der Stand als Protokoll-Datentyp. Nur unter <see cref="Gate"/> aufrufen.</summary>
+    public Session Snapshot() => new(
+        Id,
+        Title,
+        Profile.Id,
+        Adapter.Id,
+        ProjectId,
+        Cwd,
+        Tracker.State,
+        Tracker.StateSince,
+        Tracker.Detail,
+        Tracker.Source,
+        Tracker.Attention,
+        EndedAt is null ? Pty.ProcessId : null,
+        Tracker.HarnessSessionId,
+        CreatedAt,
+        LastActivityAt,
+        EndedAt,
+        ExitCode);
+
+    /// <summary>Schreibt Eingabe in das Terminal; mehrere Schreiber kommen nacheinander dran.</summary>
+    public Task WriteInputAsync(ReadOnlyMemory<byte> bytes)
+    {
+        // Der Eingabestrom des Pseudo-Terminals ist synchron; ein kurzer Riegel genügt.
+        lock (_inputGate)
+        {
+            try
+            {
+                Pty.Input.Write(bytes.Span);
+                Pty.Input.Flush();
+            }
+            catch (Exception e) when (e is IOException or ObjectDisposedException or NotSupportedException)
+            {
+                // Das Programm ist beendet; die Eingabe hat keinen Empfänger mehr.
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+}

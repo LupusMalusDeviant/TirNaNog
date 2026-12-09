@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Begriffe, Zustandsautomat und Abo-Schutz. Keine Ein-/Ausgabe, keine Projektverweise (Vertrag 0001). -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+</Project>

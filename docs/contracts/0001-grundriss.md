@@ -1,0 +1,139 @@
+# Vertrag 0001 – Grundriss von TirNaNog
+
+Status: **Abgenommen** · 2026-12-09
+
+Das Projekt beginnt mit diesem Vertrag, nicht mit Code. Er legt fest, was TirNaNog tut und wo die Grenzen
+seiner Module liegen. Jede spätere Schnittstelle bekommt einen eigenen Vertrag (`brokkr add contract <Name>`).
+
+## Zweck
+
+Tír na nÓg ist **eine Oberfläche für alle Agent-CLIs**. Der Nutzer führt Claude Code, Codex, OpenCode und AGY
+(später weitere) aus einer Windows-Anwendung, sieht jede CLI als echtes Terminal und über allen Sitzungen
+ihren Zustand, den Verbrauch der Abos, die Projekte und die gemeinsamen Skills und MCP-Server.
+
+Benutzt wird es von einem Nutzer auf einem Windows-Rechner, unter seinem eigenen Login.
+
+**Ausdrücklich nicht Teil davon:**
+
+- Kein eigener Agent, keine eigene Modell-Schleife, kein Aufruf einer Anbieter-API (ADR 0001, ADR 0004).
+- Kein Nachbau der CLI-Oberflächen; jede CLI sieht aus wie sie selbst.
+- Kein MCP-Gateway (das ist Bifröst) und kein Projekt-Generator (das ist Brokkr); beide werden benutzt.
+- Keine Durchsetzung von Hausregeln; der Hub zeigt Gates an, Brokkr setzt sie durch (ADR 0007).
+- Kein Mehrbenutzer-Betrieb, kein Zugriff über das Netz in Meilenstein 1.
+
+Entscheidungen dahinter: ADR 0001 bis 0007 in `docs/adr/`.
+
+## Begriffe
+
+| Begriff | Bedeutung |
+|---|---|
+| Harness | Eine Agent-CLI (Claude Code, Codex, OpenCode, AGY, …) |
+| Modell-Quelle | Woher das Modell kommt: ein Abo der CLI oder ein lokaler Endpunkt (Ollama, llama-server, Strata) |
+| Profil | Startbare Kombination aus Harness, optionaler Quelle, Modell, Argumenten und Umgebung |
+| Projekt | Ein Ordner, in dem Sitzungen laufen; meist ein Git-Repo, oft ein Brokkr-Projekt |
+| Sitzung | Eine laufende oder beendete CLI in einem Pseudo-Terminal, an ein Profil und ein Projekt gebunden |
+| Zustand | `starting`, `idle`, `working`, `blocked`, `done`, `exited`, `failed` (Vertrag 0003) |
+| Signal | Meldung einer CLI über einen Zustandswechsel, über `tirnanog signal` an den Dienst gegeben |
+
+## Module und Grenzen
+
+Zwei Programme, eine Solution. Abhängigkeiten zeigen nur nach unten; Architekturtests halten das fest.
+
+| Modul | Aufgabe | Spricht mit |
+|---|---|---|
+| `TirNaNog.Core` | Begriffe oben als Typen, Zustandsautomat, Regeln des Abo-Schutzes. Keine Ein-/Ausgabe. | – |
+| `TirNaNog.Protocol` | Nachrichten und Datentypen des Dienst-Protokolls (Vertrag 0002), JSON über Quellgenerator. | Core |
+| `TirNaNog.Pty` | Pseudo-Terminal unter Windows (ConPTY), Prozessstart, Ausgabepuffer je Sitzung. | – |
+| `TirNaNog.Adapters` | Je Harness ein Adapter (Vertrag 0003): erkennen, Start bauen, Signale deuten, Verbrauch lesen. | Core |
+| `TirNaNog.Dienst` | Sitzungsverwaltung, Pipe-Server, Signalannahme, Datenhaltung (SQLite). | Core, Protocol, Pty, Adapters |
+| `TirNaNog` (Programm) | Befehlszeile `tirnanog` (kurz `tnn`): `serve`, `ls`, `new`, `send`, `stop`, `signal`. Native AOT. | Dienst, Protocol |
+| `TirNaNog.App` (Programm) | WPF-Oberfläche: Übersicht, Terminals (WebView2 mit xterm.js), Einstellungen. Client des Dienstes. | Protocol |
+
+Harte Grenzen:
+
+1. **Die Oberfläche kennt keinen Adapter und kein Pseudo-Terminal.** Alles läuft über das Protokoll.
+2. **Adapter schreiben nicht in Dateien des Nutzers.** Sie liefern Startangaben und deuten Signale. Was beim
+   Start mitgegeben wird, liegt im eigenen Datenordner oder in Argumenten und Umgebung der Sitzung.
+3. **Dauerhafte Änderungen außerhalb des eigenen Datenordners** (MCP-Eintrag, Skill-Abgleich) macht nur das
+   Abgleich-Modul, und nur nach Anzeige und Freigabe durch den Nutzer.
+4. **Sitzungen startet nur `TirNaNog.Pty`**, und nur interaktiv (Abo-Schutz, ADR 0001). Adapter dürfen
+   daneben Auskunftsbefehle ohne Modell-Aufruf ausführen (`--version`, `agy usage`), sonst nichts.
+
+Eigener Datenordner: `%LOCALAPPDATA%\TirNaNog\` (Datenbank, Protokolle, Sitzungspuffer, Startdateien).
+
+## Schnittstellen nach außen
+
+| Schnittstelle | Vertrag |
+|---|---|
+| Named Pipe zwischen Dienst und Clients (Oberfläche, Befehlszeile, später Dirigent) | 0002 |
+| Adapter-Schnittstelle und Zustandsmodell | 0003 |
+| Befehlszeile `tirnanog` | Teil von 0002 (jeder Befehl ist ein Protokollaufruf) |
+| Profile, Projekte, Worktrees, Modell-Quellen | eigener Vertrag vor Stufe C des Plans 0002 |
+| Abo- und Limit-Übersicht | eigener Vertrag vor Stufe D |
+| Skill- und MCP-Abgleich | eigener Vertrag vor Stufe E |
+| Git-Hooks für Hausregeln | Vertrag in Brokkr, vor Stufe F |
+
+## Fehler und Grenzen
+
+- **Dienst nicht erreichbar:** Oberfläche und Befehlszeile starten ihn selbst (`tirnanog serve`, abgekoppelt)
+  und verbinden sich erneut; scheitert das, zeigen sie den Grund und beenden sich nicht still.
+- **Protokollfassung passt nicht:** der Client verweigert die Arbeit mit einer klaren Meldung, welche Seite
+  älter ist. Kein stilles Weiterarbeiten.
+- **CLI nicht installiert oder nicht angemeldet:** das Profil ist sichtbar, aber nicht startbar, mit Grund.
+  Die Anmeldung macht der Nutzer im Terminal der CLI; der Hub fasst keine Zugangsdaten an.
+- **Absturz des Dienstes:** die CLIs enden mit (ihre Pseudo-Terminals gehören dem Dienst). Beim nächsten Start
+  stehen die Sitzungen als `failed` mit dem Hinweis „Dienst beendet" in der Liste und lassen sich fortsetzen,
+  wenn die CLI das kann.
+- **Geheimnisse:** der Hub speichert keine Zugangsdaten und schreibt Umgebungsvariablen mit Schlüssel- oder
+  Token-Namen nie in Protokolle.
+
+## Offene Punkte
+
+1. **CI auf Linux.** Die Brokkr-Vorlage prüft auf Ubuntu und Windows. WPF und ConPTY gibt es nur unter Windows.
+   Vorschlag: Linux baut und testet `Core`, `Protocol`, `Adapters` und die Befehlszeile ohne `Pty`; Windows
+   baut alles. Die Alternative ist, Ubuntu aus der CI zu nehmen.
+2. **Befehlsname.** Die Vorlage hat `tir-na-nog` erzeugt; gewählt ist `tirnanog` mit Kurzform `tnn`. Der
+   Name wird in Stufe A umgestellt.
+3. **Start mit Windows.** Ob der Dienst bei der Anmeldung automatisch startet, ist nicht entschieden;
+   Meilenstein 1 startet ihn bei Bedarf.
+
+## Aus Stufe A: Stand der offenen Punkte
+
+Stand 2026-12-09, nach dem Bau von Kern, Protokoll, Pseudo-Terminal, Adaptern, Dienst, Befehlszeile und
+Oberfläche.
+
+- **Zu 1, CI auf Linux – noch nicht entschieden.** Gebaut ist vorläufig der Vorschlag, und er trägt weiter
+  als gedacht: die ganze Solution baut unter Linux, auch `Pty`; nur die Tests, die ConPTY oder die Pipe als
+  Einzelinstanz-Sperre brauchen, werden dort übersprungen (11 von 306). Auch die Oberfläche (`TirNaNog.App`)
+  baut unter Linux mit (`EnableWindowsTargeting`); gestartet wird sie dort nicht. Ihre Logik ohne Fenster
+  (Posteingang, Benennungen) übersetzt das Testprojekt als Quelltext mit und prüft sie auf beiden Systemen.
+- **Zu 2, Befehlsname – erledigt.** Das Programm heißt `tirnanog`, daneben liegt `tnn.cmd` als Kurzform.
+- **Neu: nicht mehr eine einzelne Datei.** SQLite bringt `e_sqlite3.dll` mit; sie liegt neben `tirnanog.exe`.
+- **Neu: der Beispielbefehl `greet` der Vorlage ist entfernt;** er steht in keinem Vertrag.
+
+### Oberfläche (Planschritt 8)
+
+Gebaut ist das gewählte Layout „Leitstand": links der Posteingang nach Dringlichkeit (Braucht dich, Läuft,
+Ruht, Beendet), in der Mitte ein Terminal, das sich in zwei nebeneinander teilen lässt, rechts der Kontext
+der gewählten Sitzung. Was dabei über den Vertrag hinaus festgelegt wurde, **zur Abnahme vorgeschlagen**:
+
+1. **Programmname `TirNaNog.App.exe`.** `TirNaNog.exe` ginge unter Windows nicht neben `tirnanog.exe`
+   (Dateinamen unterscheiden keine Groß- und Kleinschreibung). Beide Programme liegen in einem Ordner;
+   die Oberfläche startet den Dienst aus `tirnanog.exe` daneben, ersatzweise aus dem Pfad in `TIRNANOG_EXE`.
+2. **Der Datenordner wird im Protokoll-Modul ausgerechnet** (`DataPaths.Root()`, überschreibbar mit
+   `TIRNANOG_DATA`), damit Dienst und Oberfläche denselben nennen. Die Oberfläche legt dort nur `webview\` an
+   (Profilordner von WebView2); die Datenbank fasst sie nicht an.
+3. **Die Terminal-Seite liegt als Dateien neben dem Programm** (`web\`, xterm.js 6.0.0 und addon-fit 0.11.0,
+   Herkunft in `web\xterm\HERKUNFT.md`). WebView2 bekommt sie über einen erfundenen Rechnernamen, der nur
+   auf diesen Ordner zeigt; jede andere Adresse wird abgewiesen, die Seite selbst verbietet per
+   Content-Security-Policy alles außer den eigenen Dateien. Ein Test hält fest, dass sie nichts aus dem Netz lädt.
+4. **Eine Sitzung steht in höchstens einem Terminal der Oberfläche.** Wer sie ein zweites Mal wählt, wird zu
+   dem Terminal geführt, das sie schon zeigt (eine Verbindung hat je Sitzung einen Datenkanal, Vertrag 0002).
+5. **Gesehen (`session.markSeen`) gilt, was in einem Terminal steht, während das Fenster vorn ist.**
+6. **Beendete Sitzungen zeigen keine Ausgabe mehr,** nur Zustand und Anlass: der Dienst hält den Puffer,
+   solange die Sitzung läuft. Ob die letzte Ausgabe aufbewahrt werden soll, ist eine offene Frage.
+7. **Voraussetzungen auf dem Rechner:** .NET-10-Desktop-Laufzeit und WebView2-Laufzeit (mit Edge vorhanden).
+   Fehlt WebView2, sagt die Oberfläche das in der Hinweisleiste.
+
+Die Grenze „Oberfläche kennt keinen Adapter und kein Pseudo-Terminal" prüfen Tests an Projektdatei und
+Quelltext (`AppBoundaryTests`); die Typen aus `Core` (Sitzung, Zustand) kommen über `Protocol` mit.

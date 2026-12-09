@@ -1,0 +1,81 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using TirNaNog.Adapters;
+using TirNaNog.Pty;
+
+namespace TirNaNog.Dienst;
+
+/// <summary>Der wirkliche Rechner für die Adapter: PATH durchsuchen, Auskunftsbefehle ausführen.</summary>
+public sealed class SystemHost : IHost
+{
+    public string? Resolve(string program) =>
+        CommandLine.Resolve(program, GetVariable("PATH"), GetVariable("PATHEXT"));
+
+    public string? GetVariable(string name) => Environment.GetEnvironmentVariable(name);
+
+    public string? Query(string path, IReadOnlyList<string> arguments, TimeSpan timeout)
+    {
+        var start = new ProcessStartInfo
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+
+        // Skripte laufen über ihren Interpreter, wie im Pseudo-Terminal auch.
+        var extension = Path.GetExtension(path);
+        if (extension.Equals(".cmd", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".bat", StringComparison.OrdinalIgnoreCase))
+        {
+            start.FileName = "cmd.exe";
+            start.ArgumentList.Add("/d");
+            start.ArgumentList.Add("/c");
+            start.ArgumentList.Add(path);
+        }
+        else if (extension.Equals(".ps1", StringComparison.OrdinalIgnoreCase))
+        {
+            start.FileName = "powershell.exe";
+            start.ArgumentList.Add("-NoLogo");
+            start.ArgumentList.Add("-ExecutionPolicy");
+            start.ArgumentList.Add("Bypass");
+            start.ArgumentList.Add("-File");
+            start.ArgumentList.Add(path);
+        }
+        else
+        {
+            start.FileName = path;
+        }
+
+        foreach (var argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        try
+        {
+            using var process = Process.Start(start);
+            if (process is null)
+            {
+                return null;
+            }
+
+            process.StandardInput.Close();
+            var output = process.StandardOutput.ReadToEndAsync();
+            var error = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(timeout))
+            {
+                process.Kill(entireProcessTree: true);
+                return null;
+            }
+
+            Task.WaitAll([output, error], timeout);
+            return output.Result.Length > 0 ? output.Result : error.Result;
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException or AggregateException)
+        {
+            return null;
+        }
+    }
+}

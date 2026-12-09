@@ -1,0 +1,563 @@
+using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+using System.Windows.Threading;
+using TirNaNog.App.Model;
+using TirNaNog.Core;
+using TirNaNog.Protocol;
+
+namespace TirNaNog.App;
+
+/// <summary>Eine Zeile im Posteingang.</summary>
+public sealed record SessionRow(string Id, string Title, string Subtitle, string Group, string Pill, Brush PillText, Brush PillBack)
+{
+    /// <summary>Wie ein Vorleseprogramm die Zeile nennt.</summary>
+    public string Spoken => $"{Title}, {Pill}, {Subtitle}";
+}
+
+/// <summary>
+/// Das Hauptfenster im gewählten Layout „Leitstand": links der Posteingang nach Dringlichkeit, in der Mitte
+/// ein Terminal (teilbar in zwei), rechts der Kontext der Sitzung. Alles, was das Fenster weiß und tut, läuft
+/// über das Protokoll des Dienstes (Vertrag 0002).
+/// </summary>
+public partial class MainWindow : Window
+{
+    private readonly SessionBoard _board = new();
+    private readonly ObservableCollection<SessionRow> _rows = [];
+    private readonly ConcurrentQueue<(string Method, JsonElement? Params)> _incoming = new();
+    private readonly List<TerminalPane> _panes = [];
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(15) };
+    private IReadOnlyList<Profile> _profiles = [];
+    private IReadOnlyList<Harness> _harnesses = [];
+    private HubClient? _client;
+    private TerminalPane _active;
+    private string? _lastFolder;
+    private bool _loading;
+    private bool _syncingSelection;
+    private bool _closed;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        var view = CollectionViewSource.GetDefaultView(_rows);
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SessionRow.Group)));
+        InboxList.ItemsSource = view;
+        _active = AddPane();
+        _clock.Tick += (_, _) => UpdateContext();
+    }
+
+    private Session? Selected => _board.Find(_active.SessionId);
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        _clock.Start();
+        await ConnectAsync();
+    }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        _closed = true;
+        _clock.Stop();
+        foreach (var pane in _panes)
+        {
+            pane.Dispose();
+        }
+
+        // Die Sitzungen laufen im Dienst weiter; die Oberfläche lässt nur ihre Verbindung los.
+        _ = _client?.DisposeAsync().AsTask();
+    }
+
+    private void OnActivated(object? sender, EventArgs e) => MarkShownAsSeen();
+
+    // ---- Verbindung -------------------------------------------------------------------------------
+
+    private async Task ConnectAsync()
+    {
+        ReconnectButton.Visibility = Visibility.Collapsed;
+        NewButton.IsEnabled = false;
+        ServiceText.Text = "verbinde mit dem Dienst …";
+        var starter = ServiceStarter();
+        try
+        {
+            _client = await HubLauncher.ConnectAsync(
+                PipeNames.Control(), "app", starter, OnNotification, CancellationToken.None);
+        }
+        catch (RpcException e) when (e.Code == ErrorCodes.ProtocolMismatch)
+        {
+            Disconnected(MismatchText(e));
+            return;
+        }
+        catch (TimeoutException)
+        {
+            Disconnected(starter is null
+                ? "Der Dienst läuft nicht, und tirnanog.exe liegt nicht neben der Oberfläche. Starten mit: tirnanog serve"
+                : $"Der Dienst wurde gestartet, antwortet aber nicht. Der Grund steht in {Path.Combine(DataPaths.Root(), "logs", "dienst.log")}.");
+            return;
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or RpcException)
+        {
+            Disconnected($"Keine Verbindung zum Dienst: {e.Message}");
+            return;
+        }
+
+        var client = _client;
+        ServiceText.Text = $"Dienst {client.Hub.Version} · Prozess {client.Hub.Pid}";
+        client.Closed.Register(() => Dispatcher.InvokeAsync(() => OnConnectionLost(client)));
+        NewButton.IsEnabled = true;
+        HideNotice();
+        try
+        {
+            await LoadSessionsAsync(client);
+
+            // Die CLIs nach ihrer Fassung zu fragen dauert; die Liste steht schon vorher.
+            _profiles = await client.ListProfilesAsync(CancellationToken.None);
+            _harnesses = await client.ListHarnessesAsync(CancellationToken.None);
+
+            // Die Zeilen nennen das Profil beim Namen; der ist erst jetzt bekannt.
+            Refresh();
+        }
+        catch (Exception e) when (e is IOException or RpcException)
+        {
+            // Die Verbindung ist während des Ladens abgerissen; OnConnectionLost meldet es.
+        }
+    }
+
+    private static Action? ServiceStarter()
+    {
+        string?[] candidates =
+        [
+            Path.Combine(AppContext.BaseDirectory, "tirnanog.exe"),
+            Environment.GetEnvironmentVariable("TIRNANOG_EXE"),
+        ];
+        var executable = candidates.FirstOrDefault(File.Exists);
+        return executable is null ? null : () => HubLauncher.StartDetached(executable);
+    }
+
+    private static string MismatchText(RpcException e)
+    {
+        if (e.Data is { } data && data.Deserialize(ProtocolJson.Default.MismatchData) is { } versions)
+        {
+            var older = versions.Client < versions.Server ? "die Oberfläche" : "der Dienst";
+            return $"Protokollfassung passt nicht: Oberfläche {versions.Client}, Dienst {versions.Server}. "
+                + $"Älter ist {older}; beide müssen aus derselben Fassung stammen.";
+        }
+
+        return e.Message;
+    }
+
+    private void OnConnectionLost(HubClient client)
+    {
+        if (_closed || !ReferenceEquals(client, _client))
+        {
+            return;
+        }
+
+        Disconnected("Die Verbindung zum Dienst ist abgebrochen. Liefen dort Sitzungen, sind sie mit ihm beendet.");
+    }
+
+    private void Disconnected(string text)
+    {
+        _client = null;
+        ServiceText.Text = "nicht verbunden";
+        NewButton.IsEnabled = false;
+        ShowNotice(text, canReconnect: true);
+    }
+
+    private async void OnReconnect(object sender, RoutedEventArgs e) => await ConnectAsync();
+
+    // ---- Stand der Sitzungen ----------------------------------------------------------------------
+
+    /// <summary>Läuft auf dem Lese-Thread der Verbindung: nur einreihen, die Arbeit macht der Fenster-Thread.</summary>
+    private void OnNotification(string method, JsonElement? parameters)
+    {
+        _incoming.Enqueue((method, parameters));
+        Dispatcher.InvokeAsync(Drain);
+    }
+
+    /// <summary>
+    /// Holt die Liste und spielt ein, was währenddessen gemeldet wurde. Kam etwas dazwischen, lässt sich nicht
+    /// sagen, ob es älter oder neuer ist als die Liste; dann wird sie noch einmal geholt.
+    /// </summary>
+    private async Task LoadSessionsAsync(HubClient client)
+    {
+        _loading = true;
+        try
+        {
+            for (var round = 0; round < 5; round++)
+            {
+                _board.Replace(await client.ListSessionsAsync(includeEnded: true, CancellationToken.None));
+                if (_incoming.IsEmpty)
+                {
+                    break;
+                }
+
+                ApplyIncoming();
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        Drain();
+    }
+
+    private void Drain()
+    {
+        if (_loading || _closed)
+        {
+            return;
+        }
+
+        ApplyIncoming();
+        Refresh();
+    }
+
+    private void ApplyIncoming()
+    {
+        while (_incoming.TryDequeue(out var message))
+        {
+            if (message.Params is not { } parameters)
+            {
+                continue;
+            }
+
+            switch (message.Method)
+            {
+                case Methods.SessionChanged when parameters.Deserialize(ProtocolJson.Default.Session) is { } session:
+                    _board.Apply(session);
+                    break;
+                case Methods.SessionRemoved when parameters.Deserialize(ProtocolJson.Default.SessionRemovedNotice) is { } removed:
+                    _board.Remove(removed.SessionId);
+                    break;
+                case Methods.HubNotice when parameters.Deserialize(ProtocolJson.Default.HubNotice) is { } notice:
+                    ShowNotice(notice.Text, canReconnect: false);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>Bringt Posteingang, Terminals und Kontext auf den Stand der Sitzungen.</summary>
+    private void Refresh()
+    {
+        var sessions = _board.Ordered();
+        _syncingSelection = true;
+        try
+        {
+            _rows.Clear();
+            foreach (var session in sessions)
+            {
+                _rows.Add(Row(session));
+            }
+
+            EmptyText.Visibility = sessions.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
+
+        foreach (var pane in _panes)
+        {
+            if (pane.SessionId is null)
+            {
+                continue;
+            }
+
+            if (_board.Find(pane.SessionId) is { } shown)
+            {
+                pane.Update(shown);
+            }
+            else
+            {
+                _ = pane.ShowAsync(_client, null);
+            }
+        }
+
+        // Ein leeres Terminal bekommt die dringendste Sitzung, die noch nirgends zu sehen ist.
+        if (_active.SessionId is null
+            && sessions.FirstOrDefault(s => _panes.TrueForAll(p => p.SessionId != s.Id)) is { } next)
+        {
+            _ = _active.ShowAsync(_client, next);
+        }
+
+        SyncSelection();
+        UpdateContext();
+        MarkShownAsSeen();
+    }
+
+    private SessionRow Row(Session session)
+    {
+        var tone = Labels.ToneOf(session.State);
+        var profile = _profiles.FirstOrDefault(p => p.Id == session.ProfileId)?.Name ?? session.ProfileId;
+        var folder = Path.GetFileName(Path.TrimEndingDirectorySeparator(session.Cwd));
+        return new SessionRow(
+            session.Id,
+            session.Title,
+            $"{profile} · {folder}",
+            Inbox.Title(Inbox.GroupOf(session)),
+            Labels.State(session.State),
+            (Brush)FindResource($"Pill.{tone}.Text"),
+            (Brush)FindResource($"Pill.{tone}.Back"));
+    }
+
+    private void SyncSelection()
+    {
+        _syncingSelection = true;
+        try
+        {
+            InboxList.SelectedItem = _rows.FirstOrDefault(r => r.Id == _active.SessionId);
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
+    }
+
+    /// <summary>Was im aktiven Fenster in einem Terminal steht, hat der Nutzer gesehen (session.markSeen).</summary>
+    private void MarkShownAsSeen()
+    {
+        if (!IsActive || _client is not { } client)
+        {
+            return;
+        }
+
+        foreach (var pane in _panes)
+        {
+            if (_board.Find(pane.SessionId) is { Attention: true } session)
+            {
+                _ = Guarded(() => client.MarkSeenAsync(session.Id, CancellationToken.None));
+            }
+        }
+    }
+
+    // ---- Terminals in der Mitte -------------------------------------------------------------------
+
+    private TerminalPane AddPane()
+    {
+        var pane = new TerminalPane();
+        pane.Activated += (_, _) => Activate(pane);
+        pane.Failed += (_, text) => ShowNotice(text, canReconnect: false);
+        _panes.Add(pane);
+        LayoutPanes();
+        return pane;
+    }
+
+    private void LayoutPanes()
+    {
+        PaneHost.Children.Clear();
+        PaneHost.ColumnDefinitions.Clear();
+        for (var i = 0; i < _panes.Count; i++)
+        {
+            if (i > 0)
+            {
+                PaneHost.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var splitter = new GridSplitter
+                {
+                    Width = 5,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Stretch,
+                    Background = (Brush)FindResource("BorderBrush"),
+                };
+                Grid.SetColumn(splitter, PaneHost.ColumnDefinitions.Count - 1);
+                PaneHost.Children.Add(splitter);
+            }
+
+            PaneHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 160 });
+            Grid.SetColumn(_panes[i], PaneHost.ColumnDefinitions.Count - 1);
+            PaneHost.Children.Add(_panes[i]);
+        }
+
+        SplitButton.Content = _panes.Count > 1 ? "Teilung aufheben" : "Mitte teilen";
+        foreach (var pane in _panes)
+        {
+            pane.SetActive(ReferenceEquals(pane, _active), show: _panes.Count > 1);
+        }
+    }
+
+    private void Activate(TerminalPane pane)
+    {
+        _active = pane;
+        foreach (var other in _panes)
+        {
+            other.SetActive(ReferenceEquals(other, pane), show: _panes.Count > 1);
+        }
+
+        SyncSelection();
+        UpdateContext();
+        MarkShownAsSeen();
+    }
+
+    private void OnSplit(object sender, RoutedEventArgs e)
+    {
+        if (_panes.Count == 1)
+        {
+            Activate(AddPane());
+            Refresh();
+            return;
+        }
+
+        // Das Terminal, in dem der Nutzer gerade ist, bleibt; das andere geht.
+        var closing = _panes.First(p => !ReferenceEquals(p, _active));
+        _panes.Remove(closing);
+        LayoutPanes();
+        closing.Dispose();
+        Activate(_active);
+    }
+
+    private void OnInboxSelection(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingSelection || InboxList.SelectedItem is not SessionRow row || row.Id == _active.SessionId)
+        {
+            return;
+        }
+
+        // Steht die Sitzung schon im anderen Terminal, wird dorthin gewechselt statt sie doppelt anzuhängen.
+        if (_panes.FirstOrDefault(p => p.SessionId == row.Id) is { } already)
+        {
+            Activate(already);
+        }
+        else
+        {
+            _ = _active.ShowAsync(_client, _board.Find(row.Id));
+            UpdateContext();
+            MarkShownAsSeen();
+        }
+
+        _active.FocusTerminal();
+    }
+
+    // ---- Kontext und Handgriffe -------------------------------------------------------------------
+
+    private void UpdateContext()
+    {
+        if (Selected is not { } session)
+        {
+            ContextPanel.Visibility = Visibility.Hidden;
+            return;
+        }
+
+        var ended = StateMachine.IsFinal(session.State);
+        ContextPanel.Visibility = Visibility.Visible;
+        ContextTitle.Text = session.Title;
+        ContextState.Text = Labels.StateWithDetail(session);
+        ContextSince.Text = $"seit {Labels.Elapsed(DateTimeOffset.UtcNow - session.StateSince)} · {Labels.Source(session.StateSource)}";
+        ContextProfile.Text = _profiles.FirstOrDefault(p => p.Id == session.ProfileId)?.Name ?? session.ProfileId;
+        ContextFolder.Text = session.Cwd;
+        ContextId.Text = session.Id;
+
+        var canResume = ended && _harnesses.FirstOrDefault(h => h.Id == session.HarnessId) is { Capabilities.Resume: true };
+        StopButton.Visibility = ended ? Visibility.Collapsed : Visibility.Visible;
+        KillButton.Visibility = ended ? Visibility.Collapsed : Visibility.Visible;
+        ResumeButton.Visibility = canResume ? Visibility.Visible : Visibility.Collapsed;
+        RemoveButton.Visibility = ended ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void OnNewSession(object sender, RoutedEventArgs e)
+    {
+        if (_client is not { } client)
+        {
+            return;
+        }
+
+        if (_profiles.Count == 0)
+        {
+            await Guarded(async () => _profiles = await client.ListProfilesAsync(CancellationToken.None));
+        }
+
+        var dialog = new NewSessionWindow(
+            _profiles, _lastFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))
+        { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.ProfileId is not { } profileId)
+        {
+            return;
+        }
+
+        _lastFolder = dialog.Folder;
+        var pane = _active;
+        await Guarded(async () =>
+        {
+            var session = await client.CreateSessionAsync(
+                new SessionCreateParams(profileId, dialog.Folder, pane.Cols, pane.Rows, dialog.SessionTitle),
+                CancellationToken.None);
+            _board.Apply(session);
+            await pane.ShowAsync(client, session);
+            Refresh();
+            pane.FocusTerminal();
+        });
+    }
+
+    private async void OnStop(object sender, RoutedEventArgs e) => await StopAsync(StopMode.Graceful);
+
+    private async void OnKill(object sender, RoutedEventArgs e) => await StopAsync(StopMode.Kill);
+
+    private async Task StopAsync(StopMode mode)
+    {
+        if (_client is { } client && Selected is { } session)
+        {
+            await Guarded(() => client.StopAsync(session.Id, mode, CancellationToken.None));
+        }
+    }
+
+    private async void OnResume(object sender, RoutedEventArgs e)
+    {
+        if (_client is not { } client || Selected is not { } session)
+        {
+            return;
+        }
+
+        var pane = _active;
+        await Guarded(async () =>
+        {
+            var resumed = await client.ResumeAsync(session.Id, pane.Cols, pane.Rows, CancellationToken.None);
+            _board.Apply(resumed);
+            await pane.ShowAsync(client, resumed);
+            Refresh();
+        });
+    }
+
+    private async void OnRemove(object sender, RoutedEventArgs e)
+    {
+        if (_client is { } client && Selected is { } session)
+        {
+            await Guarded(() => client.RemoveAsync(session.Id, CancellationToken.None));
+        }
+    }
+
+    /// <summary>Führt einen Aufruf an den Dienst aus und zeigt dessen Fehler, statt ihn zu verschlucken.</summary>
+    private async Task Guarded(Func<Task> call)
+    {
+        try
+        {
+            await call();
+        }
+        catch (RpcException e)
+        {
+            var detail = e.Data is { ValueKind: JsonValueKind.Object } data
+                && data.TryGetProperty("detail", out var value) ? $" ({value.GetString()})" : string.Empty;
+            ShowNotice(e.Message + detail, canReconnect: false);
+        }
+        catch (IOException)
+        {
+            // Die Verbindung ist weg; OnConnectionLost meldet es.
+        }
+    }
+
+    // ---- Hinweisleiste ----------------------------------------------------------------------------
+
+    private void ShowNotice(string text, bool canReconnect)
+    {
+        NoticeText.Text = text;
+        ReconnectButton.Visibility = canReconnect ? Visibility.Visible : Visibility.Collapsed;
+        NoticeBar.Visibility = Visibility.Visible;
+    }
+
+    private void HideNotice() => NoticeBar.Visibility = Visibility.Collapsed;
+
+    private void OnDismissNotice(object sender, RoutedEventArgs e) => HideNotice();
+}

@@ -1,0 +1,133 @@
+using System.Reflection;
+using NetArchTest.Rules;
+using TirNaNog.Adapters;
+using TirNaNog.Core;
+using TirNaNog.Dienst;
+using TirNaNog.Protocol;
+using TirNaNog.Pty;
+
+namespace TirNaNog.Tests;
+
+/// <summary>
+/// Modulgrenzen als Test: was hier steht, kann kein Review uebersehen. Die Regeln sind die Module und die
+/// harten Grenzen aus Vertrag 0001; die Oberfläche kommt dazu, sobald es sie gibt.
+/// </summary>
+public sealed class ArchitectureTests
+{
+    private const string Core = "TirNaNog.Core";
+    private const string Protocol = "TirNaNog.Protocol";
+    private const string Pty = "TirNaNog.Pty";
+    private const string Adapters = "TirNaNog.Adapters";
+    private const string Dienst = "TirNaNog.Dienst";
+
+    private static readonly Assembly CoreAssembly = typeof(SessionState).Assembly;
+    private static readonly Assembly ProtocolAssembly = typeof(HubClient).Assembly;
+    private static readonly Assembly PtyAssembly = typeof(IPty).Assembly;
+    private static readonly Assembly AdaptersAssembly = typeof(IHarnessAdapter).Assembly;
+    private static readonly Assembly DienstAssembly = typeof(Hub).Assembly;
+    private static readonly Assembly CliAssembly = typeof(Cli).Assembly;
+
+    /// <summary>Womit man Dateien des Nutzers anlegt, ändert oder löscht.</summary>
+    private static readonly string[] FileAccess =
+    [
+        "System.IO.File", "System.IO.Directory", "System.IO.FileStream", "System.IO.StreamWriter",
+        "System.IO.FileInfo", "System.IO.DirectoryInfo",
+    ];
+
+    private static void Holds(ConditionList rule) => Holds(rule.GetResult());
+
+    private static void Holds(NetArchTest.Rules.TestResult result) =>
+        result.IsSuccessful.ShouldBeTrue(string.Join(", ", result.FailingTypeNames ?? []));
+
+    private static string[] ReferencedModules(Assembly assembly) =>
+        [.. assembly.GetReferencedAssemblies().Select(a => a.Name!).Where(n => n.StartsWith("TirNaNog", StringComparison.Ordinal)).Order()];
+
+    [Fact]
+    public void Commands_do_not_touch_the_console()
+    {
+        Holds(Types.InAssembly(CliAssembly)
+            .That().ResideInNamespace("TirNaNog.Commands")
+            .ShouldNot().HaveDependencyOn("System.Console"));
+    }
+
+    [Fact]
+    public void The_modules_reference_each_other_as_the_contract_says()
+    {
+        ReferencedModules(CoreAssembly).ShouldBeEmpty();
+        ReferencedModules(PtyAssembly).ShouldBeEmpty();
+        ReferencedModules(ProtocolAssembly).ShouldBe([Core]);
+        ReferencedModules(AdaptersAssembly).ShouldBe([Core]);
+        ReferencedModules(DienstAssembly).ShouldBe([Adapters, Core, Protocol, Pty]);
+    }
+
+    [Fact]
+    public void The_command_line_knows_the_service_and_the_protocol_but_no_adapter_and_no_terminal()
+    {
+        Holds(Types.InAssembly(CliAssembly).ShouldNot().HaveDependencyOnAny(Pty, Adapters));
+    }
+
+    [Fact]
+    public void The_core_does_no_input_or_output()
+    {
+        Holds(Types.InAssembly(CoreAssembly)
+            .ShouldNot().HaveDependencyOnAny([.. FileAccess, "System.IO.Pipes", "System.Net", "System.Diagnostics.Process"]));
+    }
+
+    [Fact]
+    public void What_a_client_links_against_knows_no_adapter_and_no_terminal()
+    {
+        // Grenze 1: die Oberfläche bekommt nur das Protokoll und den Kern zu sehen.
+        Holds(Types.InAssemblies([ProtocolAssembly, CoreAssembly]).ShouldNot().HaveDependencyOnAny(Pty, Adapters, Dienst));
+    }
+
+    [Fact]
+    public void Adapters_write_no_files_and_start_no_processes()
+    {
+        // Grenze 2: was auf die Platte soll, gibt ein Adapter zurück; der Dienst legt es ab. Den Rechner
+        // befragt ein Adapter nur über IHost.
+        Holds(Types.InAssembly(AdaptersAssembly)
+            .ShouldNot().HaveDependencyOnAny([.. FileAccess, "System.Diagnostics.Process"]));
+    }
+
+    [Fact]
+    public void Only_the_terminal_module_starts_sessions()
+    {
+        // Grenze 4: außerhalb von TirNaNog.Pty startet niemand einen Prozess, bis auf die zwei benannten
+        // Ausnahmen: Auskunftsbefehle der Adapter (SystemHost) und der Start des Dienstes selbst (HubLauncher).
+        Holds(Types.InAssemblies([CoreAssembly, AdaptersAssembly, CliAssembly])
+            .ShouldNot().HaveDependencyOn("System.Diagnostics.Process"));
+        Holds(Types.InAssembly(DienstAssembly)
+            .That().DoNotHaveName(nameof(SystemHost))
+            .ShouldNot().HaveDependencyOn("System.Diagnostics.Process"));
+        Holds(Types.InAssembly(ProtocolAssembly)
+            .That().DoNotHaveName(nameof(HubLauncher))
+            .ShouldNot().HaveDependencyOn("System.Diagnostics.Process"));
+
+        // Gegenprobe: die Prüfung sieht die beiden Ausnahmen wirklich, sie ist also nicht blind.
+        Holds(Types.InAssembly(DienstAssembly)
+            .That().HaveName(nameof(SystemHost))
+            .Should().HaveDependencyOn("System.Diagnostics.Process"));
+        Holds(Types.InAssembly(ProtocolAssembly)
+            .That().HaveName(nameof(HubLauncher))
+            .Should().HaveDependencyOn("System.Diagnostics.Process"));
+    }
+
+    [Fact]
+    public void The_service_asks_the_machine_only_for_information()
+    {
+        // Abo-Schutz (ADR 0001): was SystemHost ausführt, kommt von den Adaptern, und die fragen nur nach der
+        // Fassung. Die zweite Sicherung steht im Dienst: kein Start mit einem Headless-Schalter.
+        var host = new Support.FakeHost();
+        foreach (var program in (string[])["claude", "codex", "opencode", "agy", "powershell"])
+        {
+            host.Install(program, "1.0.0");
+        }
+
+        foreach (var adapter in AdapterCatalog.Create(host))
+        {
+            adapter.Detect();
+        }
+
+        host.Queries.Select(q => q.Arguments).Distinct().ShouldBe(["--version"]);
+    }
+}

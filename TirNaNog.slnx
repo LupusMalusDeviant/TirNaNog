@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TirNaNog.Core/TirNaNog.Core.csproj" />
+    <Project Path="src/TirNaNog.Protocol/TirNaNog.Protocol.csproj" />
+    <Project Path="src/TirNaNog.Pty/TirNaNog.Pty.csproj" />
+    <Project Path="src/TirNaNog.Adapters/TirNaNog.Adapters.csproj" />
+    <Project Path="src/TirNaNog.Dienst/TirNaNog.Dienst.csproj" />
+    <Project Path="src/TirNaNog/TirNaNog.csproj" />
+    <Project Path="src/TirNaNog.App/TirNaNog.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TirNaNog.Tests/TirNaNog.Tests.csproj" />
+  </Folder>
+</Solution>

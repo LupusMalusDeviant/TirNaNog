@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(sh scripts/verify.sh)",
+      "Bash(scripts/verify.sh)",
+      "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(brokkr doctor:*)",
+      "Bash(brokkr guide:*)",
+      "PowerShell(brokkr doctor:*)",
+      "PowerShell(brokkr guide:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "brokkr hook codex-gate",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|NotebookEdit|MultiEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "brokkr hook policy-guard",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__mcpmcp__invoke_sensitive_tool",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "brokkr hook relay-allow-sensitive",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "brokkr hook verify-gate",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "csharp-lsp@claude-plugins-official": true,
+    "github@claude-plugins-official": true,
+    "relay@mod-box": true
+  }
+}

@@ -1,0 +1,39 @@
+# Release auf Tag v<Version> (eingebunden aus .gitlab-ci.yml).
+# Linux-Dateien baut der Docker-Runner.
+# Die Windows-Datei braucht einen Windows-Runner mit Tag "windows" und Windows SDK (signtool);
+# SIGN_PFX_BASE64 und SIGN_PFX_PASSWORD als protected + masked Variablen, Tags v* als geschützt markieren.
+
+.release-rules:
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/
+
+release:version:
+  stage: release
+  extends: .release-rules
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  script:
+    - v="$(dotnet msbuild src/TirNaNog/TirNaNog.csproj -getProperty:VersionPrefix)"
+    - '[ "v$v" = "$CI_COMMIT_TAG" ] || { echo "Tag $CI_COMMIT_TAG passt nicht zu VersionPrefix $v"; exit 1; }'
+
+release:linux-x64:
+  stage: release
+  extends: .release-rules
+  needs: [release:version]
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq clang zlib1g-dev
+  script:
+    - sh scripts/publish.sh linux-x64
+  artifacts:
+    paths: [artifacts/linux-x64/tir-na-nog]
+
+release:win-x64:
+  stage: release
+  extends: .release-rules
+  needs: [release:version]
+  tags: [windows]
+  script:
+    - ./scripts/publish.ps1 -Rid win-x64
+    - ./scripts/sign.ps1 -Files artifacts/win-x64/tir-na-nog.exe
+  artifacts:
+    paths: [artifacts/win-x64/tir-na-nog.exe]

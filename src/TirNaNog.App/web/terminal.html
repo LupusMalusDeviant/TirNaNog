@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <!-- Nichts wird nachgeladen: alles liegt neben dieser Datei (ADR 0003). xterm.js setzt Stile zur Laufzeit. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'">
+  <title>Terminal</title>
+  <link rel="stylesheet" href="xterm/xterm.css">
+  <link rel="stylesheet" href="terminal.css">
+</head>
+<body>
+  <div id="terminal"></div>
+  <script src="xterm/xterm.js"></script>
+  <script src="xterm/addon-fit.js"></script>
+  <script src="terminal.js"></script>
+</body>
+</html>

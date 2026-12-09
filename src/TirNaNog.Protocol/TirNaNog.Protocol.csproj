@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Nachrichten und Datentypen des Dienst-Protokolls (Vertrag 0002). JSON nur über den Quellgenerator. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TirNaNog.Core\TirNaNog.Core.csproj" />
+  </ItemGroup>
+
+</Project>

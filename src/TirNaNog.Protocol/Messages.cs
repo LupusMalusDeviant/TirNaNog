@@ -1,0 +1,171 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using TirNaNog.Core;
+
+namespace TirNaNog.Protocol;
+
+/// <summary>Fassung des Protokolls. Sie steigt nur bei unverträglichen Änderungen.</summary>
+public static class ProtocolVersion
+{
+    public const int Current = 1;
+}
+
+/// <summary>Methoden und Mitteilungen aus Vertrag 0002.</summary>
+public static class Methods
+{
+    public const string HubHello = "hub.hello";
+    public const string HarnessList = "harness.list";
+    public const string ProfileList = "profile.list";
+    public const string SessionList = "session.list";
+    public const string SessionGet = "session.get";
+    public const string SessionCreate = "session.create";
+    public const string SessionAttach = "session.attach";
+    public const string SessionDetach = "session.detach";
+    public const string SessionResize = "session.resize";
+    public const string SessionSendText = "session.sendText";
+    public const string SessionMarkSeen = "session.markSeen";
+    public const string SessionStop = "session.stop";
+    public const string SessionResume = "session.resume";
+    public const string SessionRemove = "session.remove";
+    public const string SignalReport = "signal.report";
+
+    public const string SessionChanged = "session.changed";
+    public const string SessionRemoved = "session.removed";
+    public const string HubNotice = "hub.notice";
+}
+
+/// <summary>Fehlercodes aus Vertrag 0002.</summary>
+public static class ErrorCodes
+{
+    public const int ParseError = -32700;
+    public const int InvalidRequest = -32600;
+    public const int MethodNotFound = -32601;
+    public const int InvalidParams = -32602;
+    public const int InternalError = -32603;
+
+    public const int ProtocolMismatch = -32001;
+    public const int UnknownSession = -32002;
+    public const int ProfileNotStartable = -32003;
+    public const int FolderMissing = -32004;
+    public const int StateForbids = -32005;
+    public const int LaunchFailed = -32006;
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<StopMode>))]
+public enum StopMode
+{
+    [JsonStringEnumMemberName("graceful")]
+    Graceful,
+
+    [JsonStringEnumMemberName("kill")]
+    Kill,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<NoticeLevel>))]
+public enum NoticeLevel
+{
+    [JsonStringEnumMemberName("info")]
+    Info,
+
+    [JsonStringEnumMemberName("warn")]
+    Warn,
+
+    [JsonStringEnumMemberName("error")]
+    Error,
+}
+
+public sealed record HelloParams(string Client, int Protocol);
+
+public sealed record HelloResult(string Version, int Protocol, int Pid, DateTimeOffset StartedAt);
+
+public sealed record SessionListParams(bool? IncludeEnded = null);
+
+public sealed record SessionIdParams(string SessionId);
+
+public sealed record SessionCreateParams(
+    string ProfileId, string Cwd, int Cols, int Rows, string? Title = null, string? ProjectId = null);
+
+public sealed record SessionAttachParams(string SessionId, int Cols, int Rows);
+
+public sealed record SessionAttachResult(string DataPipe, int ReplayBytes);
+
+public sealed record SessionResizeParams(string SessionId, int Cols, int Rows);
+
+public sealed record SessionSendTextParams(string SessionId, string Text, bool Submit);
+
+public sealed record SessionStopParams(string SessionId, StopMode Mode);
+
+public sealed record SessionResumeParams(string SessionId, int Cols, int Rows);
+
+public sealed record SignalReportParams(string SessionId, string Token, string Event, JsonElement? Payload = null);
+
+public sealed record SessionRemovedNotice(string SessionId);
+
+public sealed record HubNotice(NoticeLevel Level, string Text, string? SessionId = null);
+
+public sealed record Empty;
+
+/// <summary>Fehlerdaten zu -32001.</summary>
+public sealed record MismatchData(int Client, int Server);
+
+/// <summary>Fehlerdaten zu -32003.</summary>
+public sealed record ReasonData(string Reason);
+
+/// <summary>Fehlerdaten zu -32006.</summary>
+public sealed record DetailData(string Detail);
+
+/// <summary>Eine Zeile auf dem Steuerkanal: Aufruf, Antwort oder Mitteilung (JSON-RPC 2.0).</summary>
+public sealed record RpcEnvelope
+{
+    [JsonPropertyName("jsonrpc")]
+    public string JsonRpc { get; init; } = "2.0";
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Id { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Method { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Params { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Result { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RpcError? Error { get; init; }
+}
+
+public sealed record RpcError(int Code, string Message)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Data { get; init; }
+}
+
+/// <summary>Der eine Ort, an dem das Protokoll zu JSON wird. Ohne Reflexion, also AOT-fest.</summary>
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(RpcEnvelope))]
+[JsonSerializable(typeof(JsonElement))]
+[JsonSerializable(typeof(Session))]
+[JsonSerializable(typeof(IReadOnlyList<Session>))]
+[JsonSerializable(typeof(IReadOnlyList<Harness>))]
+[JsonSerializable(typeof(IReadOnlyList<Profile>))]
+[JsonSerializable(typeof(HelloParams))]
+[JsonSerializable(typeof(HelloResult))]
+[JsonSerializable(typeof(SessionListParams))]
+[JsonSerializable(typeof(SessionIdParams))]
+[JsonSerializable(typeof(SessionCreateParams))]
+[JsonSerializable(typeof(SessionAttachParams))]
+[JsonSerializable(typeof(SessionAttachResult))]
+[JsonSerializable(typeof(SessionResizeParams))]
+[JsonSerializable(typeof(SessionSendTextParams))]
+[JsonSerializable(typeof(SessionStopParams))]
+[JsonSerializable(typeof(SessionResumeParams))]
+[JsonSerializable(typeof(SignalReportParams))]
+[JsonSerializable(typeof(SessionRemovedNotice))]
+[JsonSerializable(typeof(HubNotice))]
+[JsonSerializable(typeof(Empty))]
+[JsonSerializable(typeof(MismatchData))]
+[JsonSerializable(typeof(ReasonData))]
+[JsonSerializable(typeof(DetailData))]
+public sealed partial class ProtocolJson : JsonSerializerContext;

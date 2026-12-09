@@ -1,0 +1,115 @@
+<Window x:Class="TirNaNog.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Tír na nÓg" Width="1320" Height="820" MinWidth="940" MinHeight="540"
+        Background="{StaticResource WindowBrush}" FontFamily="Segoe UI"
+        Loaded="OnLoaded" Closed="OnClosed" Activated="OnActivated">
+    <DockPanel>
+
+        <!-- Kopf: Name, Stand des Dienstes, die zwei Handgriffe, die immer gelten. -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="SplitButton" Content="Mitte teilen" Click="OnSplit" Margin="0,0,8,0" />
+                    <Button x:Name="NewButton" Style="{StaticResource Primary}" Content="Neue Sitzung"
+                            Click="OnNewSession" IsEnabled="False" />
+                </StackPanel>
+                <TextBlock Text="Tír na nÓg" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock x:Name="ServiceText" Style="{StaticResource Muted}" Margin="14,0,0,0"
+                           VerticalAlignment="Center" Text="verbinde mit dem Dienst …" />
+            </DockPanel>
+        </Border>
+
+        <!-- Hinweise des Dienstes und Fehler: unten, ohne die Arbeit zu verdecken. -->
+        <Border x:Name="NoticeBar" DockPanel.Dock="Bottom" Visibility="Collapsed"
+                Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,1,0,0" Padding="14,7">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Schließen" Click="OnDismissNotice" Margin="8,0,0,0" />
+                <Button x:Name="ReconnectButton" DockPanel.Dock="Right" Content="Neu verbinden"
+                        Click="OnReconnect" Visibility="Collapsed" Margin="8,0,0,0" />
+                <TextBlock x:Name="NoticeText" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280" MinWidth="200" />
+                <ColumnDefinition Width="*" MinWidth="320" />
+                <ColumnDefinition Width="260" MinWidth="200" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Posteingang: nach Dringlichkeit, nicht nach Alter. -->
+            <Border Grid.Column="0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0" Padding="8,2,8,8">
+                <Grid>
+                    <ListBox x:Name="InboxList" SelectionChanged="OnInboxSelection"
+                             AutomationProperties.Name="Sitzungen">
+                        <ListBox.ItemContainerStyle>
+                            <!-- Vorleseprogramme nennen die Zeile beim Titel und Zustand, nicht beim Typnamen. -->
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Caption}" Margin="8,12,0,4" />
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </ListBox.GroupStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" CornerRadius="9" Padding="8,2" Margin="8,0,0,0"
+                                            Background="{Binding PillBack}" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Pill}" FontSize="11" Foreground="{Binding PillText}" />
+                                    </Border>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock x:Name="EmptyText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="8,14,8,0"
+                               Text="Noch keine Sitzung. Mit „Neue Sitzung&quot; startet eine CLI in einem Ordner deiner Wahl."
+                               Visibility="Collapsed" />
+                </Grid>
+            </Border>
+
+            <!-- Mitte: ein Terminal, auf Wunsch zwei nebeneinander. -->
+            <Grid Grid.Column="1" x:Name="PaneHost" />
+
+            <!-- Kontext der gewählten Sitzung. -->
+            <Border Grid.Column="2" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0" Padding="14,2,14,10">
+                <StackPanel x:Name="ContextPanel" Visibility="Hidden">
+                    <TextBlock Text="Sitzung" Style="{StaticResource Caption}" />
+                    <TextBlock x:Name="ContextTitle" TextWrapping="Wrap" FontWeight="SemiBold" />
+                    <TextBlock Text="Zustand" Style="{StaticResource Caption}" />
+                    <TextBlock x:Name="ContextState" TextWrapping="Wrap" />
+                    <TextBlock x:Name="ContextSince" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                    <TextBlock Text="Profil" Style="{StaticResource Caption}" />
+                    <TextBlock x:Name="ContextProfile" TextWrapping="Wrap" />
+                    <TextBlock Text="Ordner" Style="{StaticResource Caption}" />
+                    <TextBlock x:Name="ContextFolder" TextWrapping="Wrap" />
+                    <TextBlock Text="Kennung" Style="{StaticResource Caption}" />
+                    <TextBox x:Name="ContextId" IsReadOnly="True" BorderThickness="0" Padding="0"
+                             Background="Transparent" FontFamily="Cascadia Mono, Consolas" FontSize="11"
+                             Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
+                    <StackPanel Margin="0,18,0,0">
+                        <Button x:Name="StopButton" Content="Beenden" Click="OnStop" Margin="0,0,0,6"
+                                ToolTip="Sendet Strg+C und wartet fünf Sekunden, dann wird die Sitzung beendet." />
+                        <Button x:Name="KillButton" Content="Sofort beenden" Click="OnKill" Margin="0,0,0,6" />
+                        <Button x:Name="ResumeButton" Content="Fortsetzen" Click="OnResume" Margin="0,0,0,6" />
+                        <Button x:Name="RemoveButton" Content="Aus der Liste entfernen" Click="OnRemove" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Sitzungsverwaltung, Pipe-Server, Signalannahme, Datenhaltung (Vertrag 0001). -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TirNaNog.Core\TirNaNog.Core.csproj" />
+    <ProjectReference Include="..\TirNaNog.Protocol\TirNaNog.Protocol.csproj" />
+    <ProjectReference Include="..\TirNaNog.Pty\TirNaNog.Pty.csproj" />
+    <ProjectReference Include="..\TirNaNog.Adapters\TirNaNog.Adapters.csproj" />
+  </ItemGroup>
+
+</Project>

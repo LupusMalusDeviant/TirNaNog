@@ -1,0 +1,94 @@
+using System.Reflection;
+using TirNaNog.Commands;
+
+namespace TirNaNog;
+
+/// <summary>Exit-Codes sind Teil der Schnittstelle: Skripte und Agenten verlassen sich darauf.</summary>
+internal enum ExitCode
+{
+    Ok = 0,
+    Failed = 1,
+    Usage = 2,
+}
+
+/// <summary>Der Kern ohne Console: Ein- und Ausgabe kommen herein, damit Tests ihn direkt aufrufen.</summary>
+internal static class Cli
+{
+    /// <summary>Der Name, unter dem die Befehlszeile aufgerufen wird (Vertrag 0001); die Kurzform ist tnn.</summary>
+    public const string Name = "tirnanog";
+
+    // Ein Eintrag je Befehl fuer die Hilfe. brokkr add command traegt zwischen den Marken ein; Marken stehen lassen.
+    private static readonly (string Call, string Text)[] Commands =
+    [
+        // >>> brokkr:usage
+        ("serve", "startet den Dienst; läuft er schon, wird das gemeldet"),
+        ("ls [--all]", "zeigt die Sitzungen, mit --all auch die beendeten"),
+        ("new --profile <id> [--cwd <ordner>] [--title <text>]", "startet eine Sitzung und nennt ihre Kennung"),
+        ("send <sitzung> <text> [--no-submit]", "tippt <text> in die Sitzung, ohne --no-submit mit Enter"),
+        ("stop <sitzung> [--kill]", "beendet die Sitzung: erst Strg+C, mit --kill sofort"),
+        ("signal --event <name>", "meldet ein Ereignis der CLI an den Dienst (für Hooks)"),
+        // <<< brokkr:usage
+        ("--version", "Version"),
+        ("--help", "diese Hilfe"),
+    ];
+
+    private static readonly AsyncLocal<CliHost?> Ambient = new();
+
+    public static string Usage { get; } =
+        $"{Name} - Tír na nÓg, eine Oberfläche für alle Agent-CLIs\n\nAufruf:\n"
+        + string.Concat(Commands.Select(c => $"  {Name} {c.Call}\n      {c.Text}\n"))
+        + "\nJeder Befehl außer serve und signal kennt --json für die rohe Antwort des Dienstes.\n"
+        + "Exit-Codes: 0 ok, 1 fehlgeschlagen, 2 falscher Aufruf.";
+
+    public static string Version =>
+        typeof(Cli).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
+
+    /// <summary>Die Umgebung des laufenden Aufrufs; die Befehle holen sie hier ab.</summary>
+    public static CliHost Host =>
+        Ambient.Value ?? throw new InvalidOperationException("Kein Aufruf im Gang: Cli.Run setzt die Umgebung.");
+
+    public static ExitCode Run(IReadOnlyList<string> args, TextWriter output, TextWriter error, CliHost host)
+    {
+        var previous = Ambient.Value;
+        Ambient.Value = host;
+        try
+        {
+            return Run(args, output, error);
+        }
+        finally
+        {
+            Ambient.Value = previous;
+        }
+    }
+
+    private static ExitCode Run(IReadOnlyList<string> args, TextWriter output, TextWriter error)
+    {
+        switch (args)
+        {
+            case [] or ["--help"] or ["-h"]:
+                output.WriteLine(Usage);
+                return args.Count == 0 ? ExitCode.Usage : ExitCode.Ok;
+            case ["--version"]:
+                output.WriteLine(Version);
+                return ExitCode.Ok;
+            // >>> brokkr:commands
+            case ["serve", ..]:
+                return Serve.Run([.. args.Skip(1)], output, error);
+            case ["ls", ..]:
+                return Ls.Run([.. args.Skip(1)], output, error);
+            case ["new", ..]:
+                return New.Run([.. args.Skip(1)], output, error);
+            case ["send", ..]:
+                return Send.Run([.. args.Skip(1)], output, error);
+            case ["stop", ..]:
+                return Stop.Run([.. args.Skip(1)], output, error);
+            case ["signal", ..]:
+                return Signal.Run([.. args.Skip(1)], output, error);
+            // <<< brokkr:commands
+            default:
+                error.WriteLine($"Unbekannter Aufruf: {string.Join(' ', args)}");
+                error.WriteLine($"Hilfe: {Name} --help");
+                return ExitCode.Usage;
+        }
+    }
+}

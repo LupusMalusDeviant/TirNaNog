@@ -1,0 +1,38 @@
+<Project>
+
+  <!--
+    Globale Build-Regeln fuer TirNaNog (angelegt von Brokkr 0.2.0).
+    Eine ignorierte Warnung heute ist ein stiller Fehler morgen - deshalb sind Warnungen Fehler.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <!--
+    Abgeschaltete Regeln, jede mit Grund. Was hier nicht steht, bleibt an - insbesondere alle
+    Sicherheitsregeln (CA2100, CA5350/CA5351, CA5394).
+  -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);
+      CA1062;   <!-- Null-Pruefung oeffentlicher Argumente: Nullable-Referenztypen erledigen das. -->
+      CA2007    <!-- ConfigureAwait: ASP.NET Core hat keinen Synchronisationskontext. -->
+    </NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Product>TirNaNog</Product>
+    <Company>Lupus Malus Deviant</Company>
+    <Authors>Lupus Malus Deviant</Authors>
+    <VersionPrefix>0.1.0</VersionPrefix>
+  </PropertyGroup>
+
+</Project>

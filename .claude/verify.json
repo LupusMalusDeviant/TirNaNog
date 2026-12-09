@@ -1,0 +1,5 @@
+{
+  "command": "sh scripts/verify.sh  (Windows: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1)",
+  "evidence": ["scripts/verify.sh", "scripts/verify.ps1"],
+  "ignore": ["*.md", "docs/*", ".claude/*", ".relay/*"]
+}

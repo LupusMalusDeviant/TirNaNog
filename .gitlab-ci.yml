@@ -1,0 +1,66 @@
+# Dieselbe Pruefung wie lokal: die Logik steht in scripts/verify, nicht hier.
+stages: [verify, security, release]
+
+# Release-Jobs der Vorlage (Tag v*)
+include:
+  - local: ci/release.gitlab-ci.yml
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+verify:
+  stage: verify
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  timeout: 30m
+  variables:
+    CI: "true"
+    DOTNET_NOLOGO: "true"
+  script:
+    - sh scripts/verify.sh
+
+# Hausstandard (brokkr check --strict, Vertrag 0007). Das Binary kommt aus dem privaten Brokkr-Repo auf GitHub und
+# wird gegen SHA256SUMS geprüft; ohne CI-Variable BROKKR_TOKEN (brokkr ci secret) gibt es nur eine Warnung.
+brokkr-check:
+  stage: verify
+  # glibc nötig: das Native-AOT-Binary läuft nicht auf musl (Alpine).
+  image: debian@sha256:f6b08b09a05725f9431502d3b5714f5c4576e82c1a84fa1debe0c24a7e0c3ec4 # 13-slim
+  timeout: 10m
+  allow_failure:
+    exit_codes: [99]
+  script:
+    - |
+      if [ -z "$BROKKR_TOKEN" ]; then echo "BROKKR_TOKEN fehlt (brokkr ci secret): Hausstandard nicht geprüft."; exit 99; fi
+      apt-get update -qq >/dev/null && apt-get install -y -qq --no-install-recommends ca-certificates curl jq >/dev/null
+      api=https://api.github.com/repos/LupusMalusDeviant/brokkr/releases/latest
+      # Der Token geht über stdin an curl (printf ist eingebaut), nie in die Befehlszeile.
+      auth() { printf 'header = "Authorization: Bearer %s"\n' "$BROKKR_TOKEN"; }
+      rel="$(auth | curl -fsSL --config - "$api")"
+      fetch() { auth | curl -fsSL --config - -H "Accept: application/octet-stream" -o "$2" "$1"; }
+      bin="$(echo "$rel" | jq -r '.assets[] | select(.name | endswith("-linux-x64")) | .name')"
+      fetch "$(echo "$rel" | jq -r ".assets[] | select(.name == \"$bin\") | .url")" "/tmp/$bin"
+      fetch "$(echo "$rel" | jq -r '.assets[] | select(.name == "SHA256SUMS") | .url')" /tmp/SHA256SUMS
+      (cd /tmp && grep " $bin\$" SHA256SUMS | sha256sum -c -)
+      chmod +x "/tmp/$bin" && "/tmp/$bin" check --strict --dir "$CI_PROJECT_DIR" --no-update-check
+
+gitleaks:
+  stage: security
+  image:
+    name: zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    entrypoint: [""]
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - gitleaks git . --redact --exit-code 1
+
+trivy:
+  stage: security
+  image:
+    name: aquasec/trivy@sha256:cffe3f5161a47a6823fbd23d985795b3ed72a4c806da4c4df16266c02accdd6f
+    entrypoint: [""]
+  script:
+    - trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 .

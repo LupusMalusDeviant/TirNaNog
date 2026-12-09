@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="NetArchTest.Rules" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TirNaNog\TirNaNog.csproj" />
+    <ProjectReference Include="..\..\src\TirNaNog.Core\TirNaNog.Core.csproj" />
+    <ProjectReference Include="..\..\src\TirNaNog.Protocol\TirNaNog.Protocol.csproj" />
+    <ProjectReference Include="..\..\src\TirNaNog.Pty\TirNaNog.Pty.csproj" />
+    <ProjectReference Include="..\..\src\TirNaNog.Adapters\TirNaNog.Adapters.csproj" />
+    <ProjectReference Include="..\..\src\TirNaNog.Dienst\TirNaNog.Dienst.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Die Oberfläche ist ein Windows-Programm und lässt sich hier nicht als Projekt einbinden. Ihre Logik
+         ohne Fenster (Posteingang, Benennungen) wird als Quelltext mitübersetzt und so auf jedem System geprüft. -->
+    <Compile Include="..\..\src\TirNaNog.App\Model\*.cs" Link="App\Model\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

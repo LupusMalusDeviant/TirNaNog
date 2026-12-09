@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>TirNaNog</RootNamespace>
+    <AssemblyName>tirnanog</AssemblyName>
+    <!-- Eine Datei ohne installiertes .NET. IsAotCompatible schaltet die Trim-/AOT-Analyse schon beim
+         normalen Build ein: was AOT bricht, ist ein Build-Fehler, nicht erst eine Überraschung beim Release. -->
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- CVE-2026-111497: auch bei aelteren .NET-10-SDKs den korrigierten Native-AOT-Runtime verwenden. -->
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler">
+      <ILCompilerPackVersion Condition="'%(KnownILCompilerPack.TargetFramework)' == 'net10.0' and $([MSBuild]::VersionLessThan('%(KnownILCompilerPack.ILCompilerPackVersion)', '10.0.14'))">10.0.14</ILCompilerPackVersion>
+    </KnownILCompilerPack>
+    <InternalsVisibleTo Include="TirNaNog.Tests" />
+    <!-- Kurzform tnn neben dem Programm (Vertrag 0001). -->
+    <None Include="tnn.cmd" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Vertrag 0001: die Befehlszeile kennt den Dienst und das Protokoll, sonst nichts. -->
+    <ProjectReference Include="..\TirNaNog.Dienst\TirNaNog.Dienst.csproj" />
+    <ProjectReference Include="..\TirNaNog.Protocol\TirNaNog.Protocol.csproj" />
+  </ItemGroup>
+
+</Project>

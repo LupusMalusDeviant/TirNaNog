@@ -1,0 +1,159 @@
+using System.Text.Json;
+using TirNaNog.Adapters;
+using TirNaNog.Core;
+using TirNaNog.Dienst;
+using TirNaNog.Protocol;
+
+namespace TirNaNog.Tests.Support;
+
+/// <summary>
+/// Ein ganzer Dienst für einen Test: eigener Datenordner, eigene Pipe, Pseudo-Terminals und Rechner
+/// sind Attrappen. Gesprochen wird über die echte Pipe mit dem echten Client.
+/// </summary>
+public sealed class HubFixture : IAsyncDisposable
+{
+    public static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
+
+    private readonly CancellationTokenSource _stop = new();
+    private readonly List<HubClient> _clients = [];
+    private readonly Task _running;
+
+    public HubFixture(string? dataDir = null, FakeHost? host = null, string? pipeName = null)
+    {
+        OwnsDataDir = dataDir is null;
+        DataDir = dataDir ?? Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
+        Options = new HubOptions(DataDir, pipeName ?? NewPipeName());
+        Host = host ?? new FakeHost().Install("claude", "2.1.340 (Claude Code)").Install("powershell", "5.1");
+        Signals = new SignalAdapter();
+        IReadOnlyList<IHarnessAdapter> adapters = [.. AdapterCatalog.Create(Host), Signals];
+        Hub = Hub.Open(Options, Ptys, adapters, Time, "0.1.0-test");
+        _running = Task.Run(() => Hub.RunAsync(_stop.Token));
+    }
+
+    /// <summary>Ein Pipe-Name, den es nur in diesem Test gibt.</summary>
+    public static string NewPipeName() => "tirnanog-test-" + Guid.NewGuid().ToString("N");
+
+    public string DataDir { get; }
+
+    public bool OwnsDataDir { get; }
+
+    public HubOptions Options { get; }
+
+    public FakeHost Host { get; }
+
+    public FakePtyFactory Ptys { get; } = new();
+
+    public ManualTime Time { get; } = new();
+
+    public SignalAdapter Signals { get; }
+
+    public Hub Hub { get; }
+
+    /// <summary>Alle Mitteilungen, die der zuerst verbundene Client bekommen hat.</summary>
+    public NotificationLog Notifications { get; } = new();
+
+    /// <summary>Ein angemeldeter Client; der erste schreibt seine Mitteilungen in <see cref="Notifications"/>.</summary>
+    public async Task<HubClient> ConnectAsync(NotificationLog? log = null)
+    {
+        var target = log ?? Notifications;
+        var client = await HubClient.ConnectAsync(
+            Options.PipeName, "test", Limit, target.Add, TestContext.Current.CancellationToken);
+        _clients.Add(client);
+        return client;
+    }
+
+    /// <summary>Eine Sitzung mit dem Signal-Adapter in einem Ordner, den es gibt.</summary>
+    public Task<Session> CreateAsync(HubClient client, string profileId = "signal-abo") =>
+        client.CreateSessionAsync(
+            new SessionCreateParams(profileId, DataDir, 80, 24), TestContext.Current.CancellationToken);
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var client in _clients)
+        {
+            await client.DisposeAsync();
+        }
+
+        await _stop.CancelAsync();
+        await _running.WaitAsync(Limit);
+        await Hub.DisposeAsync();
+        _stop.Dispose();
+        if (OwnsDataDir)
+        {
+            try
+            {
+                Directory.Delete(DataDir, recursive: true);
+            }
+            catch (IOException)
+            {
+                // SQLite gibt die Datei unter Windows manchmal erst nach dem Test frei; der Ordner ist ein Wegwerfordner.
+            }
+        }
+    }
+}
+
+/// <summary>Sammelt Mitteilungen und lässt Tests auf eine bestimmte warten.</summary>
+public sealed class NotificationLog
+{
+    private readonly Lock _lock = new();
+    private readonly List<(string Method, JsonElement? Params)> _items = [];
+
+    public void Add(string method, JsonElement? parameters)
+    {
+        lock (_lock)
+        {
+            _items.Add((method, parameters));
+        }
+    }
+
+    public IReadOnlyList<(string Method, JsonElement? Params)> All
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _items];
+            }
+        }
+    }
+
+    /// <summary>Wartet, bis eine session.changed-Mitteilung die Bedingung erfüllt, und liefert sie.</summary>
+    public async Task<Session> WaitForSessionAsync(Func<Session, bool> predicate)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(HubFixture.Limit);
+        while (true)
+        {
+            foreach (var (method, parameters) in All)
+            {
+                if (method == Methods.SessionChanged
+                    && parameters?.Deserialize(ProtocolJson.Default.Session) is { } session
+                    && predicate(session))
+                {
+                    return session;
+                }
+            }
+
+            await Task.Delay(15, timeout.Token);
+        }
+    }
+
+    /// <summary>Wartet auf die erste Mitteilung mit diesem Namen.</summary>
+    public async Task<JsonElement> WaitForAsync(string method)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(HubFixture.Limit);
+        while (true)
+        {
+            foreach (var (name, parameters) in All)
+            {
+                if (name == method && parameters is { } found)
+                {
+                    return found;
+                }
+            }
+
+            await Task.Delay(15, timeout.Token);
+        }
+    }
+}

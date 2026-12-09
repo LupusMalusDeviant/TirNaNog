@@ -1,0 +1,12 @@
+{
+  "//": "Wie /release dieses Projekt veröffentlicht. Regeldatei: ändern nur mit Freigabe des Nutzers.",
+  "versionFiles": [ { "file": "Directory.Build.props", "xml": "VersionPrefix" } ],
+  "changelog": "CHANGELOG.md",
+  "unreleased": "## [Unveröffentlicht]",
+  "tag": "v{version}",
+  "forge": "both",
+  "releaseWorkflow": "release.yml",
+  "notes": true,
+  "blog": false,
+  "after": []
+}
