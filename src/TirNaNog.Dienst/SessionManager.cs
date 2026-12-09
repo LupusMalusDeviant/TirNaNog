@@ -111,8 +111,14 @@ public sealed class SessionManager : IAsyncDisposable
         [.. Detect().Select(h => new Harness(
             h.Adapter.Id, h.Adapter.Name, h.Info.Installed, h.Info.Version, h.Info.Path, h.Adapter.Capabilities))];
 
+    /// <summary>Die Profile (Vertrag 0004); null: der Dienst kennt nur die eingebauten.</summary>
+    public ProfileManager? Profiles { get; set; }
+
+    /// <summary>Die Adapter mit dem, was über ihre CLI bekannt ist; höchstens eine Minute alt.</summary>
+    public IReadOnlyList<(IHarnessAdapter Adapter, HarnessInfo Info)> Harnesses() => Detect();
+
     public IReadOnlyList<Profile> ListProfiles() =>
-        [.. Detect().Select(h => AdapterCatalog.ProfileFor(h.Adapter, h.Info))];
+        Profiles?.List() ?? [.. Detect().Select(h => AdapterCatalog.ProfileFor(h.Adapter, h.Info))];
 
     public IReadOnlyList<Session> List(bool includeEnded)
     {
@@ -150,7 +156,7 @@ public sealed class SessionManager : IAsyncDisposable
 
     public Session Create(SessionCreateParams parameters)
     {
-        var (adapter, info) = FindProfile(parameters.ProfileId, out var profile);
+        var (adapter, info, profile, source) = FindProfile(parameters.ProfileId);
         CheckSize(parameters.Cols, parameters.Rows);
         var id = Ulid.New(_time.GetUtcNow());
         var cwd = parameters.Cwd;
@@ -209,7 +215,7 @@ public sealed class SessionManager : IAsyncDisposable
         {
             session = Launch(
                 adapter, info, profile, cwd ?? string.Empty, title, projectId, parameters.Cols, parameters.Rows,
-                adapter.BuildLaunch, id, worktree);
+                adapter.BuildLaunch, id, worktree, source);
         }
         catch (RpcException e) when (created)
         {
@@ -268,7 +274,12 @@ public sealed class SessionManager : IAsyncDisposable
             throw UnknownSession(parameters.SessionId);
         }
 
-        var (adapter, info) = FindProfile(ended.ProfileId, out var profile);
+        if (Profiles?.Exists(ended.ProfileId) == false)
+        {
+            throw ProfileManager.NotStartable("Das Profil dieser Sitzung gibt es nicht mehr; sie lässt sich nicht fortsetzen.");
+        }
+
+        var (adapter, info, profile, source) = FindProfile(ended.ProfileId);
         if (ended.Worktree is { } worktree && !Directory.Exists(worktree))
         {
             throw new RpcException(
@@ -279,7 +290,8 @@ public sealed class SessionManager : IAsyncDisposable
             adapter, info, profile, ended.Cwd, ended.Title, ended.ProjectId, parameters.Cols, parameters.Rows,
             request => adapter.BuildResume(ended, request)
                 ?? throw new RpcException(ErrorCodes.StateForbids, $"{adapter.Name} kann diese Sitzung nicht fortsetzen."),
-            worktree: ended.Worktree);
+            worktree: ended.Worktree,
+            source: source);
     }
 
     public SessionAttachResult Attach(SessionAttachParams parameters, object owner)
@@ -611,32 +623,27 @@ public sealed class SessionManager : IAsyncDisposable
         }
     }
 
-    private (IHarnessAdapter Adapter, HarnessInfo Info) FindProfile(string profileId, out Profile profile)
+    /// <summary>Das Profil für einen Start; unbekannt oder nicht startbar ist der Fehler -32003 mit Grund.</summary>
+    private ResolvedProfile FindProfile(string profileId)
     {
+        if (Profiles is { } profiles)
+        {
+            return profiles.Resolve(profileId);
+        }
+
         foreach (var (adapter, info) in Detect())
         {
             var candidate = AdapterCatalog.ProfileFor(adapter, info);
-            if (candidate.Id != profileId)
+            if (candidate.Id == profileId)
             {
-                continue;
+                return candidate.Startable
+                    ? new ResolvedProfile(adapter, info, candidate, null)
+                    : throw ProfileManager.NotStartable(candidate.Reason ?? "Profil nicht startbar.");
             }
-
-            if (!candidate.Startable)
-            {
-                throw NotStartable(candidate.Reason ?? "Profil nicht startbar.");
-            }
-
-            profile = candidate;
-            return (adapter, info);
         }
 
-        throw NotStartable($"Profil unbekannt: {profileId}");
+        throw ProfileManager.NotStartable($"Profil unbekannt: {profileId}");
     }
-
-    private static RpcException NotStartable(string reason) => new(
-        ErrorCodes.ProfileNotStartable,
-        reason,
-        RpcConnection.ToElement(new ReasonData(reason), ProtocolJson.Default.ReasonData));
 
     private Session Launch(
         IHarnessAdapter adapter,
@@ -649,7 +656,8 @@ public sealed class SessionManager : IAsyncDisposable
         int rows,
         Func<LaunchRequest, LaunchSpec> build,
         string? id = null,
-        string? worktree = null)
+        string? worktree = null,
+        SourceInfo? source = null)
     {
         CheckSize(cols, rows);
         if (string.IsNullOrWhiteSpace(cwd) || !Directory.Exists(cwd))
@@ -660,8 +668,19 @@ public sealed class SessionManager : IAsyncDisposable
         var now = _time.GetUtcNow();
         id ??= Ulid.New(now);
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-        var request = new LaunchRequest(id, token, cwd, profile, _options.DataDir, cols, rows, _options.SignalProgram);
-        var spec = build(request);
+        var request = new LaunchRequest(
+            id, token, cwd, profile, _options.DataDir, cols, rows, _options.SignalProgram, source, profile.Model);
+        LaunchSpec spec;
+        try
+        {
+            spec = build(request);
+        }
+        catch (InvalidOperationException e)
+        {
+            // Der Adapter kann mit Quelle oder Modell des Profils nicht: lieber kein Start als einer, der
+            // still etwas anderes anspricht.
+            throw ProfileManager.NotStartable(e.Message);
+        }
 
         // Zweite Sicherung des Abo-Schutzes: kein Adapter bringt einen Headless-Start durch (ADR 0001).
         if (SubscriptionGuard.FindHeadlessSwitch(spec.Arguments) is { } headless)

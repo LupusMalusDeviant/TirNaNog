@@ -31,6 +31,60 @@ public sealed class OpenCodeAdapter(IHost host) : CliAdapter("opencode", "OpenCo
 
     public override EventFeed Feed { get; } = new ServiceFeed();
 
+    /// <summary>Der Name des Anbieters, den der Hub OpenCode für eine Quelle mitgibt.</summary>
+    public const string ProviderId = "tirnanog";
+
+    /// <summary>Die Variable, über die OpenCode eine Konfiguration nur für diesen Start bekommt.</summary>
+    public const string ConfigVariable = "OPENCODE_CONFIG_CONTENT";
+
+    public override string? SourceApi => SourceApis.OpenAiChat;
+
+    /// <summary>
+    /// OpenCode an einer Quelle (Vertrag 0004, B5): nur mit <c>--standalone</c>, sonst griffe die
+    /// Konfiguration nicht und die Sitzung liefe still mit der des Nutzers. Die Konfiguration kommt über die
+    /// Umgebung, nicht als Datei, weil eine <c>opencode.json</c> im Projekt eine Datei überstimmte. Sie
+    /// lässt nur den einen Anbieter zu, damit die Sitzung nicht auf einen bezahlten wechseln kann.
+    /// </summary>
+    public override SourceBinding? Bind(SourceInfo source, string model) =>
+        source.Apis.Contains(SourceApis.OpenAiChat)
+            ? new SourceBinding(
+                ["--standalone"],
+                new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { [ConfigVariable] = Config(source, model) },
+                [])
+            : null;
+
+    /// <summary>Die Konfiguration für einen Start an einer Quelle: ein Anbieter, ein Modell, sonst nichts.</summary>
+    public static string Config(SourceInfo source, string model)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteStartArray("enabled_providers");
+            writer.WriteStringValue(ProviderId);
+            writer.WriteEndArray();
+            writer.WriteString("model", $"{ProviderId}/{model}");
+            writer.WriteString("small_model", $"{ProviderId}/{model}");
+            writer.WriteStartObject("provider");
+            writer.WriteStartObject(ProviderId);
+            writer.WriteString("npm", "@ai-sdk/openai-compatible");
+            writer.WriteString("name", "Tír na nÓg: " + source.Kind);
+            writer.WriteStartObject("options");
+            writer.WriteString("baseURL", source.Address + "/v1");
+            writer.WriteEndObject();
+            writer.WriteStartObject("models");
+            writer.WriteStartObject(model);
+            writer.WriteString("name", model);
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        }
+
+        return System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
     public override LaunchSpec BuildLaunch(LaunchRequest request) => Launch(request, SessionIdFor(request.SessionId));
 
     public override LaunchSpec? BuildResume(Session ended, LaunchRequest request) =>

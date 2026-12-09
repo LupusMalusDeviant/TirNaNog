@@ -26,6 +26,47 @@ public sealed class ClaudeAdapter(IHost host) : CliAdapter("claude", "Claude Cod
 
     public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: false);
 
+    /// <summary>
+    /// Der feste Platzhalter für die Anmeldung an einer Quelle, die keine prüft (Vertrag 0004, B2). Kein
+    /// Geheimnis: er sorgt nur dafür, dass Claude Code nicht die Anmeldung des Abos an die Quelle schickt.
+    /// </summary>
+    public const string SourceLogin = "tirnanog-lokal";
+
+    /// <summary>
+    /// Die Variablen, über die Claude Code ein Modell für Unteragenten und Nebenaufgaben wählt. Ohne sie
+    /// ginge dafür eine Claude-Kennung an die Quelle (B2).
+    /// </summary>
+    public static IReadOnlyList<string> ModelVariables { get; } =
+    [
+        "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+        "ANTHROPIC_DEFAULT_FABLE_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL",
+    ];
+
+    public override string? SourceApi => SourceApis.Anthropic;
+
+    public override SourceBinding? Bind(SourceInfo source, string model)
+    {
+        if (!source.Apis.Contains(SourceApis.Anthropic))
+        {
+            return null;
+        }
+
+        // Die Adresse ohne /v1: Claude Code hängt den Pfad selbst an.
+        var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["ANTHROPIC_BASE_URL"] = source.Address,
+            ["ANTHROPIC_AUTH_TOKEN"] = SourceLogin,
+        };
+        foreach (var name in ModelVariables)
+        {
+            environment[name] = model;
+        }
+
+        return new SourceBinding(["--model", model], environment, []);
+    }
+
+    public override IReadOnlyList<string>? ModelArguments(string model) => ["--model", model];
+
     public override LaunchSpec BuildLaunch(LaunchRequest request)
     {
         var id = Guid.NewGuid().ToString("D");
@@ -99,7 +140,7 @@ public sealed class ClaudeAdapter(IHost host) : CliAdapter("claude", "Claude Cod
         {
             // --settings gilt nur für den einen Start und muss deshalb auch beim Fortsetzen wieder mit.
             Arguments = [.. spec.Arguments, "--settings", Path.Combine(request.SessionDir, SettingsFile), .. session],
-            Files = [new LaunchFile(SettingsFile, Settings())],
+            Files = [.. spec.Files, new LaunchFile(SettingsFile, Settings())],
             HarnessSessionId = harnessSessionId,
         };
     }

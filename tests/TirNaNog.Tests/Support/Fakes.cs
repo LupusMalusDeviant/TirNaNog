@@ -234,6 +234,22 @@ public sealed class SignalAdapter : IHarnessAdapter
 
     public EventFeed? Feed { get; set; }
 
+    /// <summary>Die Sprache, in der die Signal-CLI eine Quelle anspricht; ohne Zutun des Tests keine.</summary>
+    public string? SourceApi { get; set; }
+
+    /// <summary>false: die Signal-CLI hat keinen Schalter für ein Modell.</summary>
+    public bool HasModelSwitch { get; set; } = true;
+
+    public SourceBinding? Bind(SourceInfo source, string model) =>
+        SourceApi is not null && source.Apis.Contains(SourceApi)
+            ? new SourceBinding(
+                ["--quelle", source.Address, "--modell", model],
+                new Dictionary<string, string?> { ["SIGNAL_QUELLE"] = source.Kind },
+                [])
+            : null;
+
+    public IReadOnlyList<string>? ModelArguments(string model) => HasModelSwitch ? ["--modell", model] : null;
+
     /// <summary>Die Anfrage des letzten Starts, wie der Dienst sie gestellt hat.</summary>
     public LaunchRequest? LastRequest { get; private set; }
 

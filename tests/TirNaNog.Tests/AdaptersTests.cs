@@ -117,15 +117,24 @@ public sealed class AdaptersTests
     }
 
     [Fact]
-    public void A_local_launch_leaves_the_environment_alone()
+    public void A_local_launch_loses_the_key_variables_too()
     {
+        // Vertrag 0004, Regel 21: bei jedem Profil, nicht nur bei denen über ein Abo.
         var host = new FakeHost();
         host.Variables["ANTHROPIC_API_KEY"] = "sk-geheim";
 
         var spec = Adapter(host, "generic").BuildLaunch(Request(Lokal));
 
-        spec.Environment.Keys.ShouldBe(["TIRNANOG_SESSION", "TIRNANOG_TOKEN"], ignoreOrder: true);
-        spec.Notices.ShouldBeEmpty();
+        spec.Environment.Keys.ShouldBe(
+            [.. SubscriptionGuard.KeyVariables, "TIRNANOG_SESSION", "TIRNANOG_TOKEN"], ignoreOrder: true);
+        foreach (var name in SubscriptionGuard.KeyVariables)
+        {
+            spec.Environment[name].ShouldBeNull();
+        }
+
+        spec.Notices.Count.ShouldBe(1);
+        spec.Notices[0].ShouldContain("ANTHROPIC_API_KEY");
+        spec.Notices[0].ShouldNotContain("sk-");
     }
 
     [Fact]
@@ -263,7 +272,7 @@ public sealed class AdaptersTests
         var shell = Adapter(host, "generic");
 
         AdapterCatalog.ProfileFor(claude, claude.Detect())
-            .ShouldBe(new Profile("claude-abo", "Claude Code (Abo)", "claude", Billing.Subscription, true, null));
+            .ShouldBe(new Profile("claude-abo", "Claude Code (Abo)", "claude", Billing.Subscription, true, null) { BuiltIn = true });
         var missing = AdapterCatalog.ProfileFor(codex, codex.Detect());
         missing.Startable.ShouldBeFalse();
         missing.Reason!.ShouldContain("Codex");

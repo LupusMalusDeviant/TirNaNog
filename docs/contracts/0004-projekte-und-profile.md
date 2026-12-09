@@ -2,7 +2,8 @@
 
 Status: **Abgenommen** · 2026-12-09 · E1 bis E5 entschieden, jeweils a) · Nachträge N1 bis N10 aus dem Bau
 von Schritt 17 und Befund B1 bis B7 zur Bindung je CLI abgenommen am 2026-12-09 (B7 in der Fassung a) ·
-Nachträge N11 bis N24 aus dem Bau von Schritt 18 abgenommen am 2026-12-09
+Nachträge N11 bis N24 aus dem Bau von Schritt 18 abgenommen am 2026-12-09 · **Nachträge N25 bis N42 und die
+Fragen F1 bis F3 aus dem Bau von Schritt 19 zur Abnahme offen**
 
 Deckt Stufe C des Plans 0002 (Schritte 16 bis 20). Entscheidung dahinter: ADR 0004 (Profile aus CLI mal
 Modell-Quelle). Der Nutzer hat den Vertrag am 2026-12-09 abgenommen, mit den Änderungen an den Verträgen
@@ -320,8 +321,24 @@ gefragt wurde; die Tabelle der Modelle (auf diesem Rechner oder über die Quelle
 „Nutzbar mit" je CLI nach der Tabelle zur Bindung; „Start durch den Hub" mit Programm und Protokolldatei.
 „+ Quelle" und „Bearbeiten" öffnen einen Dialog für Art, Name, Adresse, Programm und Argumente; lehnt der
 Dienst die Eingabe ab, bleibt der Dialog mit dessen Grund offen. Solange die Ansicht zu sehen ist, holt sie
-den Stand alle 15 Sekunden mit `source.list`. Verworfen ist Variante A (alle Quellen auf einer Seite). Für
-die Profile stehen ihre zwei Varianten noch aus.
+den Stand alle 15 Sekunden mit `source.list`. Verworfen ist Variante A (alle Quellen auf einer Seite).
+
+**Gewählt am 2026-12-09 für die Profile: Variante A, „Liste und Seite, wie Projekte und Quellen".** Die
+Ansicht „Profile" steht in der Leiste zwischen „Projekte" und „Quellen". Links stehen erst die eigenen
+Profile nach Namen, dann die eingebauten, je mit der Marke, worüber sie laufen („dein Abo", „lokal",
+„über <Quelle> ins Netz"), und darunter CLI, Quelle und Modell – oder „nicht startbar:" mit dem Grund.
+Rechts die Seite des gewählten Profils: die Handgriffe „Neue Sitzung", „Bearbeiten", „Kopieren",
+„Löschen …" (ein gesperrter nennt seinen Grund), ein Satz dazu, wohin eine Sitzung spricht; „Läuft über"
+mit CLI, Quelle samt Zustand und Adresse, Modell samt dem, was die Quelle dazu sagt, und der Sprache
+zwischen beiden; „Start" mit Argumenten, Umgebung und dem, was der Hub dazutut; die Sitzungen mit diesem
+Profil. „Neue Sitzung" öffnet den Dialog „Neue Sitzung" mit dem Profil vorbelegt; gestartet wird erst dort.
+„+ Profil", „Bearbeiten" und „Kopieren" öffnen einen Dialog für Name, CLI, Quelle, Modell, Argumente und
+Umgebung. Eine Quelle, mit der die gewählte CLI nie reden kann, steht dort mit dem Grund und lässt sich
+nicht wählen; die Modelle der gewählten Quelle stehen zum Anklicken da, ein freier Name geht auch. In der
+Umgebung setzt `NAME=wert` eine Variable, `NAME` allein entfernt sie. Der Dialog prüft mit denselben
+Regeln wie der Dienst und sagt vor dem Anlegen, worüber das Profil liefe; lehnt der Dienst die Eingabe ab,
+bleibt er mit dessen Grund offen. Solange die Ansicht zu sehen ist, holt sie den Stand alle 15 Sekunden
+mit `profile.list` und `source.list`. Verworfen ist Variante B (Tafel aus CLI und Quelle).
 
 ## Änderungen an bestehenden Verträgen
 
@@ -403,6 +420,53 @@ Regel 14.
 | N22 | `ModelSource`, `SourceModel` | Neu sind `toolCalls` (aus B1) und `checkedAt`. `sizeBytes` kann `null` sein (`llama-server`, Strata), `loaded` ist bei diesen beiden immer `true`. |
 | N23 | Module | Der Start ohne Fenster und die Frage, wer einen Port hält, liegen in `TirNaNog.Pty` (`DetachedProcess`, `LocalPorts`), weil nur dort native Aufrufe stehen. Im Dienst darf dafür `SourceProcesses` Prozesse erkennen und beenden, und `HttpSourceProbe` ist neben `HttpFeedTransport` die zweite benannte Klasse, die HTTP spricht – nur `GET`, nur die Pfade aus Regel 13, nur dieser Rechner, ohne Weiterleitung. Beides prüfen die Architekturtests. |
 | N24 | Befehlszeile | `tirnanog source ls \| start <quelle> \| stop <quelle>`, je mit `--json`. `ls` markiert mit `*`, was der Hub gestartet hat, und nennt den Grund in Klammern. Anlegen, Ändern und Entfernen gibt es bisher nur im Protokoll; die Oberfläche bekommt sie mit der Ansicht „Quellen". |
+
+## Nachträge aus dem Bau von Schritt 19 – zur Abnahme offen
+
+Beim Bau der Profile (Kern, Adapter, Dienst und Befehlszeile, 2026-12-09) hat sich gezeigt, was die Regeln
+18 bis 25 offen lassen. So ist es gebaut und mit Tests belegt; **abgenommen ist davon noch nichts.** Die
+Ansicht „Profile" ist nach der gewählten Variante A gebaut (Abschnitt „Oberfläche"). An einer laufenden CLI
+ist keine Zeile der Bindung geprüft (Planschritt 20).
+
+| Nr. | Stelle | Nachtrag |
+|---|---|---|
+| N25 | `Session` | Neu sind `billing`, `sourceId` und `model`: worüber die Sitzung bei ihrem Start lief. Ändert sich das Profil danach, bleibt der Stand der laufenden Sitzung stehen (Regel 25). Sitzungen aus einer Fassung vor Schritt 19 tragen hier `null`; die Oberfläche zeigt dann, was ihr Profil heute sagt. |
+| N26 | Module, `IHarnessAdapter` | Der Adapter sagt mit `SourceApi`, welche Sprache seine CLI zu einer Quelle spricht (`null`: keine), bindet mit `Bind(quelle, modell)` und nennt mit `ModelArguments(modell)` den Schalter für ein Modell ohne Quelle (`null`: die CLI hat keinen). `LaunchRequest` trägt Quelle und Modell. Kann ein Adapter die Quelle nicht binden, baut er keinen Start: lieber kein Start als einer, der still etwas anderes anspricht als angezeigt (`-32003`). |
+| N27 | Regel 22, Zustimmung | Als Schalter, der die Zustimmung des Nutzers überspringt, gelten in `arguments`: alles, was mit `--dangerously-` beginnt, dazu `--allow-dangerously-skip-permissions`, `--yolo`, `--auto` und die Paare `--permission-mode bypassPermissions`, `--ask-for-approval never`, `-a never` (auch in der Form `--schalter=wert`). Siehe F1 und F2. |
+| N28 | Regel 22, Anfangstext | Abgelehnt sind auch `-i` und `--prompt-interactive` und jedes Argument ohne Schalter davor (ein „Anfangstext"): ein Profil gibt der CLI keinen Auftrag mit. Ein Unterbefehl aus der Headless-Liste (0003 B4) ist als bloßes Wort an jeder Stelle abgelehnt, auch hinter einem Schalter, weil der Hub nicht weiß, ob dieser einen Wert nimmt. |
+| N29 | Regel 24 | `--model` und `-m` sind in `arguments` abgelehnt: das Modell steht im Feld `model`, sonst stünde in der Anzeige etwas anderes als im Start. |
+| N30 | Regel 23, Umgebung | Über die Regel hinaus abgelehnt: jede Variable `TIRNANOG_*` (setzen wie entfernen; die gehören dem Hub) und, beim Setzen, alles, was die CLI an einen anderen Anbieter lenkt: Namen auf `_BASE_URL` oder `_API_BASE` und Namen, die mit `CLAUDE_CODE_USE_`, `GOOGLE_GENAI_USE_` oder `OPENCODE_CONFIG` beginnen. Wohin eine Sitzung spricht, sagt allein die Quelle des Profils. Entfernen (`null`) bleibt erlaubt. Namen bestehen aus den Buchstaben A bis Z, Ziffern und `_` und beginnen nicht mit einer Ziffer. |
+| N31 | `Profile`, Name und Grenzen | Der Name ist ohne Rücksicht auf Groß- und Kleinschreibung eindeutig, auch gegenüber den eingebauten Profilen, und höchstens 60 Zeichen lang. Die Kennung entsteht aus dem Namen (Kleinbuchstaben, Ziffern, `-`; bei Gleichheit mit `-2`, `-3` …) und ändert sich beim Umbenennen nicht. Höchstens 64 Argumente und 64 Variablen, je Text 2000 Zeichen, keine Steuerzeichen. Ein Modellname hat höchstens 200 Zeichen, keinen Leerraum und beginnt nicht mit `-`. |
+| N32 | `profile.update` | Ein fehlendes Feld heißt „unverändert", ein leeres `sourceId` oder `model` heißt „entfernt"; `arguments` und `environment` werden, wenn genannt, ganz ersetzt. Geprüft wird danach das ganze Profil wie bei `profile.create`. Auch `harnessId` lässt sich ändern. |
+| N33 | E5, Modell ohne Quelle | Ein Modell ohne Quelle gibt es nur, wo die CLI einen Schalter dafür hat: Claude Code `--model`, Codex `-m`, AGY `--model`. OpenCode 2.2.5 hat keinen, die Shell kein Modell; dort ist `model` ohne Quelle abgelehnt (`-32010`, `model`). |
+| N34 | Regel 19, `billing` | Mit Quelle kommt `billing` aus dem Merkmal `remote` des Modells in der Liste der Quelle. Führt die Quelle das Modell gerade nicht (sie läuft nicht), gilt der zuletzt gesehene Wert; er ist mit dem Profil gespeichert. Nie gesehen heißt `local`, und das Profil ist dann ohnehin nicht startbar. |
+| N35 | Regel 20, Stand der Quelle | `profile.list`, `profile.create`, `profile.update` sowie `session.create` und `session.resume` mit einem Profil mit Quelle fragen die Quellen erst, wenn ihr Stand älter als 15 Sekunden ist (wie N11). So scheitert ein Start von der Befehlszeile nicht daran, dass gerade keine Oberfläche verbunden war. |
+| N36 | Regel 20, Grund | Ein Profil nennt genau einen Grund, in dieser Reihenfolge: die CLI ist dieser Fassung unbekannt; die CLI hat keinen Schalter für das genannte Modell; die Quelle gibt es nicht mehr; die CLI lässt sich an keine Quelle binden; die CLI braucht eine Sprache, die die Quelle nicht spricht; die CLI ist nicht installiert; die Quelle startet noch, ist noch nicht gefragt oder läuft nicht; die Quelle führt das Modell nicht. Was sich nie von selbst ändert, steht vor dem, was der Nutzer beheben kann. Ein Profil, das seine CLI nie binden kann (AGY mit Quelle, Codex mit Strata), lässt sich anlegen und ist nicht startbar. |
+| N37 | Regel 21, Reihenfolge | Die Umgebung einer Sitzung entsteht in fester Folge: Umgebung des Profils, dann werden die Schlüsselvariablen entfernt, dann die Variablen der Bindung, zuletzt die des Hubs (`TIRNANOG_SESSION`, `TIRNANOG_TOKEN`). Später gewinnt. Die Meldung lautet für jedes Profil gleich: die Variable wurde aus der Umgebung der Sitzung entfernt, weil der Hub keine Schlüsselvariable in eine Sitzung lässt. Das ändert Vertrag 0003, der das Entfernen nur für Abo-Profile nannte. |
+| N38 | Fehler | `-32010` nennt in `data.field` eines von `name`, `harnessId`, `sourceId`, `model`, `arguments`, `environment`, `profileId` (Profil unbekannt) und in `data.reason` den Satz für den Nutzer. Ohne `field`: ein eingebautes Profil ändern oder löschen, und ein Profil löschen, mit dem eine Sitzung läuft (der Grund nennt sie). `session.resume` für eine Sitzung, deren Profil gelöscht ist: `-32003` „Das Profil dieser Sitzung gibt es nicht mehr; sie lässt sich nicht fortsetzen." |
+| N39 | Regel 25, Fortsetzen | Eine fortgesetzte Sitzung startet mit dem Profil, wie es jetzt ist, und trägt danach dessen Stand in `billing`, `sourceId` und `model`. |
+| N40 | Bindung, Einzelheiten | Claude Code: `ANTHROPIC_AUTH_TOKEN` trägt den Platzhalter `tirnanog-lokal`; das Modell steht zusätzlich in `ANTHROPIC_DEFAULT_OPUS_MODEL`, `…_SONNET_MODEL`, `…_HAIKU_MODEL`, `…_FABLE_MODEL` und `CLAUDE_CODE_SUBAGENT_MODEL`, damit kein Nebenauftrag ein Modell des Abos anspricht. Codex: `--oss --local-provider ollama` nur für eine Quelle der Art `ollama` auf Port 11434, sonst ein eigener Anbieter `tirnanog` über `-c`, immer mit der Adresse der Quelle. OpenCode: der Anbieter heißt `tirnanog` (`@ai-sdk/openai-compatible`), `model` und `small_model` nennen beide das Modell des Profils, `enabled_providers` lässt nur ihn zu. Die Argumente des Profils stehen vor denen der Bindung. |
+| N41 | Mitteilungen | `profile.changed` kommt auch, wenn sich nur `startable`, `reason` oder `billing` ändern, weil die Quelle ihren Stand gewechselt hat; es kommt nur bei einer Änderung, nicht bei jeder Abfrage der Quelle. |
+| N42 | Befehlszeile | `tirnanog profile ls [--json]` zeigt Profil, CLI, „läuft über" (`dein Abo`, `lokal`, `über die Quelle ins Netz`), Quelle, Modell und `bereit` oder `nein: <Grund>`. |
+
+**Fragen an den Nutzer, vor der Abnahme zu entscheiden:**
+
+- **F1 – Welche Betriebsarten bleiben in einem Profil erlaubt?** Gebaut ist: erlaubt bleiben
+  `--permission-mode auto`, `acceptEdits` und `plan` (Claude Code), `--approve-for-me` (Codex) und
+  `--mode auto`, `accept-edits`, `plan` (AGY). Sie überspringen die Zustimmung nicht ganz, sondern lassen
+  die CLI in Grenzen selbst entscheiden.
+  a) So lassen. b) Auch diese ablehnen: ein Profil ändert nie, wann die CLI fragt; das stellt man in der
+  Sitzung um.
+- **F2 – Umgehung über die Konfiguration.** Nicht geprüft ist, was ein Schalter für Konfiguration trägt:
+  `-c approval_policy="never"` oder `-c sandbox_mode=…` (Codex) und `--settings {…}` (Claude Code) kommen
+  heute durch.
+  a) `-c`, `--config` und `--settings` in `arguments` ganz ablehnen (der Adapter setzt sie selbst).
+  b) Nur die bekannten Schlüssel ablehnen (`approval_policy`, `sandbox_mode`, `model_provider`,
+  `model_providers.*`). c) So lassen und in der Anleitung nennen.
+- **F3 – Weitere Modellvariablen von Claude Code.** Die installierte Fassung kennt außerdem
+  `CLAUDE_CODE_AUTO_MODE_MODEL` und `CLAUDE_CODE_BG_CLASSIFIER_MODEL`. Gesetzt sind sie nicht, weil ihre
+  Wirkung nur aus dem Namen geraten wäre. Ob eine Sitzung mit Quelle ohne sie irgendwo ein Modell des Abos
+  anfragt, zeigt erst die Abnahme in Schritt 20 (im Protokoll der Quelle und in der Sitzung nachsehen).
 
 ## Befund zur Bindung je CLI – abgenommen am 2026-12-09
 

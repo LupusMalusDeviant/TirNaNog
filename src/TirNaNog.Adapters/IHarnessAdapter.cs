@@ -40,13 +40,50 @@ public interface IHarnessAdapter
 
     /// <summary>Beschreibt den Ereignisstrom des lokalen Servers der CLI; null, wenn es keinen gibt.</summary>
     EventFeed? Feed { get; }
+
+    /// <summary>
+    /// Die Sprache, in der diese CLI eine Modell-Quelle anspricht (<see cref="SourceApis"/>); null, wenn sie
+    /// sich an keine Quelle auf diesem Rechner binden lässt (Vertrag 0004, Tabelle zur Bindung).
+    /// </summary>
+    string? SourceApi { get; }
+
+    /// <summary>
+    /// Was die CLI braucht, um statt mit ihrem Abo mit dieser Quelle und diesem Modell zu sprechen; null,
+    /// wenn sie mit der Quelle nicht kann. Wählt nie selbst ein Modell (Regel 24).
+    /// </summary>
+    SourceBinding? Bind(SourceInfo source, string model);
+
+    /// <summary>
+    /// Der eigene Schalter der CLI für ein Modell, wenn das Profil eines nennt und keine Quelle (E5 a);
+    /// null, wenn sie keinen hat.
+    /// </summary>
+    IReadOnlyList<string>? ModelArguments(string model);
 }
+
+/// <summary>Eine Modell-Quelle, wie ein Adapter sie zum Binden sieht (Vertrag 0004).</summary>
+/// <param name="Kind">"ollama", "llama-server" oder "strata".</param>
+/// <param name="Endpoint">http auf diesem Rechner, ohne Pfad.</param>
+/// <param name="Apis">Was die Quelle spricht.</param>
+public sealed record SourceInfo(string Kind, Uri Endpoint, IReadOnlyList<string> Apis)
+{
+    /// <summary>Die Adresse ohne Schrägstrich am Ende, etwa <c>http://127.0.0.1:11434</c>.</summary>
+    public string Address => Endpoint.GetLeftPart(UriPartial.Authority);
+}
+
+/// <summary>Was ein Adapter zum Start beiträgt, damit die CLI auf eine Quelle zeigt.</summary>
+/// <param name="Environment">null als Wert entfernt die Variable.</param>
+public sealed record SourceBinding(
+    IReadOnlyList<string> Arguments,
+    IReadOnlyDictionary<string, string?> Environment,
+    IReadOnlyList<LaunchFile> Files);
 
 /// <summary>Ergebnis von <see cref="IHarnessAdapter.Detect"/>.</summary>
 /// <param name="VersionChecked">false: der Adapter ist nicht gegen diese Hauptfassung geprüft.</param>
 public sealed record HarnessInfo(bool Installed, string? Version, string? Path, bool VersionChecked);
 
 /// <param name="SignalProgram">Voller Pfad von tirnanog.exe; sein Ordner steht vorn im PATH der Sitzung.</param>
+/// <param name="Source">Die Quelle des Profils; null: die CLI läuft mit ihrem eigenen Abo.</param>
+/// <param name="Model">Das Modell, das das Profil nennt; null: die CLI wählt.</param>
 public sealed record LaunchRequest(
     string SessionId,
     string Token,
@@ -55,7 +92,9 @@ public sealed record LaunchRequest(
     string DataDir,
     int Cols,
     int Rows,
-    string SignalProgram)
+    string SignalProgram,
+    SourceInfo? Source = null,
+    string? Model = null)
 {
     /// <summary>Der Ordner, in den der Dienst die Dateien dieser Sitzung legt.</summary>
     public string SessionDir => Path.Combine(DataDir, LaunchFile.Folder, SessionId);

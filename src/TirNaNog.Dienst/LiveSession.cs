@@ -141,7 +141,10 @@ internal sealed class LiveSession
         LastActivityAt,
         EndedAt,
         ExitCode,
-        Worktree);
+        Worktree,
+        Profile.Billing,
+        Profile.SourceId,
+        Profile.Model);
 
     /// <summary>Schreibt Eingabe in das Terminal; mehrere Schreiber kommen nacheinander dran.</summary>
     public Task WriteInputAsync(ReadOnlyMemory<byte> bytes)

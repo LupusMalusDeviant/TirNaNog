@@ -6,11 +6,11 @@ namespace TirNaNog.Tests;
 public sealed class SubscriptionGuardTests
 {
     [Fact]
-    public void Subscription_profile_removes_every_key_variable()
+    public void Every_key_variable_is_removed()
     {
         var environment = new Dictionary<string, string?>();
 
-        SubscriptionGuard.Scrub(Billing.Subscription, environment, _ => null);
+        SubscriptionGuard.Scrub(environment, _ => null);
 
         foreach (var name in SubscriptionGuard.KeyVariables)
         {
@@ -23,8 +23,7 @@ public sealed class SubscriptionGuardTests
     {
         var environment = new Dictionary<string, string?>();
 
-        var removed = SubscriptionGuard.Scrub(
-            Billing.Subscription, environment, name => name == "ANTHROPIC_API_KEY" ? "sk-test" : null);
+        var removed = SubscriptionGuard.Scrub(environment, name => name == "ANTHROPIC_API_KEY" ? "sk-test" : null);
 
         removed.ShouldBe(["ANTHROPIC_API_KEY"]);
     }
@@ -34,21 +33,24 @@ public sealed class SubscriptionGuardTests
     {
         var environment = new Dictionary<string, string?> { ["OPENAI_API_KEY"] = "sk-test" };
 
-        var removed = SubscriptionGuard.Scrub(Billing.Subscription, environment, _ => null);
+        var removed = SubscriptionGuard.Scrub(environment, _ => null);
 
         removed.ShouldBe(["OPENAI_API_KEY"]);
         environment["OPENAI_API_KEY"].ShouldBeNull();
     }
 
     [Fact]
-    public void Local_profile_is_left_alone()
+    public void Other_variables_stay_as_they_are()
     {
-        var environment = new Dictionary<string, string?> { ["OPENAI_API_KEY"] = "lokal" };
+        // Vertrag 0004, Regel 21: der Schutz gilt für jedes Profil und fasst nur die Schlüsselvariablen an.
+        var environment = new Dictionary<string, string?> { ["HTTP_PROXY"] = "http://proxy:3128", ["LEER"] = null };
 
-        var removed = SubscriptionGuard.Scrub(Billing.Local, environment, _ => "gesetzt");
+        var removed = SubscriptionGuard.Scrub(environment, _ => "gesetzt");
 
-        removed.ShouldBeEmpty();
-        environment.ShouldBe(new Dictionary<string, string?> { ["OPENAI_API_KEY"] = "lokal" });
+        removed.ShouldBe(SubscriptionGuard.KeyVariables);
+        environment["HTTP_PROXY"].ShouldBe("http://proxy:3128");
+        environment.ShouldContainKeyAndValue("LEER", null);
+        environment.Count.ShouldBe(2 + SubscriptionGuard.KeyVariables.Count);
     }
 
     [Theory]

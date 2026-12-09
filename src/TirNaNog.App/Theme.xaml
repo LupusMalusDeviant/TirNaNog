@@ -134,6 +134,14 @@
     <SolidColorBrush x:Key="Chip.Brokkr.Text" Color="#79B8FF" />
     <SolidColorBrush x:Key="Chip.Brokkr.Border" Color="#1F3D5C" />
 
+    <!-- Worüber ein Profil läuft: dein Abo, lokal, über die Quelle ins Netz. -->
+    <SolidColorBrush x:Key="Chip.Abo.Text" Color="#79B8FF" />
+    <SolidColorBrush x:Key="Chip.Abo.Border" Color="#1F3D5C" />
+    <SolidColorBrush x:Key="Chip.Lokal.Text" Color="#6FE09B" />
+    <SolidColorBrush x:Key="Chip.Lokal.Border" Color="#1E4A33" />
+    <SolidColorBrush x:Key="Chip.Netz.Text" Color="#FFC266" />
+    <SolidColorBrush x:Key="Chip.Netz.Border" Color="#5A4316" />
+
     <Style x:Key="Chip" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />

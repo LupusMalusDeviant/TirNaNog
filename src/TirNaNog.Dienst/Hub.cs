@@ -9,6 +9,7 @@ public sealed class Hub : IAsyncDisposable
     private readonly SqliteSessionStore _store;
     private readonly SqliteProjectStore _projectStore;
     private readonly SqliteSourceStore _sourceStore;
+    private readonly SqliteProfileStore _profileStore;
     private HttpFeedTransport? _feeds;
     private HttpSourceProbe? _probe;
 
@@ -16,17 +17,21 @@ public sealed class Hub : IAsyncDisposable
         SqliteSessionStore store,
         SqliteProjectStore projectStore,
         SqliteSourceStore sourceStore,
+        SqliteProfileStore profileStore,
         SessionManager sessions,
         ProjectManager projects,
         SourceManager sources,
+        ProfileManager profiles,
         HubServer server)
     {
         _store = store;
         _projectStore = projectStore;
         _sourceStore = sourceStore;
+        _profileStore = profileStore;
         Sessions = sessions;
         Projects = projects;
         Sources = sources;
+        Profiles = profiles;
         Server = server;
     }
 
@@ -35,6 +40,8 @@ public sealed class Hub : IAsyncDisposable
     public ProjectManager Projects { get; }
 
     public SourceManager Sources { get; }
+
+    public ProfileManager Profiles { get; }
 
     public HubServer Server { get; }
 
@@ -58,6 +65,7 @@ public sealed class Hub : IAsyncDisposable
         SqliteSessionStore? store = null;
         SqliteProjectStore? projectStore = null;
         SqliteSourceStore? sourceStore = null;
+        SqliteProfileStore? profileStore = null;
         SourceManager? sources = null;
         try
         {
@@ -74,18 +82,26 @@ public sealed class Hub : IAsyncDisposable
                 options,
                 time,
                 log);
+            profileStore = new SqliteProfileStore(options.DataDir);
+            var profiles = new ProfileManager(
+                profileStore, sessions.Harnesses, sources.List, () => sessions.List(includeEnded: false));
+            sessions.Profiles = profiles;
+            sources.UsedByProfile = profiles.UsesSource;
             return new Hub(
                 store,
                 projectStore,
                 sourceStore,
+                profileStore,
                 sessions,
                 projects,
                 sources,
-                new HubServer(options, sessions, projects, sources, log, version, time, listener));
+                profiles,
+                new HubServer(options, sessions, projects, sources, profiles, log, version, time, listener));
         }
         catch
         {
             sources?.Dispose();
+            profileStore?.Dispose();
             sourceStore?.Dispose();
             projectStore?.Dispose();
             store?.Dispose();
@@ -137,6 +153,7 @@ public sealed class Hub : IAsyncDisposable
         await Server.DisposeAsync().ConfigureAwait(false);
         await Sessions.DisposeAsync().ConfigureAwait(false);
         Sources.Dispose();
+        _profileStore.Dispose();
         _sourceStore.Dispose();
         _projectStore.Dispose();
         _store.Dispose();

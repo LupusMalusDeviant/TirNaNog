@@ -30,6 +30,9 @@ public static class AdapterCatalog
             HarnessId: adapter.Id,
             Billing: local ? Billing.Local : Billing.Subscription,
             Startable: info.Installed,
-            Reason: info.Installed ? null : $"{adapter.Name} ist auf diesem Rechner nicht installiert.");
+            Reason: info.Installed ? null : $"{adapter.Name} ist auf diesem Rechner nicht installiert.")
+        {
+            BuiltIn = true,
+        };
     }
 }

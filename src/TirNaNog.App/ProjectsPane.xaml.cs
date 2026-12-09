@@ -195,7 +195,7 @@ public partial class ProjectsPane : UserControl
             {
                 var tone = Labels.ToneOf(session.State);
                 var profile = _profiles.FirstOrDefault(p => p.Id == session.ProfileId);
-                var runsOn = profile is null ? string.Empty : $" · {ProjectText.Billing(profile.Billing)}";
+                var runsOn = ProjectText.RunsOn(session, profile) is { Length: > 0 } text ? $" · {text}" : string.Empty;
                 return new SessionRow(
                     session.Id,
                     session.Title,

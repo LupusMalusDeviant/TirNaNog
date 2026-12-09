@@ -17,6 +17,9 @@ public static class Methods
     public const string HubShutdown = "hub.shutdown";
     public const string HarnessList = "harness.list";
     public const string ProfileList = "profile.list";
+    public const string ProfileCreate = "profile.create";
+    public const string ProfileUpdate = "profile.update";
+    public const string ProfileRemove = "profile.remove";
     public const string SessionList = "session.list";
     public const string SessionGet = "session.get";
     public const string SessionCreate = "session.create";
@@ -53,6 +56,8 @@ public static class Methods
     public const string ProjectRemoved = "project.removed";
     public const string SourceChanged = "source.changed";
     public const string SourceRemoved = "source.removed";
+    public const string ProfileChanged = "profile.changed";
+    public const string ProfileRemoved = "profile.removed";
 }
 
 /// <summary>Fehlercodes aus Vertrag 0002.</summary>
@@ -75,6 +80,9 @@ public static class ErrorCodes
     public const int UnknownProject = -32007;
     public const int NoGit = -32008;
     public const int WorktreeFailed = -32009;
+
+    /// <summary>Profil unbekannt oder ungültig (data.field, data.reason), eingebaut oder in Benutzung.</summary>
+    public const int ProfileInvalid = -32010;
 
     /// <summary>Quelle unbekannt, ungültig (data.field) oder von einem Profil benutzt.</summary>
     public const int SourceInvalid = -32011;
@@ -170,6 +178,36 @@ public sealed record SourceRemovedNotice(string SourceId);
 
 /// <summary>Fehlerdaten zu -32011: das Feld, das nicht taugt.</summary>
 public sealed record FieldData(string Field);
+
+public sealed record ProfileIdParams(string ProfileId);
+
+/// <param name="SourceId">Fehlt: die CLI läuft mit ihrem eigenen Abo.</param>
+/// <param name="Model">Fehlt: die CLI wählt. Pflicht mit <paramref name="SourceId"/>.</param>
+/// <param name="Environment">null als Wert entfernt die Variable aus der Umgebung der Sitzung.</param>
+public sealed record ProfileCreateParams(
+    string Name,
+    string HarnessId,
+    string? SourceId = null,
+    string? Model = null,
+    IReadOnlyList<string>? Arguments = null,
+    IReadOnlyDictionary<string, string?>? Environment = null);
+
+/// <summary>Was fehlt, bleibt unverändert.</summary>
+/// <param name="SourceId">Leer: keine Quelle mehr.</param>
+/// <param name="Model">Leer: kein Modell mehr.</param>
+public sealed record ProfileUpdateParams(
+    string ProfileId,
+    string? Name = null,
+    string? HarnessId = null,
+    string? SourceId = null,
+    string? Model = null,
+    IReadOnlyList<string>? Arguments = null,
+    IReadOnlyDictionary<string, string?>? Environment = null);
+
+public sealed record ProfileRemovedNotice(string ProfileId);
+
+/// <summary>Fehlerdaten zu -32010: das Feld, das nicht taugt (null: das Profil als Ganzes), und warum.</summary>
+public sealed record ProfileErrorData(string? Field, string Reason);
 
 public sealed record SessionAttachParams(string SessionId, int Cols, int Rows);
 
@@ -274,4 +312,10 @@ public sealed record RpcError(int Code, string Message)
 [JsonSerializable(typeof(SourceUpdateParams))]
 [JsonSerializable(typeof(SourceRemovedNotice))]
 [JsonSerializable(typeof(FieldData))]
+[JsonSerializable(typeof(Profile))]
+[JsonSerializable(typeof(ProfileIdParams))]
+[JsonSerializable(typeof(ProfileCreateParams))]
+[JsonSerializable(typeof(ProfileUpdateParams))]
+[JsonSerializable(typeof(ProfileRemovedNotice))]
+[JsonSerializable(typeof(ProfileErrorData))]
 public sealed partial class ProtocolJson : JsonSerializerContext;

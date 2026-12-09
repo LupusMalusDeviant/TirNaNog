@@ -50,6 +50,20 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Modelle (auf diesem Rechner oder über die Quelle im Netz, geladen, Größe), „Nutzbar mit" je CLI und
   „Start durch den Hub". Starten, Stoppen, Neu fragen, Eintragen, Bearbeiten und Entfernen; ein gesperrter
   Handgriff nennt seinen Grund.
+- Stufe C, dritter Teil: eigene Profile im Dienst (`profile.create|update|remove`, Mitteilungen
+  `profile.changed` und `profile.removed`) aus CLI, Quelle, Modell, Argumenten und Umgebung. Ein Profil sagt,
+  worüber es läuft (dein Abo, lokal, über die Quelle ins Netz) und ob es startbar ist, mit Grund; das folgt
+  dem Stand der Quelle. Der Dienst lehnt ab, was ohne Terminal startet, die Zustimmung des Nutzers
+  überspringt, ein Modell an der Anzeige vorbei nennt, Zugangsdaten trägt oder die CLI an einen anderen
+  Anbieter lenkt.
+- Bindung der CLIs an eine Quelle: Claude Code über die Anthropic-Schnittstelle, Codex über Responses,
+  OpenCode über Chat Completions; AGY und die Shell binden nicht. Noch an keiner laufenden CLI geprüft.
+- Befehlszeile: `profile ls`.
+- Oberfläche: die neue Ansicht „Profile" (gewählte Variante A) mit Liste (eigene, dann eingebaute), Seite
+  des Profils („Läuft über", „Start", Sitzungen mit diesem Profil) und einem Dialog zum Anlegen, Bearbeiten
+  und Kopieren, der mit den Regeln des Dienstes prüft und vorher sagt, worüber das Profil liefe. „Neue
+  Sitzung" auf der Seite eines Profils öffnet den Dialog mit diesem Profil vorbelegt.
+- Vertrag 0004: Nachträge N25 bis N42 und die Fragen F1 bis F3 aus dem Bau der Profile, zur Abnahme offen.
 
 ### Geändert
 
@@ -63,3 +77,9 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   `exec-server`, `mini` sind als Headless-Start verboten, auch in der Form `--schalter=wert`.
 - Oberfläche: eine wartende Sitzung gilt nur noch als gesehen, wenn die Ansicht „Sitzungen" zu sehen ist;
   bisher auch dann, wenn „Projekte" ihr Terminal verdeckte.
+- Abo-Schutz: die Schlüsselvariablen werden für jede Sitzung aus der Umgebung entfernt, nicht mehr nur für
+  Abo-Profile (Vertrag 0004, Regel 21).
+- Eine Sitzung nennt, worüber sie bei ihrem Start lief (`billing`, `sourceId`, `model`); die Oberfläche
+  zeigt das statt des heutigen Stands ihres Profils, auch im Kontext der Sitzung.
+- Oberfläche: Profile kommen und gehen mit den Mitteilungen des Dienstes; bisher wurden sie einmal beim
+  Verbinden geholt.

@@ -113,6 +113,7 @@
     "src/TirNaNog/Commands/Greet.cs": "sha256:26be4430c4e06b40c63bc8d2211a07d988b7b4f42851c02249eb3ec71e7c37e3",
     "src/TirNaNog/Commands/Ls.cs": "sha256:7513955404b7433db7502f0cbbe5454a1377b1b9d03a90aef09d67998c0109ed",
     "src/TirNaNog/Commands/New.cs": "sha256:40a1fd1ff57f824d129827fd88bd69fad47256fcf5a8a5d52504713310f72462",
+    "src/TirNaNog/Commands/Profile.cs": "sha256:ff7cfc9263407208185125449790be93bfdea5b2177baf5797330e75ab91dc3b",
     "src/TirNaNog/Commands/Project.cs": "sha256:bc4de322311c1df18247b93e55820305fb6a0bb6a4cb529b0e7e423c1b73798d",
     "src/TirNaNog/Commands/Send.cs": "sha256:0679e3104d0eee66702b44691a8c6f27f05f165fc96529b7e56e95113acd49d7",
     "src/TirNaNog/Commands/Serve.cs": "sha256:277a6011bef00c92bda9313e03a5bf45ed12bc9bdfdbae8305844fe50411e3ec",
@@ -139,6 +140,11 @@
     "tests/TirNaNog.Tests/NewCommandTests.cs": "sha256:d1aaa3e5bdff4708789a3d1bcc2382e5567fc496e6e43a0e8a0c7714b804e76a",
     "tests/TirNaNog.Tests/OpenCodeAdapterTests.cs": "sha256:0580356e49dec35511d892062003601e0250573c32070ef2a1363851522f10fc",
     "tests/TirNaNog.Tests/OutputBufferTests.cs": "sha256:99dd53b98dcd558c3da67702d52f68ebbe011bcf6a4c8d6e96b0a39da6fdf827",
+    "tests/TirNaNog.Tests/ProfileBindingTests.cs": "sha256:2527f44d3cc55987148b490927361d293616e7a19c62b89aa5005b4d0f16e621",
+    "tests/TirNaNog.Tests/ProfileBoardTests.cs": "sha256:21d796b7e7e9310547d1a32b10e55e9cb581c484b5b1a3cbb2026d04a335fd3f",
+    "tests/TirNaNog.Tests/ProfileCommandTests.cs": "sha256:031fa666e796c8cec627614e09e672fc269ff956fa4e54f1d4710a0261c03536",
+    "tests/TirNaNog.Tests/ProfileRulesTests.cs": "sha256:614770d3b293e897f53a6acc5fe3a01dd060a529f36d1e4da38090a820db62c3",
+    "tests/TirNaNog.Tests/ProfileServiceTests.cs": "sha256:e75b7bcff46c3496d0cda45504b23f6b70d49baa72f13a037ac19629c548b929",
     "tests/TirNaNog.Tests/ProjectBoardTests.cs": "sha256:e75e8a5547cc429734af717439ce714f14a7063715e81607bcfd4b2db5a8ac34",
     "tests/TirNaNog.Tests/ProjectCommandTests.cs": "sha256:f5bb1e78b69fb2303f64ec1cb7697f250f823cd372bef1a5347b724a75dc1826",
     "tests/TirNaNog.Tests/ProjectRulesTests.cs": "sha256:2650de35c046d63bfd91ed6f740731c8d97f2da771c3747862f35f7bbf373d94",
@@ -373,6 +379,31 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "SourceBoard"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "name": "Profile"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "ProfileRules"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "ProfileBinding"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "ProfileService"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "ProfileBoard"
     }
   ],
   "resolvedCatalog": [

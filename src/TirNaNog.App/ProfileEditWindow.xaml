@@ -1,0 +1,100 @@
+<Window x:Class="TirNaNog.App.ProfileEditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Profil anlegen" Width="820" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource SurfaceBrush}" FontFamily="Segoe UI">
+    <StackPanel Margin="18,6,18,18">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="22" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Links: wie es heißt und woraus es besteht. -->
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="Name" Style="{StaticResource Caption}" />
+                <TextBox x:Name="NameBox" TextChanged="OnChanged" MaxLength="60" AutomationProperties.Name="Name" />
+
+                <TextBlock Text="CLI" Style="{StaticResource Caption}" />
+                <ListBox x:Name="CliList" SelectionChanged="OnCliChanged" AutomationProperties.Name="CLI">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Note}" Style="{StaticResource Muted}" FontSize="11"
+                                           Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Name}" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <TextBlock Text="Quelle" Style="{StaticResource Caption}" />
+                <!-- Eine Quelle, mit der die gewählte CLI nie reden kann, steht mit dem Grund da und lässt sich nicht wählen. -->
+                <ListBox x:Name="SourceList" SelectionChanged="OnSourceChanged" ItemContainerStyle="{StaticResource ProfileRow}"
+                         MaxHeight="190" AutomationProperties.Name="Quelle">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}" />
+                                <TextBlock Text="{Binding Note}" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+
+            <!-- Rechts: das Modell und was der CLI mitgegeben wird. -->
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="Modell" Style="{StaticResource Caption}" />
+                <TextBox x:Name="ModelBox" TextChanged="OnChanged" FontFamily="Cascadia Mono, Consolas"
+                         AutomationProperties.Name="Modell" />
+                <ListBox x:Name="ModelList" SelectionChanged="OnModelChosen" MaxHeight="124" Margin="0,6,0,0"
+                         AutomationProperties.Name="Modelle der Quelle" Visibility="Collapsed">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Where}" Style="{StaticResource Muted}" FontSize="11"
+                                           Margin="10,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="ModelNote" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+                <TextBlock Text="Argumente, eines je Zeile (freiwillig)" Style="{StaticResource Caption}" />
+                <TextBox x:Name="ArgumentsBox" TextChanged="OnChanged" AcceptsReturn="True" Height="66"
+                         VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas"
+                         AutomationProperties.Name="Argumente" />
+
+                <TextBlock Text="Umgebung, eine Variable je Zeile (freiwillig)" Style="{StaticResource Caption}" />
+                <TextBox x:Name="EnvironmentBox" TextChanged="OnChanged" AcceptsReturn="True" Height="66"
+                         VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas"
+                         AutomationProperties.Name="Umgebung" />
+                <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"
+                           Text="NAME=wert setzt eine Variable, NAME allein entfernt sie aus der Sitzung. Keine Schlüssel oder Token: der Hub speichert keine Zugangsdaten." />
+            </StackPanel>
+        </Grid>
+
+        <TextBlock x:Name="RunsOnText" FontSize="12" TextWrapping="Wrap" Margin="0,14,0,0" />
+        <TextBlock x:Name="ProblemText" Foreground="{StaticResource Pill.Failed.Text}" FontSize="12" TextWrapping="Wrap"
+                   Margin="0,6,0,0" Visibility="Collapsed" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Abbrechen" IsCancel="True" Margin="0,0,8,0" />
+            <Button x:Name="OkButton" Style="{StaticResource Primary}" Content="Anlegen" IsDefault="True" Click="OnOk" />
+        </StackPanel>
+    </StackPanel>
+</Window>

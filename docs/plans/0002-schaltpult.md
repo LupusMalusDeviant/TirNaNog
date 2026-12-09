@@ -71,6 +71,15 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
     Vertrag 0004 nachtragen (Vertragsänderung, erneut zur Abnahme – wie Schritt 10). Stand 2026-12-09: geprüft
     und als Befund B1 bis B7 eingetragen; abgenommen am 2026-12-09, B7 in der Fassung a) (Strata bleibt
     startbar mit dem Hinweis „ohne Werkzeugaufrufe"). Das betrifft die Abnahme in Schritt 20.
+    Stand 2026-12-09, Bau: Kern (Regeln für Argumente, Umgebung und Abrechnung), die Bindung in den vier
+    Adaptern, Dienst (`profile.create|update|remove`, Ablage, Startbarkeit aus dem Stand der Quelle),
+    Protokoll und `tirnanog profile ls` sind gebaut und mit Tests belegt. Es wurde keine CLI mit einem
+    Modell gestartet; ob eine CLI mit dem, was der Adapter ihr mitgibt, an der Quelle arbeitet, zeigt erst
+    Schritt 20. Die Ansicht „Profile" ist nach der gewählten Variante A gebaut (Liste und Seite, Dialog zum
+    Anlegen, Bearbeiten und Kopieren, Löschen mit Rückfrage) und an einem Probedienst geprüft: angelegt,
+    geändert, kopiert und gelöscht über die Oberfläche, abgelehnte Eingaben mit Grund, ein nicht startbares
+    Profil, ein Profil mit laufender Sitzung (ein reines PowerShell-Terminal). Offen: die Nachträge N25 bis
+    N42 und die Fragen F1 bis F3 in Vertrag 0004 und die Abnahme am Bildschirm (Prüfliste unten).
 20. [braucht Nutzer/Unreal/Hardware] Abnahme: je eine Sitzung „OpenCode mit Ollama" und „Claude Code mit
     Strata" auf diesem Rechner.
 
@@ -197,6 +206,32 @@ der Ansicht „Quellen" (links in der Leiste): dort mit den Knöpfen „Starten"
    gewählt.
 9. Urteil zum Aussehen der Ansicht „Quellen": Liste, Seite, Tabelle der Modelle, Dialog. Was stört, wird
    in `Theme.xaml` oder an der Ansicht geändert.
+
+### Abnahme Profile (Schritt 19)
+
+1. [erledigt am 2026-12-09] Variante A der Ansicht „Profile" gewählt (Liste und Seite, wie „Projekte" und
+   „Quellen").
+2. Nachträge N25 bis N42 in Vertrag 0004 lesen und abnehmen oder ändern lassen.
+3. Die Fragen F1 bis F3 dort entscheiden: welche Betriebsarten ein Profil nennen darf, was mit
+   Konfigurationsschaltern (`-c`, `--settings`) geschieht, und ob Claude Code weitere Modellvariablen
+   braucht (das zeigt erst Schritt 20).
+4. Vorher `scripts\publish.ps1`. `dist\tirnanog.exe profile ls`: die fünf eingebauten Profile, vier davon
+   mit „dein Abo", die Shell mit „lokal"; in der Spalte START „bereit" oder „nein:" mit dem Grund.
+5. In der Ansicht „Profile" (links in der Leiste) mit „+ Profil" ein Profil „Claude Code mit Ollama"
+   anlegen (Quelle Ollama, ein Modell aus ihrer Liste). Steht dort „lokal" bei einem Modell auf diesem
+   Rechner und „über Ollama ins Netz" bei einem `:cloud`-Modell? Ollama beenden: wird das Profil spätestens
+   nach 15 Sekunden „nicht startbar" mit dem Grund, ohne dass man etwas drückt?
+6. Im Dialog das Argument `--dangerously-skip-permissions` oder die Variable `GITHUB_TOKEN=x` eintragen:
+   „Anlegen" ist gesperrt, und darunter steht ein Satz, der sagt warum. Bei AGY ist die Quelle gesperrt,
+   mit Grund.
+7. „Neue Sitzung" auf der Seite eines Profils: der Dialog „Neue Sitzung" öffnet sich mit diesem Profil
+   vorbelegt. Die Sitzung steht danach auf der Seite des Profils und nennt, worüber sie läuft.
+8. Ein Profil löschen, mit dem eine Sitzung läuft: „Löschen …" ist gesperrt und nennt die Sitzung. Nach
+   ihrem Ende geht es; die beendete Sitzung bleibt in der Liste und lässt sich nicht fortsetzen.
+9. Ein eingebautes Profil: „Bearbeiten" und „Löschen …" sind gesperrt, „Kopieren" legt ein eigenes an.
+10. Urteil zum Aussehen der Ansicht und des Dialogs; was stört, wird in `Theme.xaml` oder an der Ansicht
+    geändert.
+11. Der eigentliche Beweis – eine Sitzung mit Quelle arbeitet und spricht nicht das Abo an – ist Schritt 20.
 
 ### Abnahme Stufe B am Bildschirm (Schritt 15)
 

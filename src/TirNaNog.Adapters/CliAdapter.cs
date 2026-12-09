@@ -58,21 +58,89 @@ public partial class CliAdapter : IHarnessAdapter
         return new HarnessInfo(Installed: true, version, path, matches);
     }
 
+    public virtual string? SourceApi => null;
+
+    public virtual SourceBinding? Bind(SourceInfo source, string model) => null;
+
+    public virtual IReadOnlyList<string>? ModelArguments(string model) => null;
+
     public virtual LaunchSpec BuildLaunch(LaunchRequest request)
     {
-        var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["TIRNANOG_SESSION"] = request.SessionId,
-            ["TIRNANOG_TOKEN"] = request.Token,
-        };
+        var spec = Start(request);
+        return spec with { Arguments = [.. spec.Arguments, .. Extra(request)] };
+    }
 
-        var notices = new List<string>();
-        foreach (var name in SubscriptionGuard.Scrub(request.Profile.Billing, environment, Host.GetVariable))
+    /// <summary>
+    /// Programm, feste Argumente, Umgebung und Dateien eines Starts, noch ohne <see cref="Extra"/>. Die
+    /// Umgebung entsteht in fester Reihenfolge (Vertrag 0004, Regel 21 und B2): erst die des Profils, dann
+    /// fallen die Schlüsselvariablen weg, dann setzt die Bindung an die Quelle ihre Werte, zuletzt der Hub
+    /// seine eigenen. Was später kommt, gewinnt.
+    /// </summary>
+    protected LaunchSpec Start(LaunchRequest request)
+    {
+        var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, value) in request.Profile.Environment)
         {
-            notices.Add($"{name} aus der Umgebung der Sitzung entfernt: das Profil läuft über das Abo.");
+            environment[name] = value;
         }
 
-        return new LaunchSpec(_program, _arguments, environment, notices, [], null);
+        var notices = new List<string>();
+        foreach (var name in SubscriptionGuard.Scrub(environment, Host.GetVariable))
+        {
+            notices.Add($"{name} aus der Umgebung der Sitzung entfernt: der Hub lässt keine Schlüsselvariable in eine Sitzung.");
+        }
+
+        var binding = Binding(request);
+        foreach (var (name, value) in binding?.Environment ?? ProfileRules.NoEnvironment)
+        {
+            environment[name] = value;
+        }
+
+        environment["TIRNANOG_SESSION"] = request.SessionId;
+        environment["TIRNANOG_TOKEN"] = request.Token;
+        return new LaunchSpec(_program, _arguments, environment, notices, binding?.Files ?? [], null);
+    }
+
+    /// <summary>
+    /// Was Profil und Quelle an Argumenten beitragen: erst die des Profils, dann die der Bindung oder, ohne
+    /// Quelle, der Schalter für das Modell. Jeder Start und jedes Fortsetzen muss sie enthalten.
+    /// </summary>
+    protected IReadOnlyList<string> Extra(LaunchRequest request)
+    {
+        if (Binding(request) is { } binding)
+        {
+            return [.. request.Profile.Arguments, .. binding.Arguments];
+        }
+
+        if (request.Model is not { } model)
+        {
+            return request.Profile.Arguments;
+        }
+
+        var arguments = ModelArguments(model)
+            ?? throw new InvalidOperationException($"{Name} hat keinen Schalter für ein Modell.");
+        return [.. request.Profile.Arguments, .. arguments];
+    }
+
+    /// <summary>
+    /// Die Bindung an die Quelle der Anfrage; null ohne Quelle. Kann der Adapter mit der Quelle nicht, ist
+    /// das ein Fehler: der Dienst prüft es, bevor er einen Start verlangt, und eine Sitzung, die statt der
+    /// Quelle still etwas anderes anspräche, darf nicht entstehen.
+    /// </summary>
+    private SourceBinding? Binding(LaunchRequest request)
+    {
+        if (request.Source is not { } source)
+        {
+            return null;
+        }
+
+        if (request.Model is not { Length: > 0 } model)
+        {
+            throw new InvalidOperationException("Ein Profil mit Quelle nennt ein Modell.");
+        }
+
+        return Bind(source, model)
+            ?? throw new InvalidOperationException($"{Name} lässt sich an diese Quelle nicht binden.");
     }
 
     public virtual LaunchSpec? BuildResume(Session ended, LaunchRequest request) => null;

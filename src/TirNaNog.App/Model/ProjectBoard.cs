@@ -109,7 +109,20 @@ public static class ProjectText
         _ => string.Create(CultureInfo.InvariantCulture, $"{count} Sitzungen"),
     };
 
-    public static string Billing(Billing billing) => billing == Core.Billing.Subscription ? "dein Abo" : "lokal";
+    /// <summary>Worüber ein Profil oder eine Sitzung läuft, in den Worten des Vertrags 0004.</summary>
+    public static string Billing(Billing billing) => billing switch
+    {
+        Core.Billing.Subscription => "dein Abo",
+        Core.Billing.Remote => "über die Quelle ins Netz",
+        _ => "lokal",
+    };
+
+    /// <summary>
+    /// Worüber eine Sitzung läuft: was der Dienst beim Start festgehalten hat, sonst (Sitzungen aus einer
+    /// älteren Fassung) was ihr Profil heute sagt; leer, wenn es beides nicht gibt.
+    /// </summary>
+    public static string RunsOn(Session session, Profile? profile) =>
+        (session.Billing ?? profile?.Billing) is { } billing ? Billing(billing) : string.Empty;
 
     /// <summary>Warum ein Projekt keine Worktrees anbietet; leer, wenn es geht.</summary>
     public static string? NoWorktrees(Project project) =>

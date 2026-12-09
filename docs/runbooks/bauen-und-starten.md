@@ -109,6 +109,35 @@ tirnanog source stop ollama     # nur, was der Hub gestartet hat
 - Ist der Port belegt, startet nichts, und die Meldung nennt das Programm, das ihn hält.
 - Die Quelle bekommt die Umgebung des Dienstes ohne die Schlüsselvariablen.
 
+## Profile (Stufe C)
+
+Ein Profil ist das, womit eine Sitzung startet: eine CLI, wahlweise eine Quelle mit einem Modell, eigene
+Argumente und Umgebung. Je CLI gibt es ein eingebautes Profil über das Abo; die lassen sich nicht ändern.
+
+```powershell
+tirnanog profile ls             # Profil, CLI, läuft über, Quelle, Modell, bereit oder „nein:" mit Grund
+tirnanog new --profile <id>     # startet eine Sitzung mit dem Profil
+```
+
+- „Läuft über" sagt, wohin die Sitzung spricht: `dein Abo` (ohne Quelle), `lokal` (Modell auf diesem
+  Rechner) oder `über die Quelle ins Netz` (die Quelle reicht das Modell weiter, etwa `:cloud` bei Ollama).
+- Ein Profil mit Quelle ist nur startbar, solange die Quelle läuft und das Modell führt. Der Hub lädt kein
+  Modell nach und wählt nie selbst eines.
+- Welche CLI an welche Quelle passt: Claude Code braucht die Anthropic-Schnittstelle, Codex Responses,
+  OpenCode Chat Completions. AGY lässt sich an keine Quelle binden, Codex nicht an Strata.
+- Abgelehnt wird beim Anlegen, mit einem Satz warum: Schalter und Unterbefehle, die ohne Terminal starten;
+  Schalter, die die Zustimmung überspringen (`--dangerously-…`, `--yolo`, `--auto`,
+  `--permission-mode bypassPermissions`, `-a never`); ein Anfangstext; `--model` in den Argumenten (das
+  Modell hat sein eigenes Feld); Variablen mit Zugangsdaten und solche, die die CLI umlenken
+  (`…_BASE_URL`, `CLAUDE_CODE_USE_…`, `OPENCODE_CONFIG…`). Eine Variable entfernen geht immer.
+- Keine Sitzung bekommt eine Schlüsselvariable, gleich mit welchem Profil; was entfernt wurde, steht als
+  Hinweis an der Sitzung.
+- Ein geändertes Profil gilt ab dem nächsten Start. Löschen geht erst, wenn keine Sitzung mehr damit läuft;
+  beendete Sitzungen eines gelöschten Profils bleiben stehen und lassen sich nicht fortsetzen.
+- Anlegen, Ändern, Kopieren und Löschen geht in der Oberfläche: links „Profile", dann „+ Profil" oder die
+  Knöpfe auf der Seite eines Profils. Im Dialog steht eine Variable je Zeile: `NAME=wert` setzt sie, `NAME`
+  allein entfernt sie aus der Sitzung. Die Befehlszeile zeigt die Profile nur.
+
 ## Wo was liegt
 
 | Was | Ort |

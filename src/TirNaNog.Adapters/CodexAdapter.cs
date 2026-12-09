@@ -25,10 +25,49 @@ public sealed class CodexAdapter(IHost host) : CliAdapter("codex", "Codex", "cod
 
     public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: false);
 
+    /// <summary>Der Name des Anbieters, den der Hub Codex für eine Quelle mitgibt.</summary>
+    public const string ProviderId = "tirnanog";
+
+    /// <summary>Der Port, an dem Codex ein Ollama von sich aus erwartet.</summary>
+    public const int OllamaPort = 11434;
+
+    public override string? SourceApi => SourceApis.OpenAiResponses;
+
+    /// <summary>
+    /// Codex spricht nur die Responses-API (Vertrag 0004, B1 und B4). Ein Ollama an der Standardadresse geht
+    /// über Codex' eigenen Schalter; jede andere Quelle über einen Anbieter, der nur für diesen Start gilt.
+    /// Dessen Adresse steht immer dabei, weil er sonst auf die von OpenAI zurückfiele.
+    /// </summary>
+    public override SourceBinding? Bind(SourceInfo source, string model)
+    {
+        if (!source.Apis.Contains(SourceApis.OpenAiResponses))
+        {
+            return null;
+        }
+
+        if (source.Kind == "ollama" && source.Endpoint.Port == OllamaPort)
+        {
+            return new SourceBinding(["--oss", "--local-provider", "ollama", "-m", model], ProfileRules.NoEnvironment, []);
+        }
+
+        return new SourceBinding(
+            [
+                "-c", $"model_providers.{ProviderId}.name='Tir na nOg'",
+                "-c", $"model_providers.{ProviderId}.base_url='{source.Address}/v1'",
+                "-c", $"model_providers.{ProviderId}.wire_api='responses'",
+                "-c", $"model_provider='{ProviderId}'",
+                "-m", model,
+            ],
+            ProfileRules.NoEnvironment,
+            []);
+    }
+
+    public override IReadOnlyList<string>? ModelArguments(string model) => ["-m", model];
+
     public override LaunchSpec BuildLaunch(LaunchRequest request)
     {
-        var spec = base.BuildLaunch(request);
-        return spec with { Arguments = [.. spec.Arguments, .. Switches()] };
+        var spec = Start(request);
+        return spec with { Arguments = [.. spec.Arguments, .. Switches(), .. Extra(request)] };
     }
 
     public override LaunchSpec? BuildResume(Session ended, LaunchRequest request)
@@ -38,11 +77,11 @@ public sealed class CodexAdapter(IHost host) : CliAdapter("codex", "Codex", "cod
             return null;
         }
 
-        var spec = base.BuildLaunch(request);
+        var spec = Start(request);
         return spec with
         {
             // Der Unterbefehl steht vorn, die Schalter des ersten Starts müssen wieder mit.
-            Arguments = [.. spec.Arguments, "resume", ended.HarnessSessionId!, .. Switches()],
+            Arguments = [.. spec.Arguments, "resume", ended.HarnessSessionId!, .. Switches(), .. Extra(request)],
             HarnessSessionId = ended.HarnessSessionId,
         };
     }

@@ -43,6 +43,9 @@
                 <RadioButton x:Name="ProjectsTab" Style="{StaticResource Rail}" GroupName="View" Content="Projekte"
                              Tag="&#xE8B7;" Checked="OnViewChanged"
                              AutomationProperties.Name="Ansicht Projekte" />
+                <RadioButton x:Name="ProfilesTab" Style="{StaticResource Rail}" GroupName="View" Content="Profile"
+                             Tag="&#xEA86;" Checked="OnViewChanged"
+                             AutomationProperties.Name="Ansicht Profile" />
                 <RadioButton x:Name="SourcesTab" Style="{StaticResource Rail}" GroupName="View" Content="Quellen"
                              Tag="&#xE950;" Checked="OnViewChanged"
                              AutomationProperties.Name="Ansicht Quellen" />
@@ -51,6 +54,7 @@
 
         <Grid>
             <local:ProjectsPane x:Name="ProjectsView" Visibility="Collapsed" />
+            <local:ProfilesPane x:Name="ProfilesView" Visibility="Collapsed" />
             <local:SourcesPane x:Name="SourcesView" Visibility="Collapsed" />
 
         <Grid x:Name="SessionsView">

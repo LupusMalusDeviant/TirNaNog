@@ -54,4 +54,8 @@ public enum Billing
 
     [JsonStringEnumMemberName("local")]
     Local,
+
+    /// <summary>Über eine Quelle auf diesem Rechner, die das Modell ins Netz weiterreicht (Vertrag 0004, E4).</summary>
+    [JsonStringEnumMemberName("remote")]
+    Remote,
 }

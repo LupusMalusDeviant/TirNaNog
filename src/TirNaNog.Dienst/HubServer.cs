@@ -37,6 +37,7 @@ public sealed class HubServer : IAsyncDisposable
     private readonly SessionManager _sessions;
     private readonly ProjectManager _projects;
     private readonly SourceManager _sources;
+    private readonly ProfileManager _profiles;
     private readonly HubLog _log;
     private readonly string _version;
     private readonly DateTimeOffset _startedAt;
@@ -50,6 +51,7 @@ public sealed class HubServer : IAsyncDisposable
         SessionManager sessions,
         ProjectManager projects,
         SourceManager sources,
+        ProfileManager profiles,
         HubLog log,
         string version,
         TimeProvider time,
@@ -60,6 +62,7 @@ public sealed class HubServer : IAsyncDisposable
         _sessions = sessions;
         _projects = projects;
         _sources = sources;
+        _profiles = profiles;
         _log = log;
         _version = version;
         _startedAt = time.GetUtcNow();
@@ -74,7 +77,17 @@ public sealed class HubServer : IAsyncDisposable
             Methods.ProjectRemoved,
             RpcConnection.ToElement(new ProjectRemovedNotice(id), ProtocolJson.Default.ProjectRemovedNotice));
         _sources.OnSourceChanged = source =>
+        {
             Broadcast(Methods.SourceChanged, RpcConnection.ToElement(source, ProtocolJson.Default.ModelSource));
+
+            // Mit dem Zustand einer Quelle ändert sich, welche Profile startbar sind.
+            _profiles.SourceChanged(source);
+        };
+        _profiles.OnProfileChanged = profile =>
+            Broadcast(Methods.ProfileChanged, RpcConnection.ToElement(profile, ProtocolJson.Default.Profile));
+        _profiles.OnProfileRemoved = id => Broadcast(
+            Methods.ProfileRemoved,
+            RpcConnection.ToElement(new ProfileRemovedNotice(id), ProtocolJson.Default.ProfileRemovedNotice));
         _sources.OnSourceRemoved = id => Broadcast(
             Methods.SourceRemoved,
             RpcConnection.ToElement(new SourceRemovedNotice(id), ProtocolJson.Default.SourceRemovedNotice));
@@ -150,6 +163,19 @@ public sealed class HubServer : IAsyncDisposable
     private static JsonElement Result<T>(T value, JsonTypeInfo<T> type) => RpcConnection.ToElement(value, type);
 
     private static JsonElement Done() => Result(new Empty(), ProtocolJson.Default.Empty);
+
+    /// <summary>
+    /// Vor dem Start mit einem Profil, das eine Quelle nennt: deren Stand darf nicht älter sein als der Takt
+    /// aus Vertrag 0004, Regel 13. Ohne verbundene Oberfläche fragt der Dienst sonst nicht, und ein Start
+    /// von der Befehlszeile scheiterte an „noch nicht gefragt“.
+    /// </summary>
+    private async Task FreshSourceAsync(string profileId, CancellationToken cancellationToken)
+    {
+        if (_profiles.SourceOf(profileId) is not null)
+        {
+            await _sources.ListAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
 
     private static NamedPipeServerStream CreateListener(string pipeName, bool first) => new(
         pipeName,
@@ -249,7 +275,32 @@ public sealed class HubServer : IAsyncDisposable
                 return Result(_sessions.ListHarnesses(), ProtocolJson.Default.IReadOnlyListHarness);
 
             case Methods.ProfileList:
+                // Ob ein Profil startbar ist, hängt am Stand seiner Quelle; der soll nicht veraltet sein.
+                await _sources.ListAsync(cancellationToken).ConfigureAwait(false);
                 return Result(_sessions.ListProfiles(), ProtocolJson.Default.IReadOnlyListProfile);
+
+            case Methods.ProfileCreate:
+                {
+                    var create = RpcConnection.ReadParams(parameters, ProtocolJson.Default.ProfileCreateParams);
+                    await _sources.ListAsync(cancellationToken).ConfigureAwait(false);
+                    return Result(_profiles.Create(create), ProtocolJson.Default.Profile);
+                }
+
+            case Methods.ProfileUpdate:
+                {
+                    var update = RpcConnection.ReadParams(parameters, ProtocolJson.Default.ProfileUpdateParams);
+                    Require(update.ProfileId, "profileId");
+                    await _sources.ListAsync(cancellationToken).ConfigureAwait(false);
+                    return Result(_profiles.Update(update), ProtocolJson.Default.Profile);
+                }
+
+            case Methods.ProfileRemove:
+                {
+                    var remove = RpcConnection.ReadParams(parameters, ProtocolJson.Default.ProfileIdParams);
+                    Require(remove.ProfileId, "profileId");
+                    _profiles.Remove(remove.ProfileId);
+                    return Done();
+                }
 
             case Methods.SessionList:
                 {
@@ -272,6 +323,7 @@ public sealed class HubServer : IAsyncDisposable
                         Require(create.Cwd, "cwd");
                     }
 
+                    await FreshSourceAsync(create.ProfileId, cancellationToken).ConfigureAwait(false);
                     return SessionResult(_sessions.Create(create));
                 }
 
@@ -409,6 +461,7 @@ public sealed class HubServer : IAsyncDisposable
                 {
                     var resume = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SessionResumeParams);
                     Require(resume.SessionId, "sessionId");
+                    await FreshSourceAsync(_sessions.Get(resume.SessionId).ProfileId, cancellationToken).ConfigureAwait(false);
                     return SessionResult(_sessions.Resume(resume));
                 }
 

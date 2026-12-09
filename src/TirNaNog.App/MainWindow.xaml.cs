@@ -35,7 +35,7 @@ public partial class MainWindow : Window
     private readonly ConcurrentQueue<(string Method, JsonElement? Params)> _incoming = new();
     private readonly List<TerminalPane> _panes = [];
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(15) };
-    private IReadOnlyList<Profile> _profiles = [];
+    private readonly ProfileBoard _profiles = new();
     private IReadOnlyList<Harness> _harnesses = [];
     private HubClient? _client;
     private TerminalPane _active;
@@ -57,6 +57,10 @@ public partial class MainWindow : Window
         ProjectsView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
         SourcesView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
         SourcesView.Show(_sources);
+        ProfilesView.SessionRequested += async (_, profileId) => await NewSessionAsync(profileId);
+        ProfilesView.SessionChosen += (_, sessionId) => ShowSession(sessionId);
+        ProfilesView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
+        ProfilesView.Changed += (_, _) => Refresh();
     }
 
     private Session? Selected => _board.Find(_active.SessionId);
@@ -119,13 +123,14 @@ public partial class MainWindow : Window
         NewButton.IsEnabled = true;
         ProjectsView.Bind(client);
         SourcesView.Bind(client);
+        ProfilesView.Bind(client);
         HideNotice();
         try
         {
             await LoadSessionsAsync(client);
 
             // Die CLIs nach ihrer Fassung zu fragen dauert; die Liste steht schon vorher.
-            _profiles = await client.ListProfilesAsync(CancellationToken.None);
+            _profiles.Replace(await client.ListProfilesAsync(CancellationToken.None));
             _harnesses = await client.ListHarnessesAsync(CancellationToken.None);
 
             // Die Zeilen nennen das Profil beim Namen; der ist erst jetzt bekannt.
@@ -177,6 +182,7 @@ public partial class MainWindow : Window
         NewButton.IsEnabled = false;
         ProjectsView.Bind(null);
         SourcesView.Bind(null);
+        ProfilesView.Bind(null);
         ShowNotice(text, canReconnect: true);
     }
 
@@ -260,6 +266,12 @@ public partial class MainWindow : Window
                 case Methods.SourceRemoved when parameters.Deserialize(ProtocolJson.Default.SourceRemovedNotice) is { } dropped:
                     _sources.Remove(dropped.SourceId);
                     break;
+                case Methods.ProfileChanged when parameters.Deserialize(ProtocolJson.Default.Profile) is { } profile:
+                    _profiles.Apply(profile);
+                    break;
+                case Methods.ProfileRemoved when parameters.Deserialize(ProtocolJson.Default.ProfileRemovedNotice) is { } deleted:
+                    _profiles.Remove(deleted.ProfileId);
+                    break;
                 case Methods.HubNotice when parameters.Deserialize(ProtocolJson.Default.HubNotice) is { } notice:
                     ShowNotice(notice.Text, canReconnect: false);
                     break;
@@ -315,8 +327,9 @@ public partial class MainWindow : Window
         UpdateContext();
         MarkShownAsSeen();
         ShowWaiting(sessions);
-        ProjectsView.Show(_projects, sessions, _profiles);
+        ProjectsView.Show(_projects, sessions, _profiles.All());
         SourcesView.Show(_sources);
+        ProfilesView.Show(_profiles, _sources, _harnesses, sessions, _projects);
     }
 
     // ---- Ansichten --------------------------------------------------------------------------------
@@ -325,15 +338,19 @@ public partial class MainWindow : Window
     private void OnViewChanged(object sender, RoutedEventArgs e)
     {
         // Das erste „Checked" kommt, während das Fenster noch aufgebaut wird.
-        if (ProjectsView is null || SourcesView is null || SessionsView is null || SplitButton is null)
+        if (ProjectsView is null || SourcesView is null || ProfilesView is null || SessionsView is null || SplitButton is null)
         {
             return;
         }
 
         var projects = ProjectsTab.IsChecked == true;
         var sources = SourcesTab.IsChecked == true;
-        var sessions = !projects && !sources;
+        var profiles = ProfilesTab.IsChecked == true;
+        var sessions = !projects && !sources && !profiles;
         ProjectsView.Visibility = projects ? Visibility.Visible : Visibility.Collapsed;
+
+        // Sichtbar holt auch diese Ansicht ihren Stand selbst (Vertrag 0004, N35).
+        ProfilesView.Visibility = profiles ? Visibility.Visible : Visibility.Collapsed;
 
         // Sichtbar holt die Ansicht den Stand der Quellen selbst (Vertrag 0004, N11).
         SourcesView.Visibility = sources ? Visibility.Visible : Visibility.Collapsed;
@@ -372,12 +389,12 @@ public partial class MainWindow : Window
 
         if (_profiles.Count == 0)
         {
-            await Guarded(async () => _profiles = await client.ListProfilesAsync(CancellationToken.None));
+            await Guarded(async () => _profiles.Replace(await client.ListProfilesAsync(CancellationToken.None)));
         }
 
         var label = target.WorktreePath is null ? null : Path.GetFileName(Path.TrimEndingDirectorySeparator(target.WorktreePath));
         var dialog = new NewSessionWindow(
-            _profiles, project.Path, new ProjectPlace(project, target.WorktreePath, label, target.NewWorktree))
+            _profiles.All(), project.Path, new ProjectPlace(project, target.WorktreePath, label, target.NewWorktree))
         { Owner = this };
         if (dialog.ShowDialog() != true || dialog.ProfileId is not { } profileId)
         {
@@ -420,7 +437,7 @@ public partial class MainWindow : Window
     private SessionRow Row(Session session)
     {
         var tone = Labels.ToneOf(session.State);
-        var profile = _profiles.FirstOrDefault(p => p.Id == session.ProfileId)?.Name ?? session.ProfileId;
+        var profile = _profiles.Find(session.ProfileId)?.Name ?? session.ProfileId;
         var folder = Path.GetFileName(Path.TrimEndingDirectorySeparator(session.Cwd));
         return new SessionRow(
             session.Id,
@@ -574,7 +591,9 @@ public partial class MainWindow : Window
         ContextTitle.Text = session.Title;
         ContextState.Text = Labels.StateWithDetail(session);
         ContextSince.Text = $"seit {Labels.Elapsed(DateTimeOffset.UtcNow - session.StateSince)} · {Labels.Source(session.StateSource)}";
-        ContextProfile.Text = _profiles.FirstOrDefault(p => p.Id == session.ProfileId)?.Name ?? session.ProfileId;
+        var profile = _profiles.Find(session.ProfileId);
+        var runsOn = ProjectText.RunsOn(session, profile) is { Length: > 0 } text ? $" · {text}" : string.Empty;
+        ContextProfile.Text = (profile?.Name ?? session.ProfileId) + runsOn;
         ContextFolder.Text = session.Cwd;
         ContextId.Text = session.Id;
 
@@ -591,7 +610,13 @@ public partial class MainWindow : Window
         RemoveButton.Visibility = ended ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private async void OnNewSession(object sender, RoutedEventArgs e)
+    private async void OnNewSession(object sender, RoutedEventArgs e) => await NewSessionAsync(null);
+
+    /// <summary>
+    /// Öffnet den Dialog „Neue Sitzung"; aus der Ansicht „Profile" mit dem dort gewählten Profil vorbelegt.
+    /// Gestartet wird erst, wenn der Nutzer im Dialog „Starten" drückt.
+    /// </summary>
+    private async Task NewSessionAsync(string? profileId)
     {
         if (_client is not { } client)
         {
@@ -600,13 +625,13 @@ public partial class MainWindow : Window
 
         if (_profiles.Count == 0)
         {
-            await Guarded(async () => _profiles = await client.ListProfilesAsync(CancellationToken.None));
+            await Guarded(async () => _profiles.Replace(await client.ListProfilesAsync(CancellationToken.None)));
         }
 
         var dialog = new NewSessionWindow(
-            _profiles, _lastFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))
+            _profiles.All(), _lastFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), preferred: profileId)
         { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.ProfileId is not { } profileId)
+        if (dialog.ShowDialog() != true || dialog.ProfileId is not { } chosen)
         {
             return;
         }
@@ -616,9 +641,10 @@ public partial class MainWindow : Window
         await Guarded(async () =>
         {
             var session = await client.CreateSessionAsync(
-                new SessionCreateParams(profileId, dialog.Folder, pane.Cols, pane.Rows, dialog.SessionTitle),
+                new SessionCreateParams(chosen, dialog.Folder, pane.Cols, pane.Rows, dialog.SessionTitle),
                 CancellationToken.None);
             _board.Apply(session);
+            SessionsTab.IsChecked = true;
             await pane.ShowAsync(client, session);
             Refresh();
             pane.FocusTerminal();

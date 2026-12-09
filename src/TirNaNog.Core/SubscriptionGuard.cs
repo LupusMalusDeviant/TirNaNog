@@ -20,18 +20,13 @@ public static class SubscriptionGuard
         ["exec", "e", "run", "review", "acp", "serve", "api", "queue", "app-server", "exec-server", "mini"];
 
     /// <summary>
-    /// Trägt für Abo-Profile jede Schlüsselvariable als "entfernen" (null) ein und nennt die tatsächlich
-    /// gesetzten. Lokale Profile bleiben unberührt.
+    /// Trägt jede Schlüsselvariable als "entfernen" (null) ein und nennt die tatsächlich gesetzten. Das gilt
+    /// für jedes Profil, nicht nur für die über ein Abo (Vertrag 0004, Regel 21): eine CLI, deren Bindung an
+    /// eine Quelle nicht greift, spräche sonst mit einem gesetzten Schlüssel still die Anbieter-API an.
     /// </summary>
-    public static IReadOnlyList<string> Scrub(
-        Billing billing, IDictionary<string, string?> environment, Func<string, string?> current)
+    public static IReadOnlyList<string> Scrub(IDictionary<string, string?> environment, Func<string, string?> current)
     {
         var removed = new List<string>();
-        if (billing != Billing.Subscription)
-        {
-            return removed;
-        }
-
         foreach (var name in KeyVariables)
         {
             var set = environment.TryGetValue(name, out var planned) ? planned : current(name);

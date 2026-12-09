@@ -88,6 +88,24 @@ public sealed class ProjectBoardTests
     {
         ProjectText.Billing(Billing.Subscription).ShouldBe("dein Abo");
         ProjectText.Billing(Billing.Local).ShouldBe("lokal");
+        ProjectText.Billing(Billing.Remote).ShouldBe("über die Quelle ins Netz");
+    }
+
+    [Fact]
+    public void A_session_says_what_it_ran_on_at_its_start_even_if_the_profile_changed_since()
+    {
+        var session = new Session(
+            "01JE0000000000000000000001", "Titel", "eigenes", "claude", null, @"C:\projekt", SessionState.Idle,
+            DateTimeOffset.UnixEpoch, null, StateSource.Process, false, 1, null, DateTimeOffset.UnixEpoch,
+            DateTimeOffset.UnixEpoch, null, null);
+        var profile = new Profile("eigenes", "Eigenes", "claude", Billing.Subscription, true, null);
+
+        ProjectText.RunsOn(session with { Billing = Billing.Remote }, profile).ShouldBe("über die Quelle ins Netz");
+        ProjectText.RunsOn(session with { Billing = Billing.Local }, null).ShouldBe("lokal");
+
+        // Eine Sitzung aus einer Fassung vor Stufe C nennt nichts: dann gilt ihr Profil, sonst nichts.
+        ProjectText.RunsOn(session, profile).ShouldBe("dein Abo");
+        ProjectText.RunsOn(session, null).ShouldBeEmpty();
     }
 
     [Fact]

@@ -26,6 +26,12 @@ public sealed class AgyAdapter(IHost host) : CliAdapter("agy", "AGY", "agy", hos
 
     public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: false);
 
+    /// <summary>
+    /// AGY spricht nur Endpunkte mit der Gemini-API; keine Quelle auf diesem Rechner bietet sie (Vertrag 0004,
+    /// B6). <see cref="CliAdapter.SourceApi"/> und <see cref="CliAdapter.Bind"/> bleiben deshalb leer.
+    /// </summary>
+    public override IReadOnlyList<string>? ModelArguments(string model) => ["--model", model];
+
     public override LaunchSpec BuildLaunch(LaunchRequest request) => Launch(request, [], null);
 
     public override LaunchSpec? BuildResume(Session ended, LaunchRequest request) =>
@@ -97,7 +103,7 @@ public sealed class AgyAdapter(IHost host) : CliAdapter("agy", "AGY", "agy", hos
         {
             Arguments = [.. spec.Arguments, "--settings", Path.Combine(request.SessionDir, SettingsFile), .. conversation],
             Environment = environment,
-            Files = [new LaunchFile(SettingsFile, Settings())],
+            Files = [.. spec.Files, new LaunchFile(SettingsFile, Settings())],
             HarnessSessionId = harnessSessionId,
         };
     }

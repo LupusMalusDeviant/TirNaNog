@@ -84,6 +84,21 @@ public sealed class HubClient : IAsyncDisposable
             Methods.ProfileList, new Empty(), ProtocolJson.Default.Empty,
             ProtocolJson.Default.IReadOnlyListProfile, cancellationToken);
 
+    public Task<Profile> CreateProfileAsync(ProfileCreateParams parameters, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.ProfileCreate, parameters, ProtocolJson.Default.ProfileCreateParams,
+            ProtocolJson.Default.Profile, cancellationToken);
+
+    public Task<Profile> UpdateProfileAsync(ProfileUpdateParams parameters, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.ProfileUpdate, parameters, ProtocolJson.Default.ProfileUpdateParams,
+            ProtocolJson.Default.Profile, cancellationToken);
+
+    public Task RemoveProfileAsync(string profileId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.ProfileRemove, new ProfileIdParams(profileId), ProtocolJson.Default.ProfileIdParams,
+            ProtocolJson.Default.Empty, cancellationToken);
+
     public Task<IReadOnlyList<Session>> ListSessionsAsync(bool includeEnded, CancellationToken cancellationToken) =>
         _connection.CallAsync(
             Methods.SessionList, new SessionListParams(includeEnded), ProtocolJson.Default.SessionListParams,

@@ -28,7 +28,8 @@ public partial class NewSessionWindow : Window
 {
     private readonly ProjectPlace? _place;
 
-    public NewSessionWindow(IReadOnlyList<Profile> profiles, string folder, ProjectPlace? place = null)
+    /// <param name="preferred">Das Profil, das vorbelegt sein soll, wenn es startbar ist; sonst das erste startbare.</param>
+    public NewSessionWindow(IReadOnlyList<Profile> profiles, string folder, ProjectPlace? place = null, string? preferred = null)
     {
         InitializeComponent();
         _place = place;
@@ -36,12 +37,29 @@ public partial class NewSessionWindow : Window
             .Select(p => new ProfileChoice(
                 p.Id,
                 p.Name,
-                p.Startable ? (p.Billing == Billing.Subscription ? "läuft über dein Abo" : "läuft lokal") : p.Reason ?? "nicht startbar",
+                p.Startable
+                    ? p.Billing switch
+                    {
+                        Billing.Subscription => "läuft über dein Abo",
+                        Billing.Remote => "läuft über die Quelle ins Netz",
+                        _ => "läuft lokal",
+                    }
+                    : p.Reason ?? "nicht startbar",
                 p.Startable))
             .ToList();
         ProfileList.ItemsSource = choices;
-        ProfileList.SelectedItem = choices.FirstOrDefault(c => c.Startable);
+        ProfileList.SelectedItem = choices.FirstOrDefault(c => c.Startable && c.Id == preferred)
+            ?? choices.FirstOrDefault(c => c.Startable);
         FolderBox.Text = folder;
+
+        // Mit eigenen Profilen ist die Liste länger als ihr Platz; das gewählte soll zu sehen sein.
+        Loaded += (_, _) =>
+        {
+            if (ProfileList.SelectedItem is { } chosen)
+            {
+                ProfileList.ScrollIntoView(chosen);
+            }
+        };
 
         if (place is not null)
         {
