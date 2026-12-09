@@ -1,6 +1,7 @@
 # Vertrag 0001 – Grundriss von TirNaNog
 
-Status: **Abgenommen** · 2026-12-09
+Status: **Abgenommen** · 2026-12-09 · offene Punkte 1 und 3 entschieden am 2026-12-09 · Grenzen 3 und 4
+erweitert durch Vertrag 0004 (abgenommen am 2026-12-09)
 
 Das Projekt beginnt mit diesem Vertrag, nicht mit Code. Er legt fest, was TirNaNog tut und wo die Grenzen
 seiner Module liegen. Jede spätere Schnittstelle bekommt einen eigenen Vertrag (`brokkr add contract <Name>`).
@@ -59,6 +60,10 @@ Harte Grenzen:
 4. **Sitzungen startet nur `TirNaNog.Pty`**, und nur interaktiv (Abo-Schutz, ADR 0001). Adapter dürfen
    daneben Auskunftsbefehle ohne Modell-Aufruf ausführen (`--version`, `agy usage`), sonst nichts.
 
+Erweitert durch Vertrag 0004 (abgenommen am 2026-12-09): zu Grenze 3 darf der Dienst Git-Worktrees anlegen
+und entfernen, wenn der Nutzer sie wählt; zu Grenze 4 darf er Modell-Quellen als Prozesse starten und `git`
+für Auskunft und Worktrees aufrufen. Die genauen Regeln stehen dort.
+
 Eigener Datenordner: `%LOCALAPPDATA%\TirNaNog\` (Datenbank, Protokolle, Sitzungspuffer, Startdateien).
 
 ## Schnittstellen nach außen
@@ -68,7 +73,7 @@ Eigener Datenordner: `%LOCALAPPDATA%\TirNaNog\` (Datenbank, Protokolle, Sitzungs
 | Named Pipe zwischen Dienst und Clients (Oberfläche, Befehlszeile, später Dirigent) | 0002 |
 | Adapter-Schnittstelle und Zustandsmodell | 0003 |
 | Befehlszeile `tirnanog` | Teil von 0002 (jeder Befehl ist ein Protokollaufruf) |
-| Profile, Projekte, Worktrees, Modell-Quellen | eigener Vertrag vor Stufe C des Plans 0002 |
+| Profile, Projekte, Worktrees, Modell-Quellen | 0004 |
 | Abo- und Limit-Übersicht | eigener Vertrag vor Stufe D |
 | Skill- und MCP-Abgleich | eigener Vertrag vor Stufe E |
 | Git-Hooks für Hausregeln | Vertrag in Brokkr, vor Stufe F |
@@ -92,22 +97,26 @@ Eigener Datenordner: `%LOCALAPPDATA%\TirNaNog\` (Datenbank, Protokolle, Sitzungs
 
 ## Offene Punkte
 
-1. **CI auf Linux.** Die Brokkr-Vorlage prüft auf Ubuntu und Windows. WPF und ConPTY gibt es nur unter Windows.
-   Vorschlag: Linux baut und testet `Core`, `Protocol`, `Adapters` und die Befehlszeile ohne `Pty`; Windows
-   baut alles. Die Alternative ist, Ubuntu aus der CI zu nehmen.
+1. **CI auf Linux – entschieden am 2026-12-09: Ubuntu bleibt.** Die Brokkr-Vorlage prüft auf Ubuntu und
+   Windows. WPF und ConPTY gibt es nur unter Windows. Linux baut die ganze Solution und überspringt die Tests,
+   die ConPTY oder die Pipe als Einzelinstanz-Sperre brauchen; Windows prüft alles (Einzelheiten unten,
+   „Zu 1"). Verworfen: Ubuntu aus der CI nehmen.
 2. **Befehlsname.** Die Vorlage hat `tir-na-nog` erzeugt; gewählt ist `tirnanog` mit Kurzform `tnn`. Der
    Name wird in Stufe A umgestellt.
-3. **Start mit Windows.** Ob der Dienst bei der Anmeldung automatisch startet, ist nicht entschieden;
-   Meilenstein 1 startet ihn bei Bedarf.
+3. **Start mit Windows – entschieden am 2026-12-09: nur bei Bedarf.** Der Dienst trägt sich nicht in den
+   Autostart ein; die Oberfläche startet ihn, wenn keiner läuft. Nach einem Neustart des Rechners stehen die
+   Sitzungen als fortsetzbar in der Liste. Das gilt für Meilenstein 1; ein Autostart wäre eine
+   Vertragsänderung.
 
 ## Aus Stufe A: Stand der offenen Punkte
 
 Stand 2026-12-09, nach dem Bau von Kern, Protokoll, Pseudo-Terminal, Adaptern, Dienst, Befehlszeile und
 Oberfläche.
 
-- **Zu 1, CI auf Linux – noch nicht entschieden.** Gebaut ist vorläufig der Vorschlag, und er trägt weiter
-  als gedacht: die ganze Solution baut unter Linux, auch `Pty`; nur die Tests, die ConPTY oder die Pipe als
-  Einzelinstanz-Sperre brauchen, werden dort übersprungen (11 von 306). Auch die Oberfläche (`TirNaNog.App`)
+- **Zu 1, CI auf Linux – entschieden am 2026-12-09: so bleibt es.** Gebaut ist der Vorschlag, und er trägt
+  weiter als gedacht: die ganze Solution baut unter Linux, auch `Pty`; nur die Tests, die ConPTY oder die Pipe
+  als Einzelinstanz-Sperre brauchen, werden dort übersprungen (11 von 306 nach Stufe A, 11 von 491 nach
+  Stufe B). Auch die Oberfläche (`TirNaNog.App`)
   baut unter Linux mit (`EnableWindowsTargeting`); gestartet wird sie dort nicht. Ihre Logik ohne Fenster
   (Posteingang, Benennungen) übersetzt das Testprojekt als Quelltext mit und prüft sie auf beiden Systemen.
 - **Zu 2, Befehlsname – erledigt.** Das Programm heißt `tirnanog`, daneben liegt `tnn.cmd` als Kurzform.

@@ -1,6 +1,8 @@
 # Vertrag 0003 – Harness-Adapter und Zustandsmodell
 
-Status: **Abgenommen** · 2026-12-09 · Änderung für Stufe B und Bau-Punkte B8 abgenommen am 2026-12-09
+Status: **Abgenommen** · 2026-12-09 · Änderung für Stufe B und Bau-Punkte B8 abgenommen am 2026-12-09 ·
+geändert durch Vertrag 0004 (abgenommen am 2026-12-09): `Billing` mit `remote`, Schlüsselvariablen fallen
+bei jedem Profil weg, ein Modell kommt nur aus dem Profil, `IHarnessAdapter.Bind`
 
 ## Zweck
 

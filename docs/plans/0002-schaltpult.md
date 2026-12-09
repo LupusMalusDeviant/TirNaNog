@@ -1,6 +1,6 @@
 # Plan 0002 – Schaltpult (Meilenstein 1)
 
-Stand: 2026-12-09 · Verträge: 0001, 0002, 0003 · Entscheidungen: ADR 0001 bis 0007
+Stand: 2026-12-09 · Verträge: 0001, 0002, 0003, 0004 · Entscheidungen: ADR 0001 bis 0007
 
 ## Ziel
 
@@ -48,10 +48,15 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 ### Stufe C – Projekte, Worktrees, Profile, Modell-Quellen
 
-16. [braucht Nutzer/Unreal/Hardware] Vertrag „Projekte und Profile" abnehmen.
+16. [erledigt] [braucht Nutzer/Unreal/Hardware] Vertrag „Projekte und Profile" abnehmen: abgenommen am 2026-12-09 als
+    `docs/contracts/0004-projekte-und-profile.md`, mit den Entscheidungen E1 bis E5 (jeweils a) und den
+    Änderungen an den Verträgen 0001 bis 0003. Vor dem Bau der drei neuen Ansichten (Projekte, Profile,
+    Quellen) stehen je zwei gezeigte Varianten und die Wahl des Nutzers.
 17. [Claude-prüfbar] Projekte verwalten, Brokkr-Projekte erkennen, neue Sitzung wahlweise im eigenen Worktree.
 18. [Claude-prüfbar] Modell-Quellen Ollama, `llama-server`, Strata: Zustand anzeigen, starten, stoppen.
 19. [Claude-prüfbar] Profile pflegen (Harness, Quelle, Modell, Argumente, Umgebung), Kennzeichnung Abo/lokal.
+    Vorher die Bindung je CLI an eine Quelle an der Dokumentation der installierten Fassung prüfen und in
+    Vertrag 0004 nachtragen (Vertragsänderung, erneut zur Abnahme – wie Schritt 10).
 20. [braucht Nutzer/Unreal/Hardware] Abnahme: je eine Sitzung „OpenCode mit Ollama" und „Claude Code mit
     Strata" auf diesem Rechner.
 
@@ -85,8 +90,13 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
   den Fassungsabgleich; trotzdem laufender Pflegeaufwand je Adapter.
 - **Native AOT.** Der Dienst ist AOT-übersetzt; Bibliotheken mit Reflexion (JSON, SQLite-Zugriff) müssen dazu
   passen. Was AOT bricht, ist durch `IsAotCompatible` schon beim Build ein Fehler.
-- **CI.** WPF und ConPTY bauen nur unter Windows; die Linux-Prüfung braucht einen abgegrenzten Umfang
-  (offener Punkt 1 in Vertrag 0001).
+- **CI.** WPF und ConPTY laufen nur unter Windows. Entschieden am 2026-12-09 (Vertrag 0001, Punkt 1): Ubuntu
+  bleibt in der CI, baut alles und überspringt die 11 Windows-Tests.
+- **Bekannter Befund: `brokkr check --strict` ist rot** mit „CHANGELOG.md: von Hand geändert (gehört
+  brokkr)". Die `CONTRIBUTING.md` verlangt diese Handeinträge, Brokkr 0.2.0 hat keinen Befehl, den Konflikt
+  aufzulösen. Entschieden am 2026-12-09: das ist ein Fehler in Brokkr und wird dort behoben; hier wird nichts
+  überschrieben und die Sperrdatei nicht von Hand angepasst. Bis dahin wäre der CI-Job `brokkr-check` rot,
+  sobald das Secret `BROKKR_TOKEN` gesetzt ist.
 - **Umfang.** Sechs Stufen sind viel für einen Meilenstein. Nach Stufe B ist der Kern benutzbar; C bis F sind
   voneinander unabhängig und können in anderer Reihenfolge oder später kommen.
 - **Zulässigkeit unter Abo.** Der Hub lässt die CLIs interaktiv laufen (ADR 0001). Ändert ein Anbieter seine
@@ -96,7 +106,9 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 1. Verträge 0001, 0002, 0003 lesen und abnehmen oder Änderungen nennen.
 2. ADR 0001 bis 0007 von „Vorgeschlagen" auf „Angenommen" setzen lassen oder widersprechen.
-3. CI auf Linux: abgegrenzter Umfang oder Ubuntu streichen.
+3. [erledigt am 2026-12-09] CI auf Linux: Ubuntu bleibt mit abgegrenztem Umfang. Ebenfalls entschieden:
+   Dienst startet nur bei Bedarf (Vertrag 0001, Punkt 3), kein Ereignisverlauf in Meilenstein 1
+   (Vertrag 0002, Punkt 2), der Brokkr-Befund zum CHANGELOG wird in Brokkr behoben (siehe Risiken).
 4. Layout-Variante wählen.
 5. Nach Stufe A und Stufe B jeweils am Bildschirm abnehmen (Schritte 9 und 15).
 

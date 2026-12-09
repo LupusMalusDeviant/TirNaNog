@@ -92,6 +92,7 @@
     "docs/contracts/0001-grundriss.md": "sha256:3338d0a3a959f4a85ddd1bc71b2561478e8edd18b77a5945f1e31c64db23d524",
     "docs/contracts/0002-dienst-protokoll.md": "sha256:dbb1ea50bfd2ea246f975c5d208a0029f83a4aeba8520f5329e7492e024f5a29",
     "docs/contracts/0003-harness-adapter.md": "sha256:aec5da4f251fca7bc3533a134cb2eff33c4ba51c96febd0b8ade3debab149b58",
+    "docs/contracts/0004-projekte-und-profile.md": "sha256:7892ce12d7daba1196358416ba920c82c530d6ed00a197fdd6b0cbe987c24c0b",
     "docs/contracts/README.md": "sha256:2b257506d747fa44e958ba78bb852eeed2ccb05a1a529c462847500bcef672e8",
     "docs/plans/0000-vorlage.md": "sha256:23ec61b443327f2539876a15d89c30d133f517013119d534944190b9df4d4a47",
     "docs/plans/0001-aufbau.md": "sha256:d349c6a17acf416ac635fb886abd206c3e28ce3e490c3a5eea90ec540a624c58",
@@ -323,6 +324,11 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "AttentionWatch"
+    },
+    {
+      "id": "contract",
+      "version": "1.0.0",
+      "name": "Projekte-und-Profile"
     }
   ],
   "resolvedCatalog": [

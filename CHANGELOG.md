@@ -27,6 +27,8 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 - `TIRNANOG_RECORD_SIGNALS=1`: zeichnet die Signale einer Sitzung als Testdaten auf.
 - Oberfläche: der Fenstertitel nennt die Zahl der wartenden Sitzungen, das Symbol in der Taskleiste blinkt,
   sobald eine dazukommt.
+- Vertrag 0004 (Projekte, Worktrees, Profile und Modell-Quellen) für Stufe C, abgenommen am 2026-12-09;
+  noch nicht gebaut.
 
 ### Geändert
 

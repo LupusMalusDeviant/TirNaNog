@@ -1,6 +1,8 @@
 # Vertrag 0002 – Dienst-Protokoll
 
-Status: **Abgenommen** · 2026-12-09 · Ergänzung „Aus Stufe A" abgenommen am 2026-12-09
+Status: **Abgenommen** · 2026-12-09 · Ergänzung „Aus Stufe A" abgenommen am 2026-12-09 · offener Punkt 2
+entschieden am 2026-12-09 · ergänzt durch Vertrag 0004 (abgenommen am 2026-12-09): weitere Methoden,
+Mitteilungen, Befehle und Fehlercodes, `Profile` mit neuen Feldern, `Session.worktree`
 
 ## Zweck
 
@@ -148,8 +150,10 @@ erreichbarer Dienst nie eine CLI stört.
 1. **Bildschirm nach dem Anhängen.** Puffer plus Größenänderung reicht für CLIs, die neu zeichnen. Zeichnet
    eine CLI nicht neu, bräuchte der Dienst einen mitlaufenden Terminal-Zustand. Das wird in Stufe A an den
    vier CLIs geprüft und erst dann entschieden.
-2. **Ereignisverlauf.** Ob der Dienst die Zustandswechsel einer Sitzung als abrufbaren Verlauf führt
-   (`session.history`), entscheidet sich mit der Statusübersicht in Stufe B.
+2. **Ereignisverlauf – entschieden am 2026-12-09: nicht in Meilenstein 1.** Der Dienst führt die
+   Zustandswechsel einer Sitzung nicht als abrufbaren Verlauf (`session.history`); die Statusübersicht der
+   Stufe B kommt ohne aus. Zum Nachsehen dienen `dienst.log` und die Aufzeichnung mit
+   `TIRNANOG_RECORD_SIGNALS`. Die Frage stellt sich mit Meilenstein 2 (Dirigent) neu.
 
 ## Aus Stufe A: abgenommen am 2026-12-09
 
