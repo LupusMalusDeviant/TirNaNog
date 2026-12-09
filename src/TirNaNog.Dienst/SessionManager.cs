@@ -1,6 +1,8 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using TirNaNog.Adapters;
 using TirNaNog.Core;
 using TirNaNog.Protocol;
@@ -23,9 +25,16 @@ public sealed class SessionManager : IAsyncDisposable
     /// <summary>Aktivität allein löst höchstens eine Mitteilung in dieser Zeit aus.</summary>
     public static readonly TimeSpan ActivityInterval = TimeSpan.FromSeconds(1);
 
+    /// <summary>Name der Aufzeichnung im Ordner der Sitzung (Vertrag 0003, B5).</summary>
+    public const string RecordFile = "signale.jsonl";
+
     private const string ServiceEndedDetail = "Dienst beendet";
 
+    private const string StoppedByUserDetail = "vom Nutzer beendet";
+
     private static readonly TimeSpan HarnessCacheFor = TimeSpan.FromSeconds(60);
+
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     /// <summary>Manche CLIs werten Text und Enter in einem Zug als Einfügen und schicken dann nicht ab.</summary>
     private static readonly TimeSpan SubmitDelay = TimeSpan.FromMilliseconds(80);
@@ -38,17 +47,23 @@ public sealed class SessionManager : IAsyncDisposable
     private readonly HubLog _log;
     private readonly ConcurrentDictionary<string, LiveSession> _live = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Session> _ended = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, FeedListener> _feeds = new(StringComparer.Ordinal);
+    private readonly IFeedTransport? _feedTransport;
     private readonly Lock _harnessLock = new();
     private IReadOnlyList<(IHarnessAdapter Adapter, HarnessInfo Info)>? _harnesses;
     private DateTimeOffset _harnessesAt;
 
+    /// <param name="feedTransport">
+    /// Öffnet die Ereignisströme CLI-eigener Dienste; null: der Dienst hört keinem zu (so in den Tests).
+    /// </param>
     public SessionManager(
         HubOptions options,
         IPtyFactory ptyFactory,
         IReadOnlyList<IHarnessAdapter> adapters,
         ISessionStore store,
         TimeProvider time,
-        HubLog log)
+        HubLog log,
+        IFeedTransport? feedTransport = null)
     {
         _options = options;
         _ptyFactory = ptyFactory;
@@ -56,6 +71,7 @@ public sealed class SessionManager : IAsyncDisposable
         _store = store;
         _time = time;
         _log = log;
+        _feedTransport = feedTransport;
 
         // Was beim letzten Lauf noch lief, hat den Dienst nicht überlebt (Vertrag 0001, Fehler und Grenzen).
         var now = _time.GetUtcNow();
@@ -274,6 +290,12 @@ public sealed class SessionManager : IAsyncDisposable
             return Get(parameters.SessionId);
         }
 
+        // Von hier an ist jedes Ende ein Ende durch den Nutzer, gleich mit welchem Exit-Code (Vertrag 0002).
+        lock (live.Gate)
+        {
+            live.StopRequested = true;
+        }
+
         if (parameters.Mode == StopMode.Graceful)
         {
             await live.WriteInputAsync(new byte[] { 0x03 }).ConfigureAwait(false);
@@ -308,6 +330,7 @@ public sealed class SessionManager : IAsyncDisposable
         }
 
         _store.Delete(sessionId);
+        DeleteSessionDir(sessionId);
         OnSessionRemoved?.Invoke(sessionId);
     }
 
@@ -330,38 +353,33 @@ public sealed class SessionManager : IAsyncDisposable
             return;
         }
 
-        var change = live.Adapter.Interpret(new Signal(parameters.Event, parameters.Payload));
-        var now = _time.GetUtcNow();
-        Session? snapshot = null;
-        lock (live.Gate)
-        {
-            live.SignalSeen = true;
-            if (change is null)
-            {
-                if (live.LoggedEvents.Add(parameters.Event))
-                {
-                    _log.Write($"Sitzung {live.Id}: Signal '{parameters.Event}' ohne Bedeutung für {live.Adapter.Id}.");
-                }
+        ApplySignal(live, new Signal(parameters.Event, parameters.Payload), SignalWay.Hook);
+    }
 
+    /// <summary>
+    /// Eine Meldung aus dem Ereignisstrom einer CLI (Vertrag 0003, B1). <paramref name="harnessSessionId"/>
+    /// ist die Kennung der Sitzung bei der CLI; gehört sie zu keiner laufenden Sitzung, geschieht nichts.
+    /// </summary>
+    public void ReportFeedSignal(IHarnessAdapter adapter, string harnessSessionId, Signal signal)
+    {
+        foreach (var live in _live.Values)
+        {
+            if (!ReferenceEquals(live.Adapter, adapter))
+            {
+                continue;
+            }
+
+            bool match;
+            lock (live.Gate)
+            {
+                match = live.Tracker.HarnessSessionId == harnessSessionId;
+            }
+
+            if (match)
+            {
+                ApplySignal(live, signal, SignalWay.Feed);
                 return;
             }
-
-            var result = live.Tracker.Apply(change, StateSource.Signal, now);
-            if (result == ApplyResult.Rejected)
-            {
-                _log.Write($"Sitzung {live.Id}: Übergang {live.Tracker.State} -> {change.State} verworfen.");
-            }
-            else if (result is ApplyResult.Changed or ApplyResult.Refreshed)
-            {
-                live.LastActivityAt = now;
-                live.LastNotifiedAt = now;
-                snapshot = live.Snapshot();
-            }
-        }
-
-        if (snapshot is not null)
-        {
-            Publish(snapshot, persist: true);
         }
     }
 
@@ -401,12 +419,27 @@ public sealed class SessionManager : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var live in _live.Values)
+        foreach (var feed in _feeds.Values)
         {
+            await feed.DisposeAsync().ConfigureAwait(false);
+        }
+
+        _feeds.Clear();
+
+        // Wie nach einem Absturz: die Sitzungen stehen als "Dienst beendet" in der Liste und lassen sich
+        // fortsetzen, wenn die CLI das kann (Vertrag 0002, hub.shutdown).
+        var ending = _live.Values.ToList();
+        foreach (var live in ending)
+        {
+            lock (live.Gate)
+            {
+                live.ServiceEnding = true;
+            }
+
             live.Pty.Kill();
         }
 
-        foreach (var live in _live.Values)
+        foreach (var live in ending)
         {
             await EndsWithinAsync(live, StopGrace).ConfigureAwait(false);
         }
@@ -518,7 +551,8 @@ public sealed class SessionManager : IAsyncDisposable
         var now = _time.GetUtcNow();
         var id = Ulid.New(now);
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-        var spec = build(new LaunchRequest(id, token, cwd, profile, _options.DataDir, cols, rows));
+        var request = new LaunchRequest(id, token, cwd, profile, _options.DataDir, cols, rows, _options.SignalProgram);
+        var spec = build(request);
 
         // Zweite Sicherung des Abo-Schutzes: kein Adapter bringt einen Headless-Start durch (ADR 0001).
         if (SubscriptionGuard.FindHeadlessSwitch(spec.Arguments) is { } headless)
@@ -531,29 +565,39 @@ public sealed class SessionManager : IAsyncDisposable
         {
             [PipeNames.OverrideVariable] = _options.PipeName,
         };
+        PutSignalProgramOnPath(environment);
 
         IPty pty;
         try
         {
+            WriteFiles(request.SessionDir, spec.Files);
             pty = _ptyFactory.Start(new PtyStart(spec.Program, spec.Arguments, environment, cwd, cols, rows));
         }
-        catch (PtyStartException e)
+        catch (Exception e) when (e is PtyStartException or IOException or UnauthorizedAccessException)
         {
+            DeleteSessionDir(id);
             throw new RpcException(
                 ErrorCodes.LaunchFailed,
                 $"Start von {adapter.Name} gescheitert.",
                 RpcConnection.ToElement(new DetailData(e.Message), ProtocolJson.Default.DetailData));
         }
 
-        var live = new LiveSession(id, title, profile, adapter, projectId, cwd, token, pty, cols, rows, now);
+        var live = new LiveSession(id, title, profile, adapter, projectId, cwd, token, pty, cols, rows, now)
+        {
+            StreamSignals = adapter.CreateStreamSignals(),
+        };
         Session snapshot;
         lock (live.Gate)
         {
+            // Gibt der Adapter der CLI die Kennung vor, ist sie vom ersten Augenblick an bekannt: zum
+            // Fortsetzen und um Meldungen aus dem Ereignisstrom zuzuordnen.
+            live.Tracker.Apply(new StateChange(null, HarnessSessionId: spec.HarnessSessionId), StateSource.Process, now);
             snapshot = live.Snapshot();
         }
 
         _live[id] = live;
         Publish(snapshot, persist: true);
+        ListenToFeed(adapter);
 
         foreach (var notice in spec.Notices)
         {
@@ -619,8 +663,19 @@ public sealed class SessionManager : IAsyncDisposable
             var sinceLastOutput = now - live.LastOutputAt;
             live.LastOutputAt = now;
             live.LastActivityAt = now;
+
+            // Erst, was die CLI selbst im Strom über sich sagt; dann, falls noch nötig, die Deutung.
+            stateChanged = false;
+            if (live.StreamSignals is { } stream)
+            {
+                foreach (var signal in stream.Read(output))
+                {
+                    stateChanged |= ApplySignalLocked(live, signal, SignalWay.Stream, now);
+                }
+            }
+
             var result = ApplyHeuristic(live, output, sinceLastOutput, now);
-            stateChanged = result is ApplyResult.Changed or ApplyResult.Refreshed;
+            stateChanged |= result is ApplyResult.Changed or ApplyResult.Refreshed;
             if (stateChanged || now - live.LastNotifiedAt >= ActivityInterval)
             {
                 live.Dirty = false;
@@ -677,10 +732,21 @@ public sealed class SessionManager : IAsyncDisposable
         Session snapshot;
         lock (live.Gate)
         {
-            live.Tracker.Apply(
-                code == 0 ? new StateChange(SessionState.Exited) : new StateChange(SessionState.Failed, $"Exit-Code {code}"),
-                StateSource.Process,
-                now);
+            StateChange end;
+            if (live.ServiceEnding)
+            {
+                end = new StateChange(SessionState.Failed, ServiceEndedDetail);
+            }
+            else if (live.StopRequested)
+            {
+                end = new StateChange(SessionState.Exited, StoppedByUserDetail);
+            }
+            else
+            {
+                end = code == 0 ? new StateChange(SessionState.Exited) : new StateChange(SessionState.Failed, $"Exit-Code {code}");
+            }
+
+            live.Tracker.Apply(end, StateSource.Process, now);
             live.EndedAt = now;
             live.ExitCode = code;
             live.LastActivityAt = now;
@@ -698,6 +764,189 @@ public sealed class SessionManager : IAsyncDisposable
         Publish(snapshot, persist: true);
         live.Pty.DisposeAsync().AsTask().GetAwaiter().GetResult();
         live.Ended.TrySetResult(snapshot);
+    }
+
+    private void ApplySignal(LiveSession live, Signal signal, SignalWay way)
+    {
+        var now = _time.GetUtcNow();
+        Session? snapshot = null;
+        lock (live.Gate)
+        {
+            if (live.EndedAt is null && ApplySignalLocked(live, signal, way, now))
+            {
+                live.LastActivityAt = now;
+                live.LastNotifiedAt = now;
+                snapshot = live.Snapshot();
+            }
+        }
+
+        if (snapshot is not null)
+        {
+            Publish(snapshot, persist: true);
+        }
+    }
+
+    /// <summary>
+    /// Deutet ein Signal und wendet es an; liefert true, wenn sich die Sitzung dadurch geändert hat. Nur
+    /// unter dem Riegel der Sitzung aufrufen. Die Nutzlast geht dabei nie in das Protokoll.
+    /// </summary>
+    private bool ApplySignalLocked(LiveSession live, Signal signal, SignalWay way, DateTimeOffset now)
+    {
+        Record(live, signal, way, now);
+        var change = live.Adapter.Interpret(signal);
+
+        // Ein Hook oder der Ereignisstrom meldet alle Zustände: von da an wird die Ausgabe nicht mehr
+        // gedeutet. Im Terminal-Strom meldet manche CLI nur, dass sie wartet (Codex); die Deutung bleibt
+        // dann, bis der Strom auch einen anderen Zustand gemeldet hat – sonst bliebe "wartet" für immer stehen.
+        if (way != SignalWay.Stream || change is { State: not null and not SessionState.Blocked })
+        {
+            live.SignalSeen = true;
+        }
+
+        if (change is null)
+        {
+            if (way == SignalWay.Hook && live.LoggedEvents.Add(signal.Event))
+            {
+                _log.Write($"Sitzung {live.Id}: Signal '{signal.Event}' ohne Bedeutung für {live.Adapter.Id}.");
+            }
+
+            return false;
+        }
+
+        var result = live.Tracker.Apply(change, StateSource.Signal, now);
+        if (result == ApplyResult.Rejected)
+        {
+            _log.Write($"Sitzung {live.Id}: Übergang {live.Tracker.State} -> {change.State} verworfen.");
+        }
+
+        return result is ApplyResult.Changed or ApplyResult.Refreshed;
+    }
+
+    /// <summary>Schreibt das Signal in die Aufzeichnung der Sitzung, wenn das eingeschaltet ist (B5).</summary>
+    private void Record(LiveSession live, Signal signal, SignalWay way, DateTimeOffset now)
+    {
+        if (!_options.RecordSignals)
+        {
+            return;
+        }
+
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("at", now);
+            writer.WriteString("way", way switch { SignalWay.Hook => "hook", SignalWay.Stream => "stream", _ => "feed" });
+            writer.WriteString("event", signal.Event);
+            if (signal.Payload is { } payload)
+            {
+                writer.WritePropertyName("payload");
+                payload.WriteTo(writer);
+            }
+
+            writer.WriteEndObject();
+        }
+
+        try
+        {
+            var folder = SessionDir(live.Id);
+            Directory.CreateDirectory(folder);
+            File.AppendAllText(
+                Path.Combine(folder, RecordFile), Encoding.UTF8.GetString(buffer.WrittenSpan) + "\n", Utf8NoBom);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Eine Aufzeichnung, die nicht geht, darf keine Sitzung stören.
+        }
+    }
+
+    private string SessionDir(string sessionId) => Path.Combine(_options.DataDir, LaunchFile.Folder, sessionId);
+
+    /// <summary>
+    /// Regel 6 aus Vertrag 0003: der Ordner von tirnanog.exe steht vorn im PATH der Sitzung, damit ein Hook
+    /// überall "tirnanog signal" heißen kann, gleich welche Shell die CLI dafür nimmt.
+    /// </summary>
+    private void PutSignalProgramOnPath(Dictionary<string, string?> environment)
+    {
+        var folder = Path.GetDirectoryName(_options.SignalProgram);
+        if (string.IsNullOrEmpty(folder))
+        {
+            return;
+        }
+
+        var path = environment.TryGetValue("PATH", out var planned) && planned is not null
+            ? planned
+            : Environment.GetEnvironmentVariable("PATH");
+        if (string.IsNullOrEmpty(path))
+        {
+            environment["PATH"] = folder;
+        }
+        else if (!path.StartsWith(folder + Path.PathSeparator, StringComparison.OrdinalIgnoreCase))
+        {
+            environment["PATH"] = folder + Path.PathSeparator + path;
+        }
+    }
+
+    /// <summary>Legt ab, was der Adapter für den Start auf der Platte braucht – nur im Ordner der Sitzung.</summary>
+    private static void WriteFiles(string sessionDir, IReadOnlyList<LaunchFile> files)
+    {
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        var root = Path.GetFullPath(sessionDir);
+        foreach (var file in files)
+        {
+            var target = Path.GetFullPath(Path.Combine(root, file.RelativePath));
+            if (Path.IsPathRooted(file.RelativePath)
+                || !target.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new IOException($"Die Startdatei {file.RelativePath} läge außerhalb des Ordners der Sitzung.");
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.WriteAllText(target, file.Content, Utf8NoBom);
+        }
+    }
+
+    private void DeleteSessionDir(string sessionId)
+    {
+        try
+        {
+            var folder = SessionDir(sessionId);
+            if (Ulid.IsValid(sessionId) && Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _log.Write($"Sitzung {sessionId}: Ordner der Sitzung ließ sich nicht entfernen ({e.GetType().Name}).");
+        }
+    }
+
+    /// <summary>Hört dem Ereignisstrom der CLI zu, sobald ihre erste Sitzung läuft (Vertrag 0003, E2 a).</summary>
+    private void ListenToFeed(IHarnessAdapter adapter)
+    {
+        if (_feedTransport is null || adapter.Feed is not { } feed)
+        {
+            return;
+        }
+
+        lock (_harnessLock)
+        {
+            if (!_feeds.ContainsKey(adapter.Id))
+            {
+                _feeds[adapter.Id] = new FeedListener(
+                    adapter.Name,
+                    feed,
+                    _options.HomeDir,
+                    _feedTransport,
+                    () => _live.Values.Any(l => ReferenceEquals(l.Adapter, adapter)),
+                    (harnessSessionId, signal) => ReportFeedSignal(adapter, harnessSessionId, signal),
+                    _log);
+            }
+        }
     }
 
     private LiveSession RequireLive(string sessionId)

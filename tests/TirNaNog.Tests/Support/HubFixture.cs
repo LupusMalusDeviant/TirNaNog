@@ -18,17 +18,35 @@ public sealed class HubFixture : IAsyncDisposable
     private readonly List<HubClient> _clients = [];
     private readonly Task _running;
 
-    public HubFixture(string? dataDir = null, FakeHost? host = null, string? pipeName = null)
+    /// <param name="signals">Der Signal-Adapter, falls der Test ihn vor dem Start des Dienstes einrichten muss.</param>
+    /// <param name="feeds">Der Ereignisstrom; ohne ihn hört der Dienst keinem zu.</param>
+    /// <param name="recordSignals">Signale aufzeichnen, als wäre TIRNANOG_RECORD_SIGNALS gesetzt.</param>
+    public HubFixture(
+        string? dataDir = null,
+        FakeHost? host = null,
+        string? pipeName = null,
+        SignalAdapter? signals = null,
+        FakeFeedTransport? feeds = null,
+        bool recordSignals = false)
     {
         OwnsDataDir = dataDir is null;
         DataDir = dataDir ?? Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
-        Options = new HubOptions(DataDir, pipeName ?? NewPipeName());
+        Options = new HubOptions(DataDir, pipeName ?? NewPipeName())
+        {
+            // Nichts aus der Umgebung des Rechners, auf dem die Tests laufen.
+            SignalProgram = Path.Combine(DataDir, "bin", "tirnanog.exe"),
+            HomeDir = Path.Combine(DataDir, "home"),
+            RecordSignals = recordSignals,
+        };
         Host = host ?? new FakeHost().Install("claude", "2.1.340 (Claude Code)").Install("powershell", "5.1");
-        Signals = new SignalAdapter();
+        Signals = signals ?? new SignalAdapter();
         IReadOnlyList<IHarnessAdapter> adapters = [.. AdapterCatalog.Create(Host), Signals];
-        Hub = Hub.Open(Options, Ptys, adapters, Time, "0.1.0-test");
+        Hub = Hub.Open(Options, Ptys, adapters, Time, "0.1.0-test", feeds);
         _running = Task.Run(() => Hub.RunAsync(_stop.Token));
     }
+
+    /// <summary>Endet, sobald der Dienst nicht mehr läuft, etwa nach hub.shutdown.</summary>
+    public Task Stopped => _running;
 
     /// <summary>Ein Pipe-Name, den es nur in diesem Test gibt.</summary>
     public static string NewPipeName() => "tirnanog-test-" + Guid.NewGuid().ToString("N");

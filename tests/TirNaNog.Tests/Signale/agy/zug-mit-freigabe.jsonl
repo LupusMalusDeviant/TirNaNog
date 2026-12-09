@@ -1,0 +1,11 @@
+{"at":"2026-12-09T10:00:00Z","way":"stream","event":"osc7501","payload":{"state":"idle"}}
+{"at":"2026-12-09T10:00:01Z","way":"hook","event":"title","payload":{"agent_state":"idle","conversation_id":"","session_id":"","cwd":"X:\\projekt","workspace":"X:\\projekt","version":"1.5.27","product":"agy"}}
+{"at":"2026-12-09T10:00:20Z","way":"stream","event":"osc7501","payload":{"state":"working","msg":"Lese README.md"}}
+{"at":"2026-12-09T10:00:20Z","way":"hook","event":"title","payload":{"agent_state":"working","conversation_id":"b7e1c2d3-4f5a-4b6c-8d7e-9f0a1b2c3d4e","session_id":"b7e1c2d3-4f5a-4b6c-8d7e-9f0a1b2c3d4e","conversation_title":"Stand nach main","cwd":"X:\\projekt","workspace":"X:\\projekt","version":"1.5.27","product":"agy"}}
+{"at":"2026-12-09T10:00:25Z","way":"stream","event":"osc7501","payload":{"state":"blocked","kind":"permission","msg":"git push origin main"}}
+{"at":"2026-12-09T10:00:25Z","way":"hook","event":"title","payload":{"agent_state":"tool_use","tool_confirmation_pending":true,"conversation_id":"b7e1c2d3-4f5a-4b6c-8d7e-9f0a1b2c3d4e","session_id":"b7e1c2d3-4f5a-4b6c-8d7e-9f0a1b2c3d4e","cwd":"X:\\projekt","workspace":"X:\\projekt","version":"1.5.27","product":"agy"}}
+{"at":"2026-12-09T10:00:50Z","way":"stream","event":"osc7501","payload":{"state":"working","progress":"60"}}
+{"at":"2026-12-09T10:00:50Z","way":"hook","event":"title","payload":{"agent_state":"tool_use","conversation_id":"b7e1c2d3-4f5a-4b6c-8d7e-9f0a1b2c3d4e","session_id":"b7e1c2d3-4f5a-4b6c-8d7e-9f0a1b2c3d4e","cwd":"X:\\projekt","workspace":"X:\\projekt","version":"1.5.27","product":"agy"}}
+{"at":"2026-12-09T10:01:05Z","way":"stream","event":"osc7501","payload":{"state":"done","msg":"Der Stand ist auf main."}}
+{"at":"2026-12-09T10:01:06Z","way":"stream","event":"osc7501","payload":{"state":"idle"}}
+{"at":"2026-12-09T10:01:06Z","way":"hook","event":"title","payload":{"agent_state":"idle","conversation_id":"b7e1c2d3-4f5a-4b6c-8d7e-9f0a1b2c3d4e","session_id":"b7e1c2d3-4f5a-4b6c-8d7e-9f0a1b2c3d4e","cwd":"X:\\projekt","workspace":"X:\\projekt","version":"1.5.27","product":"agy"}}

@@ -68,6 +68,12 @@ public sealed class HubClient : IAsyncDisposable
         }
     }
 
+    /// <summary>Beendet den Dienst und mit ihm alle seine Sitzungen (Vertrag 0002, hub.shutdown).</summary>
+    public Task<ShutdownResult> ShutdownAsync(CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.HubShutdown, new Empty(), ProtocolJson.Default.Empty,
+            ProtocolJson.Default.ShutdownResult, cancellationToken);
+
     public Task<IReadOnlyList<Harness>> ListHarnessesAsync(CancellationToken cancellationToken) =>
         _connection.CallAsync(
             Methods.HarnessList, new Empty(), ProtocolJson.Default.Empty,

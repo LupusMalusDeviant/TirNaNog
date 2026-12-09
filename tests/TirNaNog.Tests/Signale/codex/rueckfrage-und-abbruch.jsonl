@@ -1,0 +1,8 @@
+{"at":"2026-12-09T12:00:00Z","way":"hook","event":"SessionStart","payload":{"session_id":"0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b","cwd":"X:\\projekt","hook_event_name":"SessionStart","model":"gpt-5.2-codex","permission_mode":"plan","source":"resume"}}
+{"at":"2026-12-09T12:00:00Z","way":"hook","event":"UserPromptSubmit","payload":{"session_id":"0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b","cwd":"X:\\projekt","hook_event_name":"UserPromptSubmit","permission_mode":"plan","turn_id":"turn-2","prompt":"Plane den Umbau."}}
+{"at":"2026-12-09T12:00:30Z","way":"stream","event":"osc9","payload":{"text":"Plan mode prompt: Implement this plan?"}}
+{"at":"2026-12-09T12:01:00Z","way":"hook","event":"UserPromptSubmit","payload":{"session_id":"0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b","cwd":"X:\\projekt","hook_event_name":"UserPromptSubmit","permission_mode":"default","turn_id":"turn-3","prompt":"Ja."}}
+{"at":"2026-12-09T12:01:20Z","way":"stream","event":"osc9","payload":{"text":"Question: Welche Datenbank soll es sein?"}}
+{"at":"2026-12-09T12:01:50Z","way":"hook","event":"PreToolUse","payload":{"session_id":"0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b","cwd":"X:\\projekt","hook_event_name":"PreToolUse","permission_mode":"default","turn_id":"turn-3","tool_name":"apply_patch","tool_use_id":"call-9","tool_input":{}}}
+{"at":"2026-12-09T12:01:55Z","way":"hook","event":"Interrupt","payload":{"session_id":"0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b","cwd":"X:\\projekt","hook_event_name":"Interrupt","permission_mode":"default","turn_id":"turn-3"}}
+{"at":"2026-12-09T12:02:30Z","way":"hook","event":"SessionEnd","payload":{"session_id":"0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b","cwd":"X:\\projekt","hook_event_name":"SessionEnd","reason":"other"}}

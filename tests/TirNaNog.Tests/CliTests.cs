@@ -328,7 +328,8 @@ public sealed class CliTests
         var (code, output, _) = await CliRunner.RunAsync(CliRunner.HostFor(hub), "stop", session.Id, "--kill");
 
         code.ShouldBe(ExitCode.Ok);
-        output.Trim().ShouldBe($"{session.Id}  failed");
+        // Vom Nutzer beendet ist "exited", gleich mit welchem Exitcode (Vertrag 0002, Aus Stufe A, Punkt 6).
+        output.Trim().ShouldBe($"{session.Id}  exited");
         hub.Ptys.Last.Killed.ShouldBeTrue();
     }
 

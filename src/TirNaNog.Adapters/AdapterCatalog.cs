@@ -9,14 +9,14 @@ public static class AdapterCatalog
 
     /// <summary>
     /// Alle Adapter. Die Hauptfassungen sind die, gegen die am 2026-12-09 geprüft wurde (ADR 0006):
-    /// Claude Code 2.1.340, Codex 0.174.0, OpenCode 2.2.5, AGY 1.5.27.
+    /// Claude Code 2.1.340, Codex 0.175.0, OpenCode 2.2.5, AGY 1.5.27.
     /// </summary>
     public static IReadOnlyList<IHarnessAdapter> Create(IHost host) =>
     [
-        new CliAdapter("claude", "Claude Code", "claude", host, checkedMajor: 2),
-        new CliAdapter("codex", "Codex", "codex", host, checkedMajor: 0),
-        new CliAdapter("opencode", "OpenCode", "opencode", host, checkedMajor: 2),
-        new CliAdapter("agy", "AGY", "agy", host, checkedMajor: 1),
+        new ClaudeAdapter(host),
+        new CodexAdapter(host),
+        new OpenCodeAdapter(host),
+        new AgyAdapter(host),
         new CliAdapter(GenericId, "PowerShell", "powershell", host, ["-NoLogo"]),
     ];
 

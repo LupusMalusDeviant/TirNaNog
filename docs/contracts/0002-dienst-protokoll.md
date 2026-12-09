@@ -1,6 +1,6 @@
 # Vertrag 0002 – Dienst-Protokoll
 
-Status: **Abgenommen** · 2026-12-09
+Status: **Abgenommen** · 2026-12-09 · Ergänzung „Aus Stufe A" abgenommen am 2026-12-09
 
 ## Zweck
 
@@ -63,6 +63,7 @@ Zeitangaben sind UTC in ISO 8601. Unbekannte Felder werden beim Lesen ignoriert,
 | Methode | Parameter | Ergebnis |
 |---|---|---|
 | `hub.hello` | `{ client, protocol }` | `{ version, protocol, pid, startedAt }` |
+| `hub.shutdown` | – | `{ sessions }` (siehe „Aus Stufe A", Punkt 5) |
 | `harness.list` | – | `Harness[]` |
 | `profile.list` | – | `Profile[]` |
 | `session.list` | `{ includeEnded?: bool }` | `Session[]` |
@@ -114,6 +115,7 @@ Jeder Befehl ist genau ein Protokollaufruf und kennt `--json` für die rohe Antw
 | Befehl | Aufruf |
 |---|---|
 | `tirnanog serve` | startet den Dienst; ein zweiter Start meldet den laufenden und endet mit 0 |
+| `tirnanog serve --stop` | `hub.shutdown` |
 | `tirnanog ls [--all]` | `session.list` |
 | `tirnanog new --profile <id> [--cwd <ordner>] [--title <text>]` | `session.create` |
 | `tirnanog send <sitzung> <text> [--no-submit]` | `session.sendText` |
@@ -149,11 +151,11 @@ erreichbarer Dienst nie eine CLI stört.
 2. **Ereignisverlauf.** Ob der Dienst die Zustandswechsel einer Sitzung als abrufbaren Verlauf führt
    (`session.history`), entscheidet sich mit der Statusübersicht in Stufe B.
 
-## Aus Stufe A: zur Abnahme vorgeschlagen
+## Aus Stufe A: abgenommen am 2026-12-09
 
-Beim Bau der Stufe A (2026-12-09) hat sich gezeigt, was der abgenommene Text offen lässt. Die Punkte 1 bis 4
-sind so gebaut und getestet, wie sie hier stehen, und gelten erst mit der Abnahme als Vertrag; die Punkte 5
-und 6 sind Fragen und noch nicht gebaut.
+Beim Bau der Stufe A hat sich gezeigt, was der erste Text offen ließ. Der Nutzer hat alle sechs Punkte am
+2026-12-09 abgenommen; sie sind Teil des Vertrags. Die Punkte 5 und 6 waren Fragen und gelten in der Form,
+die unter ihnen steht.
 
 1. **Zwei Variablen für Tests und einen zweiten Dienst.** `TIRNANOG_PIPE` ersetzt den Namen der Pipe,
    `TIRNANOG_DATA` den Datenordner. Der Dienst gibt jeder Sitzung `TIRNANOG_PIPE` mit, damit `tirnanog signal`
@@ -164,9 +166,12 @@ und 6 sind Fragen und noch nicht gebaut.
    Anhängen ihre eigene Größe ein. Ein relativer Ordner bei `--cwd` gilt ab dem Ordner des Aufrufers.
 4. **`tirnanog signal` liest die Standardeingabe nur, wenn sie JSON ist,** und nur bis 768 KiB; alles
    andere bleibt weg, das Signal zählt trotzdem. Der Befehl startet den Dienst nie selbst.
-5. **Frage: den Dienst beenden.** Es gibt keinen Befehl dafür. Wer den Dienst nach einem Update neu starten
-   will, muss heute den Prozess beenden. Vorschlag: Methode `hub.shutdown` und `tirnanog serve --stop`.
-6. **Frage: Zustand nach `session.stop`.** Beendet der Nutzer eine Sitzung, deren CLI auf Strg+C nicht
-   reagiert (PowerShell etwa), endet sie nach 5 Sekunden durch den Dienst und steht als `failed` in der
-   Liste, weil der Exit-Code nicht 0 ist. Vorschlag: ein vom Nutzer verlangtes Ende ist `exited` mit dem
-   Hinweis „vom Nutzer beendet".
+5. **Den Dienst beenden.** Methode `hub.shutdown` (keine Parameter, Ergebnis `{ sessions }`: wie viele
+   Sitzungen dabei enden). Der Dienst antwortet, beendet die Prozessbäume aller laufenden Sitzungen und
+   dann sich selbst. Die Sitzungen stehen beim nächsten Start wie nach einem Absturz als `failed` mit dem
+   Hinweis „Dienst beendet" in der Liste und lassen sich fortsetzen, wenn die CLI das kann. Befehl:
+   `tirnanog serve --stop`; er startet den Dienst nie, meldet einen nicht laufenden Dienst und endet mit 0.
+6. **Zustand nach `session.stop`.** Ein vom Nutzer verlangtes Ende ist `exited` mit dem Hinweis „vom Nutzer
+   beendet", gleich mit welchem Exit-Code die CLI geht oder ob der Dienst nach 5 Sekunden nachhelfen musste.
+   `exitCode` trägt weiter den wirklichen Wert. Endet die Sitzung von selbst, bevor das Ende wirkt, gilt wie
+   bisher der Exit-Code.

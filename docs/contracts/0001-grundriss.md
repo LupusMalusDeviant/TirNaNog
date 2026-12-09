@@ -85,7 +85,10 @@ Eigener Datenordner: `%LOCALAPPDATA%\TirNaNog\` (Datenbank, Protokolle, Sitzungs
   stehen die Sitzungen als `failed` mit dem Hinweis „Dienst beendet" in der Liste und lassen sich fortsetzen,
   wenn die CLI das kann.
 - **Geheimnisse:** der Hub speichert keine Zugangsdaten und schreibt Umgebungsvariablen mit Schlüssel- oder
-  Token-Namen nie in Protokolle.
+  Token-Namen nie in Protokolle. Eine Ausnahme vom „nicht anfassen", abgenommen am 2026-12-09 (Vertrag 0003,
+  E2): das lokale Passwort eines CLI-eigenen Dienstes auf diesem Rechner (heute nur der Hintergrunddienst
+  von OpenCode) liest der Dienst, um dessen Ereignisse zu hören – nur lesend, nur im Speicher, nie in
+  Protokoll, Datenbank oder Mitteilung.
 
 ## Offene Punkte
 
@@ -115,7 +118,8 @@ Oberfläche.
 
 Gebaut ist das gewählte Layout „Leitstand": links der Posteingang nach Dringlichkeit (Braucht dich, Läuft,
 Ruht, Beendet), in der Mitte ein Terminal, das sich in zwei nebeneinander teilen lässt, rechts der Kontext
-der gewählten Sitzung. Was dabei über den Vertrag hinaus festgelegt wurde, **zur Abnahme vorgeschlagen**:
+der gewählten Sitzung. Was dabei über den ersten Text hinaus festgelegt wurde, hat der Nutzer am
+2026-12-09 abgenommen:
 
 1. **Programmname `TirNaNog.App.exe`.** `TirNaNog.exe` ginge unter Windows nicht neben `tirnanog.exe`
    (Dateinamen unterscheiden keine Groß- und Kleinschreibung). Beide Programme liegen in einem Ordner;

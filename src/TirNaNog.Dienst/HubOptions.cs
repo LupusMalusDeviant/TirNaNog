@@ -5,6 +5,24 @@ namespace TirNaNog.Dienst;
 /// <summary>Wo der Dienst seine Daten hält und auf welcher Pipe er lauscht.</summary>
 public sealed record HubOptions(string DataDir, string PipeName)
 {
+    /// <summary>Schaltet das Aufzeichnen der Signale ein (Vertrag 0003, B5): nur der Wert "1".</summary>
+    public const string RecordVariable = "TIRNANOG_RECORD_SIGNALS";
+
+    /// <summary>
+    /// Voller Pfad des Programms, das die Hooks der CLIs aufrufen: der Dienst selbst, denn er ist
+    /// tirnanog.exe. Sein Ordner kommt vorn in den PATH jeder Sitzung (Vertrag 0003, Regel 6).
+    /// </summary>
+    public string SignalProgram { get; init; } = Environment.ProcessPath ?? "tirnanog";
+
+    /// <summary>Der Benutzerordner; dort liegen die Anmeldedateien CLI-eigener Dienste.</summary>
+    public string HomeDir { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    /// <summary>
+    /// Jedes Signal mit Nutzlast in den Ordner der Sitzung schreiben. Die Nutzlast kann Eingaben und
+    /// Antworten enthalten; deshalb nur auf den ausdrücklichen Schalter hin.
+    /// </summary>
+    public bool RecordSignals { get; init; } = Environment.GetEnvironmentVariable(RecordVariable) == "1";
+
     /// <summary>%LOCALAPPDATA%\TirNaNog und die Pipe des angemeldeten Nutzers (Vertrag 0001 und 0002).</summary>
     public static HubOptions Default() => new(DataPaths.Root(), PipeNames.Control());
 }

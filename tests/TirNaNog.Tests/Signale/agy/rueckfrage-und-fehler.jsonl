@@ -1,0 +1,5 @@
+{"at":"2026-12-09T13:00:00Z","way":"stream","event":"osc7501","payload":{"state":"working"}}
+{"at":"2026-12-09T13:00:10Z","way":"stream","event":"osc7501","payload":{"state":"blocked","kind":"question","msg":"Welche Datenbank soll es sein?"}}
+{"at":"2026-12-09T13:00:40Z","way":"stream","event":"osc7501","payload":{"state":"working"}}
+{"at":"2026-12-09T13:00:55Z","way":"stream","event":"osc7501","payload":{"state":"error","msg":"Kontingent erschöpft"}}
+{"at":"2026-12-09T13:01:30Z","way":"stream","event":"osc7501","payload":{"state":"blocked","kind":"auth"}}

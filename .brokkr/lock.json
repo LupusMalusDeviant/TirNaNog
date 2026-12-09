@@ -120,22 +120,30 @@
     "src/TirNaNog/TirNaNog.csproj": "sha256:72e4d9dca51c91a3b02f69f157a16ab9ae541fe60886759b584f0b3d4935f9b9",
     "tests/Directory.Build.props": "sha256:5f974e678ef695f85e99864674df49670315ac5f96b2202a1faf5d80c4cda95a",
     "tests/TirNaNog.Tests/AdaptersTests.cs": "sha256:0fef49601d19f8688d61a1a8472490650e1c3e7e43f7b75f9c9f0fda46cf91e6",
+    "tests/TirNaNog.Tests/AgyAdapterTests.cs": "sha256:c2b7b894417a270e67e010c82895f7e5a7503322d73d9996986bc64b9b482e04",
     "tests/TirNaNog.Tests/ArchitectureTests.cs": "sha256:dcabfd0a06a85bea1da4b6f0d6e8e1a1c86f258695bbf4f72fbe2cb1bf4e2935",
+    "tests/TirNaNog.Tests/AttentionWatchTests.cs": "sha256:684d694edeb4e22003f12a3b2dbee61d1e133714f75ada8445b32fc3a26ff735",
+    "tests/TirNaNog.Tests/ClaudeAdapterTests.cs": "sha256:2b56ed217151f18b18fbdc64dc28cdfde0023c082d9490b9d13739077840c518",
     "tests/TirNaNog.Tests/CliTests.cs": "sha256:0aff8f0827c3481ea22622ba529538f76c6cdfc4c71436c9e17a66b7b7152b53",
+    "tests/TirNaNog.Tests/CodexAdapterTests.cs": "sha256:e331e200cb36d864fe29d6a74fce1e41bbb1a68feb2e46dc8150a8a9d648c446",
     "tests/TirNaNog.Tests/CommandLineTests.cs": "sha256:2f8ca9b3b95fe6105e90a34f89e7c08ba84139c36aead152074524e0757d7601",
     "tests/TirNaNog.Tests/ConPtyTests.cs": "sha256:174a4e54b7a1db733301c46593257d2feab112b5714912d1d400e389b11fef85",
+    "tests/TirNaNog.Tests/FeedListenerTests.cs": "sha256:204adb1cc09bb39462f12aaa8103f0a7489470ffea0127d6b2e601de9315da07",
     "tests/TirNaNog.Tests/HubServiceTests.cs": "sha256:b9e64eae705dfbcfd92a821df702ca7300087edfda154a8985d1f0ebdf551479",
     "tests/TirNaNog.Tests/LineReaderTests.cs": "sha256:8df058b890dd2092d0823cff74eb18ea9a8c86ec783bd7fbadcd5ae0962f7cb3",
     "tests/TirNaNog.Tests/LsCommandTests.cs": "sha256:d60ee4f3aa45443f0acb83c2b535f760b444b121cdbc631a715be9ff776b7e89",
     "tests/TirNaNog.Tests/NewCommandTests.cs": "sha256:d1aaa3e5bdff4708789a3d1bcc2382e5567fc496e6e43a0e8a0c7714b804e76a",
+    "tests/TirNaNog.Tests/OpenCodeAdapterTests.cs": "sha256:0580356e49dec35511d892062003601e0250573c32070ef2a1363851522f10fc",
     "tests/TirNaNog.Tests/OutputBufferTests.cs": "sha256:99dd53b98dcd558c3da67702d52f68ebbe011bcf6a4c8d6e96b0a39da6fdf827",
     "tests/TirNaNog.Tests/RpcConnectionTests.cs": "sha256:1e7849ea7f9139895b0fb9d8ea610495df8c81fa9a7b8e945d5b072dd81df284",
     "tests/TirNaNog.Tests/SendCommandTests.cs": "sha256:bd5f242687d81d19b3beac1ce7718fed68259a9f47f92f98859981bff017bec3",
     "tests/TirNaNog.Tests/ServeCommandTests.cs": "sha256:b2e325bf29e60046aa6f49c77c479486cc3a49d2e48a38876c8e3ab6a1da601f",
     "tests/TirNaNog.Tests/SessionTrackerTests.cs": "sha256:57ea0ec8e928cbd972676a014ea8d73f92b72ada6ba6c0ded0052cb7a1935bba",
     "tests/TirNaNog.Tests/SignalCommandTests.cs": "sha256:434aea447f88778a4d9ce065e04a4290723cad23b49f0387ec7d67b95cb539ee",
+    "tests/TirNaNog.Tests/SignalWaysTests.cs": "sha256:c3067375bd9520cab080d5c8945c766e7bfd479921ca0fd80be454a4e790fa33",
     "tests/TirNaNog.Tests/StateMachineTests.cs": "sha256:2fa9754fd2444f081a3eba91ad1627c7a33e8e9208d49808031259ca706833d1",
     "tests/TirNaNog.Tests/StopCommandTests.cs": "sha256:1c4e38bf4f83a44a882d7e85168a91cff6a42e9b21630705ff22c984d72d1d09",
+    "tests/TirNaNog.Tests/StreamSignalsTests.cs": "sha256:7296d7c3230ffa57e38adfd016072b0cc6ac83f1486530492d3755cef23c9b34",
     "tests/TirNaNog.Tests/SubscriptionGuardTests.cs": "sha256:06ad8ab67718550ec6fe2e066791e40ebbae656833647749bf21b944129b532e",
     "tests/TirNaNog.Tests/TirNaNog.Tests.csproj": "sha256:1372f2235ca04536b2713b5677487677c6a6f2a6d08e9898cdda62b3b053f4dd",
     "tests/TirNaNog.Tests/UlidTests.cs": "sha256:9f4b81d76574c3328193f1b3439448b90f1d6b48b07f87c7739cd76423113cee"
@@ -275,6 +283,46 @@
       "id": "dotnet-cli-command",
       "version": "1.0.1",
       "name": "Signal"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "ClaudeAdapter"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "CodexAdapter"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "AgyAdapter"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "OpenCodeAdapter"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "StreamSignals"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "FeedListener"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "SignalWays"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "AttentionWatch"
     }
   ],
   "resolvedCatalog": [

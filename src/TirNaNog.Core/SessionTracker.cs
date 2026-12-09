@@ -1,7 +1,10 @@
 namespace TirNaNog.Core;
 
-/// <summary>Ein Zustandswechsel, wie ihn ein Adapter oder der Dienst meldet.</summary>
-public sealed record StateChange(SessionState State, string? Detail = null, string? HarnessSessionId = null);
+/// <summary>
+/// Ein Zustandswechsel, wie ihn ein Adapter oder der Dienst meldet. Fehlt <paramref name="State"/>, bleibt
+/// der Zustand, wie er ist, und nur die Kennung der CLI wird gemerkt (Vertrag 0003, B2).
+/// </summary>
+public sealed record StateChange(SessionState? State, string? Detail = null, string? HarnessSessionId = null);
 
 /// <summary>Was aus einer Meldung geworden ist.</summary>
 public enum ApplyResult
@@ -60,24 +63,38 @@ public sealed class SessionTracker
             return ApplyResult.Rejected;
         }
 
+        // Ohne Zustand ist die Meldung nur eine Kennung; die nimmt jede Quelle zu jeder Zeit an.
+        if (change.State is not { } target)
+        {
+            return NoteHarnessSession(change.HarnessSessionId) ? ApplyResult.Refreshed : ApplyResult.Unchanged;
+        }
+
         // Der Prozess gilt immer sofort; sonst hält eine höhere Quelle 30 Sekunden lang vor.
         if (source != StateSource.Process && source < Source && now - _sourceAt < SourceHold)
         {
             return ApplyResult.Superseded;
         }
 
-        if (change.State == State)
+        // Regel 8: "fertig" endet nicht dadurch, dass die CLI danach "ruhig" meldet. Es bleibt stehen, bis
+        // der Nutzer hinsieht (MarkSeen) oder neue Arbeit beginnt.
+        if (State == SessionState.Done && target == SessionState.Idle)
         {
+            return NoteHarnessSession(change.HarnessSessionId) ? ApplyResult.Refreshed : ApplyResult.Unchanged;
+        }
+
+        if (target == State)
+        {
+            // Eine Meldung ohne Detail löscht keines: zwei Wege können denselben Zustand melden, und der
+            // genauere soll stehen bleiben.
             var refreshed = false;
-            if (change.Detail != Detail)
+            if (change.Detail is not null && change.Detail != Detail)
             {
                 Detail = change.Detail;
                 refreshed = true;
             }
 
-            if (change.HarnessSessionId is not null && change.HarnessSessionId != HarnessSessionId)
+            if (NoteHarnessSession(change.HarnessSessionId))
             {
-                HarnessSessionId = change.HarnessSessionId;
                 refreshed = true;
             }
 
@@ -91,23 +108,31 @@ public sealed class SessionTracker
             return refreshed ? ApplyResult.Refreshed : ApplyResult.Unchanged;
         }
 
-        if (!StateMachine.CanTransition(State, change.State))
+        if (!StateMachine.CanTransition(State, target))
         {
             return ApplyResult.Rejected;
         }
 
-        State = change.State;
+        State = target;
         StateSince = now;
         Detail = change.Detail;
         Source = source;
         _sourceAt = now;
         Attention = StateMachine.NeedsAttention(State);
-        if (change.HarnessSessionId is not null)
+        NoteHarnessSession(change.HarnessSessionId);
+        return ApplyResult.Changed;
+    }
+
+    /// <summary>Merkt die Kennung der CLI. Liefert true, wenn sie neu ist.</summary>
+    private bool NoteHarnessSession(string? id)
+    {
+        if (string.IsNullOrEmpty(id) || id == HarnessSessionId)
         {
-            HarnessSessionId = change.HarnessSessionId;
+            return false;
         }
 
-        return ApplyResult.Changed;
+        HarnessSessionId = id;
+        return true;
     }
 
     /// <summary>Der Nutzer hat die Sitzung angesehen. Liefert true, wenn sich dadurch etwas geändert hat.</summary>

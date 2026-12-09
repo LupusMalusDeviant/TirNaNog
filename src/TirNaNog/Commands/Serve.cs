@@ -10,8 +10,19 @@ namespace TirNaNog.Commands;
 /// </summary>
 internal static class Serve
 {
+    /// <summary>Beendet den laufenden Dienst, statt einen zu starten (Vertrag 0002, hub.shutdown).</summary>
+    public const string StopSwitch = "--stop";
+
+    /// <summary>So lange wartet --stop auf die Pipe; ist dann keine da, läuft auch kein Dienst.</summary>
+    private static readonly TimeSpan StopConnect = TimeSpan.FromSeconds(1);
+
     public static ExitCode Run(IReadOnlyList<string> args, TextWriter output, TextWriter error)
     {
+        if (args is [StopSwitch])
+        {
+            return Stop(Cli.Host, output, error);
+        }
+
         if (args.Count > 0)
         {
             error.WriteLine($"serve: unerwartete Argumente: {string.Join(' ', args)}");
@@ -65,6 +76,48 @@ internal static class Serve
 
         output.WriteLine("Dienst beendet.");
         return ExitCode.Ok;
+    }
+
+    /// <summary>
+    /// Startet den Dienst nie: läuft keiner, wird das gemeldet, und der Befehl endet mit 0 – das Ziel, kein
+    /// laufender Dienst, ist dann schon erreicht.
+    /// </summary>
+    private static ExitCode Stop(CliHost host, TextWriter output, TextWriter error)
+    {
+        try
+        {
+            var result = ShutdownAsync(host).GetAwaiter().GetResult();
+            output.WriteLine(result.Sessions == 0
+                ? "Der Dienst wird beendet; es lief keine Sitzung."
+                : $"Der Dienst wird beendet, mit ihm {result.Sessions} laufende Sitzung(en). "
+                    + "Sie stehen beim nächsten Start als „Dienst beendet“ in der Liste.");
+            return ExitCode.Ok;
+        }
+        catch (TimeoutException)
+        {
+            output.WriteLine($"Es läuft kein Dienst (Pipe {host.PipeName}).");
+            return ExitCode.Ok;
+        }
+        catch (RpcException e)
+        {
+            error.WriteLine($"serve: {e.Message}");
+        }
+        catch (IOException)
+        {
+            error.WriteLine("serve: Die Verbindung zum Dienst ist abgebrochen.");
+        }
+
+        return ExitCode.Failed;
+    }
+
+    private static async Task<ShutdownResult> ShutdownAsync(CliHost host)
+    {
+        var client = await HubClient.ConnectAsync(
+            host.PipeName, Cli.Name, StopConnect, onNotification: null, host.Stop).ConfigureAwait(false);
+        await using (client.ConfigureAwait(false))
+        {
+            return await client.ShutdownAsync(host.Stop).ConfigureAwait(false);
+        }
     }
 
     private static ExitCode ReportRunning(CliHost host, TextWriter output, TextWriter error)

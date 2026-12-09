@@ -36,12 +36,12 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 ### Stufe B – Vier CLIs mit Zustand
 
-10. [Claude-prüfbar] Ereignisnamen je CLI an der Dokumentation der installierten Fassung prüfen und in
+10. [erledigt] [Claude-prüfbar] Ereignisnamen je CLI an der Dokumentation der installierten Fassung prüfen und in
     Vertrag 0003 nachtragen (Vertragsänderung, erneut zur Abnahme).
-11. [Claude-prüfbar] Adapter Claude Code, mit aufgezeichneten Signalen als Testdaten.
-12. [Claude-prüfbar] Adapter Codex, OpenCode, AGY, ebenso.
-13. [Claude-prüfbar] Abo-Schutz: Architekturtest gegen Headless-Schalter, Test für entfernte Schlüsselvariablen.
-14. [Claude-prüfbar] Oberfläche: Statusübersicht über alle Sitzungen, Hinweis bei `blocked` und `done`,
+11. [erledigt] [Claude-prüfbar] Adapter Claude Code, mit aufgezeichneten Signalen als Testdaten.
+12. [erledigt] [Claude-prüfbar] Adapter Codex, OpenCode, AGY, ebenso.
+13. [erledigt] [Claude-prüfbar] Abo-Schutz: Architekturtest gegen Headless-Schalter, Test für entfernte Schlüsselvariablen.
+14. [erledigt] [Claude-prüfbar] Oberfläche: Statusübersicht über alle Sitzungen, Hinweis bei `blocked` und `done`,
     mehrere Terminals nebeneinander, Fortsetzen beendeter Sitzungen.
 15. [braucht Nutzer/Unreal/Hardware] Abnahme nach dem Kriterium oben, mit echten Abo-Sitzungen aller vier CLIs.
     Dabei offenen Punkt 1 aus Vertrag 0002 (Bildschirm nach dem Anhängen) an jeder CLI prüfen.
@@ -120,3 +120,44 @@ Vorher `scripts\publish.ps1` laufen lassen (siehe `docs/runbooks/bauen-und-start
    entfernen" nimmt sie weg.
 9. Urteil zum Aussehen: Farben, Schriftgrößen, Abstände, Breite der drei Spalten. Was stört, wird in
    `src/TirNaNog.App/Theme.xaml` an einer Stelle geändert.
+
+### Abnahme Stufe B am Bildschirm (Schritt 15)
+
+Stand 2026-12-09. Gebaut und mit Tests belegt ist alles, was ohne laufende CLI prüfbar ist; die Testdaten
+unter `tests/TirNaNog.Tests/Signale/` sind **aus der Dokumentation gebaut**, nicht aufgezeichnet. Was nur
+eine echte Sitzung zeigt, steht in Vertrag 0003 unter B7 und wird hier geprüft. Abo-Sitzungen startet nur
+der Nutzer.
+
+Vorher: `dist\tirnanog.exe serve --stop`, `scripts\publish.ps1`, dann in einer Konsole
+`$env:TIRNANOG_RECORD_SIGNALS = "1"; dist\tirnanog.exe serve` (zeichnet die Signale auf, siehe Runbook) und
+`dist\TirNaNog.App.exe` starten.
+
+1. [erledigt am 2026-12-09] **Vertrag 0003, B8:** die acht Punkte aus dem Bau sind abgenommen.
+2. **Claude Code:** neue Sitzung, eine kurze Aufgabe geben, die ein Werkzeug braucht, das nachfragt (etwa
+   „lege die Datei probe.txt an"). Erwartet: „arbeitet" mit dem Namen des Werkzeugs, bei der Nachfrage
+   „wartet auf dich" unter „Braucht dich", nach der Freigabe wieder „arbeitet", am Ende „fertig". Im Kontext
+   steht hinter der Dauer „Signal der CLI".
+3. **Codex:** neue Sitzung. Beim ersten Mal zeigt Codex seinen Dialog zum Vertrauen in die Hooks: bestätigen.
+   Dann dieselbe Probe wie bei Claude Code. Danach eine zweite Codex-Sitzung starten: kommt der Dialog
+   noch einmal? (Entscheidung E1 a setzt voraus, dass Codex es sich merkt.)
+4. **AGY:** dieselbe Probe. Erwartet: Zustände wie oben; bei einer Nachfrage steht ihr Anlass im Detail.
+5. **OpenCode:** dieselbe Probe. Erwartet: Zustände wie oben. Steht im Kontext „aus der Ausgabe gedeutet", läuft der
+   Hintergrunddienst von OpenCode nicht oder nimmt die vorgegebene Kennung nicht an – dann den Inhalt von
+   `%LOCALAPPDATA%\TirNaNog\logs\dienst.log` nennen.
+6. **Hinweis:** während eine Sitzung arbeitet, in ein anderes Programm wechseln. Wird sie fertig oder fragt
+   nach, blinkt das Symbol in der Taskleiste, und der Fenstertitel beginnt mit „(1)". Das Fenster nach vorn
+   holen: das Blinken endet; die gezeigte Sitzung gilt als gesehen, die Zahl verschwindet.
+7. **Nebeneinander:** „Mitte teilen", links eine Sitzung, rechts eine andere CLI. Beide lassen sich bedienen.
+8. **Abnahmekriterium des Meilensteins:** je eine Sitzung aller vier CLIs läuft. Die Oberfläche schließen und
+   wieder öffnen: alle vier sind da, mit ihrem Zustand, und lassen sich bedienen. Dabei je CLI ansehen, ob
+   der Bildschirm nach dem Wiederanhängen stimmt (offener Punkt 1 aus Vertrag 0002).
+9. **Fortsetzen:** eine Sitzung je CLI beenden („Beenden" – sie steht als „beendet: vom Nutzer beendet" in
+   der Liste), dann „Fortsetzen". Erwartet: dieselbe Unterhaltung geht weiter.
+10. **Dienst beenden:** `dist\tirnanog.exe serve --stop` nennt die Zahl der laufenden Sitzungen. Nach dem
+    nächsten Start stehen sie als „fehlgeschlagen: Dienst beendet" da und lassen sich fortsetzen.
+11. **Abo-Schutz ansehen:** in einer der Sitzungen `/status` (oder was die CLI dafür hat) zeigt das Abo,
+    nicht einen API-Schlüssel. Ist auf dem Rechner eine Schlüsselvariable gesetzt, meldet der Hub beim
+    Start, dass er sie für die Sitzung entfernt hat.
+12. **Aufzeichnungen:** die Dateien `%LOCALAPPDATA%\TirNaNog\sessions\<Sitzung>\signale.jsonl` ansehen (sie
+    enthalten Eingaben und Antworten) und freigeben, was als Testdaten ins Repository darf. Sie ersetzen
+    dann die gebauten Testdaten.

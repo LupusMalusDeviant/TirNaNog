@@ -192,4 +192,109 @@ public sealed class SessionTrackerTests
 
         tracker.HarnessSessionId.ShouldBe("abc");
     }
+
+    [Fact]
+    public void A_change_without_a_state_only_names_the_session_of_the_cli()
+    {
+        var tracker = new SessionTracker(T0);
+        tracker.Apply(new StateChange(SessionState.Working, "Bash"), StateSource.Signal, T0);
+
+        var result = tracker.Apply(new StateChange(null, HarnessSessionId: "abc"), StateSource.Signal, T0.AddSeconds(5));
+
+        result.ShouldBe(ApplyResult.Refreshed);
+        tracker.HarnessSessionId.ShouldBe("abc");
+        tracker.State.ShouldBe(SessionState.Working);
+        tracker.Detail.ShouldBe("Bash");
+        tracker.StateSince.ShouldBe(T0);
+    }
+
+    [Fact]
+    public void A_change_without_a_state_is_taken_from_any_source_at_any_time()
+    {
+        var tracker = new SessionTracker(T0);
+        tracker.Apply(new StateChange(SessionState.Working), StateSource.Signal, T0);
+
+        var result = tracker.Apply(new StateChange(null, HarnessSessionId: "abc"), StateSource.Process, T0.AddSeconds(1));
+
+        result.ShouldBe(ApplyResult.Refreshed);
+        tracker.Source.ShouldBe(StateSource.Signal);
+    }
+
+    [Fact]
+    public void A_change_without_a_state_and_without_news_changes_nothing()
+    {
+        var tracker = new SessionTracker(T0);
+        tracker.Apply(new StateChange(null, HarnessSessionId: "abc"), StateSource.Signal, T0);
+
+        tracker.Apply(new StateChange(null, HarnessSessionId: "abc"), StateSource.Signal, T0).ShouldBe(ApplyResult.Unchanged);
+        tracker.Apply(new StateChange(null), StateSource.Signal, T0).ShouldBe(ApplyResult.Unchanged);
+        tracker.Apply(new StateChange(null, "nur ein Detail"), StateSource.Signal, T0).ShouldBe(ApplyResult.Unchanged);
+        tracker.Detail.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Done_is_not_ended_by_a_signal_that_says_idle()
+    {
+        var tracker = new SessionTracker(T0);
+        tracker.Apply(new StateChange(SessionState.Working), StateSource.Signal, T0);
+        tracker.Apply(new StateChange(SessionState.Done, "fertig"), StateSource.Signal, T0.AddSeconds(1));
+
+        var result = tracker.Apply(new StateChange(SessionState.Idle), StateSource.Signal, T0.AddSeconds(2));
+
+        result.ShouldBe(ApplyResult.Unchanged);
+        tracker.State.ShouldBe(SessionState.Done);
+        tracker.Detail.ShouldBe("fertig");
+        tracker.Attention.ShouldBeTrue();
+        tracker.StateSince.ShouldBe(T0.AddSeconds(1));
+    }
+
+    [Fact]
+    public void An_idle_after_done_still_delivers_the_session_of_the_cli()
+    {
+        var tracker = new SessionTracker(T0);
+        tracker.Apply(new StateChange(SessionState.Working), StateSource.Signal, T0);
+        tracker.Apply(new StateChange(SessionState.Done), StateSource.Signal, T0);
+
+        tracker.Apply(new StateChange(SessionState.Idle, HarnessSessionId: "abc"), StateSource.Signal, T0)
+            .ShouldBe(ApplyResult.Refreshed);
+
+        tracker.State.ShouldBe(SessionState.Done);
+        tracker.HarnessSessionId.ShouldBe("abc");
+    }
+
+    [Fact]
+    public void Done_ends_when_new_work_begins()
+    {
+        var tracker = new SessionTracker(T0);
+        tracker.Apply(new StateChange(SessionState.Working), StateSource.Signal, T0);
+        tracker.Apply(new StateChange(SessionState.Done), StateSource.Signal, T0);
+
+        tracker.Apply(new StateChange(SessionState.Working), StateSource.Signal, T0.AddSeconds(1)).ShouldBe(ApplyResult.Changed);
+
+        tracker.Attention.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void The_same_state_without_a_detail_keeps_the_detail_it_had()
+    {
+        var tracker = new SessionTracker(T0);
+        tracker.Apply(new StateChange(SessionState.Working), StateSource.Signal, T0);
+        tracker.Apply(new StateChange(SessionState.Blocked, "permission: git push"), StateSource.Signal, T0);
+
+        var result = tracker.Apply(new StateChange(SessionState.Blocked), StateSource.Signal, T0.AddSeconds(1));
+
+        result.ShouldBe(ApplyResult.Unchanged);
+        tracker.Detail.ShouldBe("permission: git push");
+    }
+
+    [Fact]
+    public void A_new_state_without_a_detail_drops_the_old_detail()
+    {
+        var tracker = new SessionTracker(T0);
+        tracker.Apply(new StateChange(SessionState.Working, "Bash"), StateSource.Signal, T0);
+
+        tracker.Apply(new StateChange(SessionState.Blocked), StateSource.Signal, T0.AddSeconds(1));
+
+        tracker.Detail.ShouldBeNull();
+    }
 }

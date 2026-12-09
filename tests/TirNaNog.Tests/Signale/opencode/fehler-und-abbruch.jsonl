@@ -1,0 +1,4 @@
+{"at":"2026-12-09T14:00:00Z","way":"feed","event":"session.execution.started","payload":{"id":"evt_11","type":"session.execution.started","data":{"sessionID":"ses_19ae0c4d8000ABCDEFGHJKMNPQ"}}}
+{"at":"2026-12-09T14:00:30Z","way":"feed","event":"session.execution.failed","payload":{"id":"evt_12","type":"session.execution.failed","data":{"sessionID":"ses_19ae0c4d8000ABCDEFGHJKMNPQ","error":{"type":"provider","message":"Kontingent erschöpft"}}}}
+{"at":"2026-12-09T14:01:00Z","way":"feed","event":"session.execution.started","payload":{"id":"evt_13","type":"session.execution.started","data":{"sessionID":"ses_19ae0c4d8000ABCDEFGHJKMNPQ"}}}
+{"at":"2026-12-09T14:01:05Z","way":"feed","event":"session.execution.interrupted","payload":{"id":"evt_14","type":"session.execution.interrupted","data":{"sessionID":"ses_19ae0c4d8000ABCDEFGHJKMNPQ","reason":"user"}}}

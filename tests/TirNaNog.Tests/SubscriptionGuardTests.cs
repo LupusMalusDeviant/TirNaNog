@@ -56,6 +56,11 @@ public sealed class SubscriptionGuardTests
     [InlineData("--print", "--model", "x", "--print")]
     [InlineData("exec", "exec", "tu etwas")]
     [InlineData("run", "run")]
+    [InlineData("--prompt", "--prompt", "tu etwas")]
+    [InlineData("--print", "--print=json")]
+    [InlineData("--prompt", "--session", "ses_1", "--prompt=tu etwas")]
+    [InlineData("-p", "--settings", "x.json", "-p")]
+    [InlineData("exec", "exec", "--print")]
     public void Headless_switch_is_found(string expected, params string[] arguments)
     {
         SubscriptionGuard.FindHeadlessSwitch(arguments).ShouldBe(expected);
@@ -66,8 +71,26 @@ public sealed class SubscriptionGuardTests
     [InlineData("--model", "opus")]
     [InlineData("--resume", "exec")]
     [InlineData("--settings", "{}", "--session-id", "run")]
+    [InlineData("resume", "0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b", "--no-daemon")]
+    [InlineData("--session", "ses_1", "run")]
+    [InlineData("--printer", "x")]
+    [InlineData("--prompt-file=x")]
+    [InlineData("-px")]
+    [InlineData("-c", "hooks.Stop=[{hooks=[{type='command',command='tirnanog signal --event Stop',timeout=10}]}]")]
     public void Interactive_arguments_pass(params string[] arguments)
     {
         SubscriptionGuard.FindHeadlessSwitch(arguments).ShouldBeNull();
+    }
+
+    [Fact]
+    public void Every_headless_command_is_refused_in_first_place_and_only_there()
+    {
+        SubscriptionGuard.HeadlessCommands.ShouldBe(
+            ["exec", "e", "run", "review", "acp", "serve", "api", "queue", "app-server", "exec-server", "mini"]);
+        foreach (var command in SubscriptionGuard.HeadlessCommands)
+        {
+            SubscriptionGuard.FindHeadlessSwitch([command, "tu etwas"]).ShouldBe(command);
+            SubscriptionGuard.FindHeadlessSwitch(["--cwd", command]).ShouldBeNull();
+        }
     }
 }

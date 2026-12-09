@@ -213,18 +213,45 @@ public sealed class SignalAdapter : IHarnessAdapter
 
     public HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: false);
 
-    public IOutputHeuristic? Heuristic => null;
+    /// <summary>Die Deutung der Ausgabe; ohne Zutun des Tests hat der Adapter keine.</summary>
+    public IOutputHeuristic? Heuristic { get; set; }
+
+    /// <summary>Die Deutung der Shell: Ausgabe heißt Arbeit, zwei Sekunden Ruhe heißen bereit.</summary>
+    public static IOutputHeuristic QuietHeuristic() =>
+        new CliAdapter("generic", "PowerShell", "powershell", new FakeHost()).Heuristic!;
 
     /// <summary>Argumente für den nächsten Start; damit lässt sich ein Headless-Start vortäuschen.</summary>
     public IReadOnlyList<string> Arguments { get; set; } = [];
 
+    /// <summary>Dateien, die der nächste Start vom Dienst ablegen lässt.</summary>
+    public IReadOnlyList<LaunchFile> Files { get; set; } = [];
+
+    /// <summary>Kennung, die der Adapter der CLI beim nächsten Start vorgibt.</summary>
+    public string? PresetSession { get; set; }
+
+    /// <summary>Baut den Leser für den Terminal-Strom; null: die CLI sendet dort nichts.</summary>
+    public Func<IStreamSignals>? Stream { get; set; }
+
+    public EventFeed? Feed { get; set; }
+
+    /// <summary>Die Anfrage des letzten Starts, wie der Dienst sie gestellt hat.</summary>
+    public LaunchRequest? LastRequest { get; private set; }
+
     public HarnessInfo Detect() => new(Installed: true, "1.0.0", @"C:\fake\signal.exe", VersionChecked: true);
 
-    public LaunchSpec BuildLaunch(LaunchRequest request) => new(
-        "signal",
-        Arguments,
-        new Dictionary<string, string?> { ["TIRNANOG_SESSION"] = request.SessionId, ["TIRNANOG_TOKEN"] = request.Token },
-        []);
+    public LaunchSpec BuildLaunch(LaunchRequest request)
+    {
+        LastRequest = request;
+        return new(
+            "signal",
+            Arguments,
+            new Dictionary<string, string?> { ["TIRNANOG_SESSION"] = request.SessionId, ["TIRNANOG_TOKEN"] = request.Token },
+            [],
+            Files,
+            PresetSession);
+    }
+
+    public IStreamSignals? CreateStreamSignals() => Stream?.Invoke();
 
     public LaunchSpec? BuildResume(Session ended, LaunchRequest request) => ended.HarnessSessionId is null
         ? null
@@ -253,5 +280,86 @@ public sealed class SignalAdapter : IHarnessAdapter
         }
 
         return new StateChange(state.Value, detail, harnessSession);
+    }
+}
+
+/// <summary>
+/// Ein Terminal-Strom für die Tests des Dienstes: jede Zeile der Form <c>#zustand</c> in der Ausgabe ist ein
+/// Signal mit diesem Namen, alles andere gewöhnliche Ausgabe.
+/// </summary>
+public sealed class MarkerSignals : IStreamSignals
+{
+    public IReadOnlyList<Signal> Read(ReadOnlySpan<byte> output)
+    {
+        var signals = new List<Signal>();
+        foreach (var line in Encoding.UTF8.GetString(output).Split('\n', StringSplitOptions.TrimEntries))
+        {
+            if (line.StartsWith('#'))
+            {
+                signals.Add(new Signal(line[1..], null));
+            }
+        }
+
+        return signals;
+    }
+}
+
+/// <summary>
+/// Ein Ereignisstrom aus dem Speicher: der Test schreibt die Meldungen, der Dienst liest sie, als kämen sie
+/// vom lokalen Server einer CLI. Merkt sich, wohin der Dienst sich verbinden wollte.
+/// </summary>
+public sealed class FakeFeedTransport : TirNaNog.Dienst.IFeedTransport
+{
+    private readonly Pipe _pipe = new();
+    private readonly Lock _lock = new();
+    private readonly List<FeedEndpoint> _opened = [];
+
+    /// <summary>Ist das gesetzt, scheitert jedes Öffnen mit dieser Meldung.</summary>
+    public string? FailWith { get; set; }
+
+    public IReadOnlyList<FeedEndpoint> Opened
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _opened];
+            }
+        }
+    }
+
+    public Task<Stream> OpenAsync(FeedEndpoint endpoint, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            _opened.Add(endpoint);
+        }
+
+        return FailWith is { } failure
+            ? Task.FromException<Stream>(new IOException(failure))
+            : Task.FromResult(_pipe.Reader.AsStream(leaveOpen: true));
+    }
+
+    /// <summary>Der Server meldet ein Ereignis.</summary>
+    public Task SendAsync(string json) => SendRawAsync($"data: {json}\n\n");
+
+    /// <summary>Der Server schreibt genau diese Zeichen in den Strom.</summary>
+    public async Task SendRawAsync(string text)
+    {
+        await _pipe.Writer.WriteAsync(Encoding.UTF8.GetBytes(text));
+        await _pipe.Writer.FlushAsync();
+    }
+
+    /// <summary>Wartet, bis der Dienst sich verbunden hat.</summary>
+    public async Task<FeedEndpoint> WaitForOpenAsync()
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(HubFixture.Limit);
+        while (Opened.Count == 0)
+        {
+            await Task.Delay(15, timeout.Token);
+        }
+
+        return Opened[0];
     }
 }

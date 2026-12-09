@@ -4,6 +4,19 @@ using TirNaNog.Pty;
 
 namespace TirNaNog.Dienst;
 
+/// <summary>Auf welchem Weg ein Signal ankam (Vertrag 0003, B1).</summary>
+internal enum SignalWay
+{
+    /// <summary>Die CLI hat tirnanog signal aufgerufen.</summary>
+    Hook,
+
+    /// <summary>Die CLI hat eine Steuerfolge in ihre Ausgabe geschrieben.</summary>
+    Stream,
+
+    /// <summary>Der lokale Server der CLI hat ein Ereignis gemeldet.</summary>
+    Feed,
+}
+
 /// <summary>
 /// Eine laufende Sitzung im Dienst: Pseudo-Terminal, Puffer, Zustand und die angehängten Terminals.
 /// Alles Veränderliche steht unter <see cref="Gate"/>.
@@ -78,7 +91,19 @@ internal sealed class LiveSession
     /// <summary>Es gibt Aktivität, die noch nicht mitgeteilt ist.</summary>
     public bool Dirty { get; set; }
 
+    /// <summary>
+    /// Die CLI hat auf einem Weg gesprochen, der alle Zustände meldet; ihre Ausgabe wird nicht mehr gedeutet.
+    /// </summary>
     public bool SignalSeen { get; set; }
+
+    /// <summary>Liest Signale aus der Ausgabe mit; null, wenn die CLI dort keine sendet.</summary>
+    public IStreamSignals? StreamSignals { get; init; }
+
+    /// <summary>Der Nutzer hat das Ende verlangt (session.stop).</summary>
+    public bool StopRequested { get; set; }
+
+    /// <summary>Der Dienst hört auf und beendet die Sitzung deshalb.</summary>
+    public bool ServiceEnding { get; set; }
 
     public int Cols { get; set; }
 

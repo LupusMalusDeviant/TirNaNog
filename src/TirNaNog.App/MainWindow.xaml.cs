@@ -28,6 +28,7 @@ public sealed record SessionRow(string Id, string Title, string Subtitle, string
 public partial class MainWindow : Window
 {
     private readonly SessionBoard _board = new();
+    private readonly AttentionWatch _attention = new();
     private readonly ObservableCollection<SessionRow> _rows = [];
     private readonly ConcurrentQueue<(string Method, JsonElement? Params)> _incoming = new();
     private readonly List<TerminalPane> _panes = [];
@@ -289,6 +290,25 @@ public partial class MainWindow : Window
         SyncSelection();
         UpdateContext();
         MarkShownAsSeen();
+        ShowWaiting(sessions);
+    }
+
+    /// <summary>
+    /// Der Hinweis für den, der gerade woanders arbeitet (Vertrag 0003, E3): der Fenstertitel nennt, wie viele
+    /// Sitzungen warten, und das Symbol in der Taskleiste blinkt, sobald eine dazukommt.
+    /// </summary>
+    private void ShowWaiting(IReadOnlyList<Session> sessions)
+    {
+        var added = _attention.Observe(sessions);
+        Title = AttentionWatch.WindowTitle(_attention.Count);
+        if (_attention.Count == 0)
+        {
+            Taskbar.StopFlash(this);
+        }
+        else if (added && !IsActive)
+        {
+            Taskbar.Flash(this);
+        }
     }
 
     private SessionRow Row(Session session)

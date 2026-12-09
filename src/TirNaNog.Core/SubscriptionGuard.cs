@@ -9,11 +9,15 @@ public static class SubscriptionGuard
     public static IReadOnlyList<string> KeyVariables { get; } =
         ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"];
 
-    /// <summary>Schalter, die eine CLI ohne Terminal laufen lassen; an jeder Stelle der Argumente verboten.</summary>
-    public static IReadOnlyList<string> HeadlessSwitches { get; } = ["-p", "--print"];
+    /// <summary>
+    /// Schalter, die eine CLI ohne Terminal laufen lassen oder ohne Tastendruck einen Zug abschicken; an
+    /// jeder Stelle der Argumente verboten, auch in der Form <c>--schalter=wert</c> (Vertrag 0003, B4).
+    /// </summary>
+    public static IReadOnlyList<string> HeadlessSwitches { get; } = ["-p", "--print", "--prompt"];
 
-    /// <summary>Unterbefehle für den Headless-Betrieb; als erstes Argument verboten.</summary>
-    public static IReadOnlyList<string> HeadlessCommands { get; } = ["exec", "run"];
+    /// <summary>Unterbefehle für den Headless-Betrieb; als erstes Argument verboten (Vertrag 0003, B4).</summary>
+    public static IReadOnlyList<string> HeadlessCommands { get; } =
+        ["exec", "e", "run", "review", "acp", "serve", "api", "queue", "app-server", "exec-server", "mini"];
 
     /// <summary>
     /// Trägt für Abo-Profile jede Schlüsselvariable als "entfernen" (null) ein und nennt die tatsächlich
@@ -52,9 +56,15 @@ public static class SubscriptionGuard
 
         foreach (var argument in arguments)
         {
-            if (HeadlessSwitches.Contains(argument, StringComparer.Ordinal))
+            foreach (var forbidden in HeadlessSwitches)
             {
-                return argument;
+                if (argument.Equals(forbidden, StringComparison.Ordinal)
+                    || (argument.Length > forbidden.Length
+                        && argument[forbidden.Length] == '='
+                        && argument.StartsWith(forbidden, StringComparison.Ordinal)))
+                {
+                    return forbidden;
+                }
             }
         }
 

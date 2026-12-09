@@ -31,12 +31,22 @@ public interface IHarnessAdapter
 
     /// <summary>Rückfall: Deutung der Terminal-Ausgabe; null, wenn der Adapter keine hat.</summary>
     IOutputHeuristic? Heuristic { get; }
+
+    /// <summary>
+    /// Erkennt Signale im Ausgabestrom; null, wenn die CLI dort keine sendet. Je Sitzung ein Leser, weil
+    /// eine Steuerfolge über zwei Stücke der Ausgabe reichen kann.
+    /// </summary>
+    IStreamSignals? CreateStreamSignals();
+
+    /// <summary>Beschreibt den Ereignisstrom des lokalen Servers der CLI; null, wenn es keinen gibt.</summary>
+    EventFeed? Feed { get; }
 }
 
 /// <summary>Ergebnis von <see cref="IHarnessAdapter.Detect"/>.</summary>
 /// <param name="VersionChecked">false: der Adapter ist nicht gegen diese Hauptfassung geprüft.</param>
 public sealed record HarnessInfo(bool Installed, string? Version, string? Path, bool VersionChecked);
 
+/// <param name="SignalProgram">Voller Pfad von tirnanog.exe; sein Ordner steht vorn im PATH der Sitzung.</param>
 public sealed record LaunchRequest(
     string SessionId,
     string Token,
@@ -44,15 +54,78 @@ public sealed record LaunchRequest(
     Profile Profile,
     string DataDir,
     int Cols,
-    int Rows);
+    int Rows,
+    string SignalProgram)
+{
+    /// <summary>Der Ordner, in den der Dienst die Dateien dieser Sitzung legt.</summary>
+    public string SessionDir => Path.Combine(DataDir, LaunchFile.Folder, SessionId);
+}
 
 /// <param name="Environment">Änderungen an der Umgebung; null heißt: Variable entfernen.</param>
 /// <param name="Notices">Hinweise für hub.notice, etwa entfernte Schlüsselvariablen.</param>
+/// <param name="Files">Dateien, die der Dienst vor dem Start ablegt.</param>
+/// <param name="HarnessSessionId">Kennung, die der Adapter der CLI vorgibt; null, wenn die CLI sie wählt.</param>
 public sealed record LaunchSpec(
     string Program,
     IReadOnlyList<string> Arguments,
     IReadOnlyDictionary<string, string?> Environment,
-    IReadOnlyList<string> Notices);
+    IReadOnlyList<string> Notices,
+    IReadOnlyList<LaunchFile> Files,
+    string? HarnessSessionId);
+
+/// <summary>Eine Datei für den Start: Pfad unter DataDir\sessions\&lt;SessionId&gt;\ und Inhalt.</summary>
+public sealed record LaunchFile(string RelativePath, string Content)
+{
+    /// <summary>Der Ordner unter dem Datenordner, in dem je Sitzung ein Unterordner liegt.</summary>
+    public const string Folder = "sessions";
+}
+
+/// <summary>Liest Signale aus dem Ausgabestrom einer Sitzung (Vertrag 0003, B1: Terminal-Strom).</summary>
+public interface IStreamSignals
+{
+    /// <summary>Bekommt die Ausgabe in Stücken, in der Reihenfolge, in der die CLI sie schreibt.</summary>
+    IReadOnlyList<Signal> Read(ReadOnlySpan<byte> output);
+}
+
+/// <summary>
+/// Beschreibt den Ereignisstrom eines CLI-eigenen Dienstes auf diesem Rechner (Vertrag 0003, B1 und E2).
+/// Der Adapter liest und verbindet nichts; er sagt dem Dienst, wo die Anmeldedatei liegt, und deutet, was
+/// der Dienst ihm daraus und aus dem Strom reicht.
+/// </summary>
+public abstract class EventFeed
+{
+    /// <summary>Pfad der Anmeldedatei, relativ zum Benutzerordner.</summary>
+    public abstract string RegistrationFile { get; }
+
+    /// <summary>Liest Adresse und Zugang aus dem Inhalt der Anmeldedatei; null, wenn er unbrauchbar ist.</summary>
+    public abstract FeedEndpoint? Locate(string registration);
+
+    /// <summary>Deutet eine Meldung des Stroms; null, wenn sie keine Sitzung betrifft.</summary>
+    public abstract FeedEvent? Read(string message);
+}
+
+/// <summary>
+/// Wohin der Dienst sich für den Ereignisstrom verbindet. Mit Absicht kein record: der Zugang darf in
+/// keiner Textdarstellung auftauchen.
+/// </summary>
+public sealed class FeedEndpoint(Uri events, string? user, string? password)
+{
+    public Uri Events { get; } = events;
+
+    public string? User { get; } = user;
+
+    public string? Password { get; } = password;
+
+    public override string ToString() => $"{Events.Scheme}://{Events.Host}:{Events.Port}";
+}
+
+/// <param name="HarnessSessionId">Die Sitzung der CLI, die die Meldung betrifft.</param>
+/// <param name="ParentSessionId">Gesetzt, wenn die Meldung eine Unter-Sitzung dieser Sitzung anlegt.</param>
+/// <param name="Signal">Das Signal für <see cref="IHarnessAdapter.Interpret"/>; null, wenn es keines ist.</param>
+/// <param name="OwnOnly">
+/// true: das Signal gilt nur für die Sitzung selbst und nicht für die, die sie als Unter-Sitzung gestartet hat.
+/// </param>
+public sealed record FeedEvent(string HarnessSessionId, string? ParentSessionId, Signal? Signal, bool OwnOnly);
 
 /// <summary>Deutet die Terminal-Ausgabe, wenn eine CLI keine Signale liefert.</summary>
 public interface IOutputHeuristic

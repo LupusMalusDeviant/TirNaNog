@@ -21,7 +21,7 @@ internal static class Cli
     private static readonly (string Call, string Text)[] Commands =
     [
         // >>> brokkr:usage
-        ("serve", "startet den Dienst; läuft er schon, wird das gemeldet"),
+        ("serve [--stop]", "startet den Dienst; läuft er schon, wird das gemeldet. Mit --stop: beendet ihn"),
         ("ls [--all]", "zeigt die Sitzungen, mit --all auch die beendeten"),
         ("new --profile <id> [--cwd <ordner>] [--title <text>]", "startet eine Sitzung und nennt ihre Kennung"),
         ("send <sitzung> <text> [--no-submit]", "tippt <text> in die Sitzung, ohne --no-submit mit Enter"),

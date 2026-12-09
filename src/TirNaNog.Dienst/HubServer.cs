@@ -39,6 +39,7 @@ public sealed class HubServer : IAsyncDisposable
     private readonly string _version;
     private readonly DateTimeOffset _startedAt;
     private readonly ConcurrentDictionary<Client, byte> _clients = new();
+    private readonly CancellationTokenSource _shutdown = new();
     private NamedPipeServerStream _listener;
 
     /// <param name="listener">Die mit <see cref="Claim"/> belegte Pipe; sie gehört von nun an dem Server.</param>
@@ -77,9 +78,14 @@ public sealed class HubServer : IAsyncDisposable
         }
     }
 
-    /// <summary>Nimmt Verbindungen an und tickt einmal je Sekunde, bis abgebrochen wird.</summary>
+    /// <summary>
+    /// Nimmt Verbindungen an und tickt einmal je Sekunde, bis abgebrochen wird oder ein Client mit
+    /// hub.shutdown das Ende verlangt.
+    /// </summary>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
+        cancellationToken = stop.Token;
         _log.Write($"Dienst {_version} gestartet, Pipe {_options.PipeName}.");
         var ticker = TickAsync(cancellationToken);
         try
@@ -113,6 +119,8 @@ public sealed class HubServer : IAsyncDisposable
         {
             await client.DisposeAsync().ConfigureAwait(false);
         }
+
+        _shutdown.Dispose();
     }
 
     private static JsonElement Result<T>(T value, JsonTypeInfo<T> type) => RpcConnection.ToElement(value, type);
@@ -187,6 +195,29 @@ public sealed class HubServer : IAsyncDisposable
 
         switch (method)
         {
+            case Methods.HubShutdown:
+                {
+                    var running = _sessions.List(includeEnded: false).Count;
+                    _log.Write($"Ende verlangt (hub.shutdown), {running} Sitzung(en) laufen.");
+
+                    // Erst die Antwort, dann das Ende: der Aufrufer soll erfahren, was mit ihm endet.
+                    _ = Task.Run(
+                        async () =>
+                        {
+                            await Task.Delay(200, CancellationToken.None).ConfigureAwait(false);
+                            try
+                            {
+                                await _shutdown.CancelAsync().ConfigureAwait(false);
+                            }
+                            catch (ObjectDisposedException)
+                            {
+                                // Der Dienst ist schon auf anderem Weg beendet worden.
+                            }
+                        },
+                        CancellationToken.None);
+                    return Result(new ShutdownResult(running), ProtocolJson.Default.ShutdownResult);
+                }
+
             case Methods.HarnessList:
                 return Result(_sessions.ListHarnesses(), ProtocolJson.Default.IReadOnlyListHarness);
 

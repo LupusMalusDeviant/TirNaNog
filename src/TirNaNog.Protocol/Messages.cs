@@ -14,6 +14,7 @@ public static class ProtocolVersion
 public static class Methods
 {
     public const string HubHello = "hub.hello";
+    public const string HubShutdown = "hub.shutdown";
     public const string HarnessList = "harness.list";
     public const string ProfileList = "profile.list";
     public const string SessionList = "session.list";
@@ -77,6 +78,9 @@ public enum NoticeLevel
 public sealed record HelloParams(string Client, int Protocol);
 
 public sealed record HelloResult(string Version, int Protocol, int Pid, DateTimeOffset StartedAt);
+
+/// <summary>Antwort auf hub.shutdown: so viele Sitzungen enden mit dem Dienst.</summary>
+public sealed record ShutdownResult(int Sessions);
 
 public sealed record SessionListParams(bool? IncludeEnded = null);
 
@@ -152,6 +156,7 @@ public sealed record RpcError(int Code, string Message)
 [JsonSerializable(typeof(IReadOnlyList<Profile>))]
 [JsonSerializable(typeof(HelloParams))]
 [JsonSerializable(typeof(HelloResult))]
+[JsonSerializable(typeof(ShutdownResult))]
 [JsonSerializable(typeof(SessionListParams))]
 [JsonSerializable(typeof(SessionIdParams))]
 [JsonSerializable(typeof(SessionCreateParams))]

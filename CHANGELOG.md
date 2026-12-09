@@ -20,3 +20,19 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 - Oberfläche `TirNaNog.App` (WPF, WebView2, xterm.js) im Layout „Leitstand": Posteingang nach Dringlichkeit,
   ein Terminal in der Mitte, teilbar in zwei, Kontext der Sitzung, Dialog für neue Sitzungen.
 - `scripts/publish.ps1`: baut Befehlszeile (Native AOT) und Oberfläche nach `dist/` und signiert beide.
+- Stufe B: Adapter für Claude Code, Codex, OpenCode und AGY mit Zustand aus der CLI selbst – Hooks nur für
+  den einen Start (Claude Code, Codex), Meldungen im Terminal-Strom (AGY OSC 7501, Codex OSC 9) und der
+  Ereignisstrom des lokalen OpenCode-Dienstes. Fortsetzen beendeter Sitzungen bei allen vier.
+- `tirnanog serve --stop` und `hub.shutdown`: beendet den Dienst und seine Sitzungen geordnet.
+- `TIRNANOG_RECORD_SIGNALS=1`: zeichnet die Signale einer Sitzung als Testdaten auf.
+- Oberfläche: der Fenstertitel nennt die Zahl der wartenden Sitzungen, das Symbol in der Taskleiste blinkt,
+  sobald eine dazukommt.
+
+### Geändert
+
+- Eine Sitzung, die der Nutzer beendet, ist `exited` mit dem Hinweis „vom Nutzer beendet", gleich mit
+  welchem Exitcode; bisher `failed`, wenn der Prozess abgebrochen werden musste.
+- `done` endet nicht mehr durch ein Signal `idle`, sondern erst, wenn der Nutzer hinsieht oder neue Arbeit
+  beginnt.
+- Abo-Schutz: `--prompt` und die Unterbefehle `e`, `review`, `acp`, `serve`, `api`, `queue`, `app-server`,
+  `exec-server`, `mini` sind als Headless-Start verboten, auch in der Form `--schalter=wert`.

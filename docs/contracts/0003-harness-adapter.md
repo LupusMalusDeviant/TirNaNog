@@ -1,6 +1,6 @@
 # Vertrag 0003 – Harness-Adapter und Zustandsmodell
 
-Status: **Abgenommen** · 2026-12-09
+Status: **Abgenommen** · 2026-12-09 · Änderung für Stufe B und Bau-Punkte B8 abgenommen am 2026-12-09
 
 ## Zweck
 
@@ -147,10 +147,269 @@ eigenen Adapter sofort, mit gröberem Zustand.
 3. **OpenCode-Hintergrunddienst.** OpenCode 2 läuft selbst mit einem Hintergrunddienst. Ob der Adapter dessen
    Ereignisse abonniert oder die Sitzung mit `--standalone` startet, entscheidet ein Versuch in Stufe B.
 
-## Aus Stufe A: zur Abnahme vorgeschlagen
+## Änderung für Stufe B – abgenommen am 2026-12-09
 
-Fragen, die beim Bau der Stufe A (2026-12-09) aufgefallen sind. Nichts davon ist gebaut; sie gehören vor
-Stufe B entschieden, weil erst dort Adapter mit Signalen entstehen.
+Vom Nutzer am 2026-12-09 abgenommen, mit den Entscheidungen E1 a, E2 a und E3 „Taskleiste und Fenstertitel"
+(siehe B6). Wo dieser Abschnitt dem Text darüber widerspricht, gilt dieser Abschnitt.
+
+Stand 2026-12-09, Planschritt 10. Geprüft an Dokumentation und installierter Fassung von Claude Code 2.1.340,
+Codex 0.175.0 (im Vertrag stand 0.174.0), OpenCode 2.2.5 und AGY 1.5.27 (Googles Antigravity CLI). **Keine
+CLI wurde dafür mit einem Modell gestartet;** was nur eine laufende Sitzung zeigen kann, steht unten unter
+„Nicht nachgewiesen" und gehört in die Abnahme (Planschritt 15).
+
+Der Abschnitt ersetzt die Tabelle „Abbildung je CLI" und ergänzt Schnittstelle und Regeln.
+
+### B1 Drei Wege, auf denen ein Signal ankommt
+
+Die Annahme „jede CLI ruft einen Hook auf" hält nur für zwei der vier. Ein Signal bleibt, was es war –
+Ereignisname und unveränderte Nutzlast, gedeutet von `Interpret` –, es kommt aber auf drei Wegen:
+
+| Weg | Wer liefert | Für |
+|---|---|---|
+| **Hook** | Die CLI ruft `tirnanog signal --event <Name>` auf, Nutzlast auf der Standardeingabe. | Claude Code, Codex |
+| **Terminal-Strom** | Die CLI schreibt ihren Zustand als Steuerfolge in ihre Ausgabe; der Dienst liest sie mit, weil ihm das Pseudo-Terminal gehört. | AGY (OSC 7501 „Program Status"), Codex ergänzend (OSC 9) |
+| **Ereignisstrom** | Der lokale Server der CLI meldet Ereignisse; der Dienst hört zu. | OpenCode |
+
+Alle drei gelten als Quelle `signal`. Der Adapter bleibt ohne Ein- und Ausgabe: er erkennt Steuerfolgen in
+Bytes, die ihm der Dienst reicht, und beschreibt den Ereignisstrom; lesen und verbinden tut der Dienst.
+
+### B2 Schnittstelle
+
+```csharp
+public interface IHarnessAdapter
+{
+    // … wie bisher, dazu:
+
+    /// Erkennt Signale im Ausgabestrom; null, wenn die CLI dort keine sendet. Je Sitzung ein Leser,
+    /// weil eine Steuerfolge über zwei Stücke der Ausgabe reichen kann.
+    IStreamSignals? CreateStreamSignals();
+
+    /// Beschreibt den Ereignisstrom des lokalen Servers der CLI; null, wenn es keinen gibt.
+    EventFeed? Feed { get; }
+}
+
+public interface IStreamSignals
+{
+    IReadOnlyList<Signal> Read(ReadOnlySpan<byte> output);
+}
+
+public sealed record LaunchRequest(
+    string SessionId, string Token, string Cwd, Profile Profile, string DataDir, int Cols, int Rows,
+    string SignalProgram);                  // neu: voller Pfad von tirnanog.exe
+
+public sealed record LaunchSpec(
+    string Program, IReadOnlyList<string> Arguments,
+    IReadOnlyDictionary<string, string?> Environment,
+    IReadOnlyList<string> Notices,
+    IReadOnlyList<LaunchFile> Files,        // neu: legt der Dienst vor dem Start ab
+    string? HarnessSessionId);              // neu: Kennung, die der Adapter der CLI vorgibt
+
+/// Pfad unter DataDir\sessions\<SessionId>\ und Inhalt.
+public sealed record LaunchFile(string RelativePath, string Content);
+```
+
+Dazu drei Regeln:
+
+6. **Hook-Befehle nennen keinen Pfad.** Der Dienst stellt den Ordner von `tirnanog.exe` an den Anfang von
+   `PATH` der Sitzung; der Hook heißt überall `tirnanog signal --event <Name>`. Damit ist gleich, welche Shell
+   die CLI für Hooks nimmt und ob im Pfad Leerzeichen stehen.
+7. **Ein Hook gibt nichts aus und entscheidet nichts.** `tirnanog signal` schreibt nichts auf die
+   Standardausgabe; keine CLI darf daraus eine Freigabe oder Ablehnung lesen können.
+8. **`done` endet nicht durch ein Signal `idle`.** Meldet eine CLI nach dem Ende eines Zuges noch „ruhig",
+   bleibt `done` mit `attention` stehen, bis der Nutzer hinsieht oder neue Arbeit beginnt. (Ändert den
+   Übergang `done -> idle`: er gilt nur noch für `session.markSeen`.)
+
+Aus Stufe A übernommen: Sobald eine CLI ein Signal geliefert hat, deutet der Dienst ihre Ausgabe nicht mehr
+(Punkt 1 unten); `LaunchSpec.Files` (Punkt 3 unten).
+
+### B3 Abbildung je CLI
+
+Verbindlich ist wieder die rechte Spalte. `Detail` nennt höchstens Werkzeug und den Anfang des Anlasses
+(120 Zeichen); die Nutzlast selbst wird nie protokolliert.
+
+**Claude Code 2.1.340** – Start `claude --settings <Datei> --session-id <uuid>`, Fortsetzen
+`claude --settings <Datei> --resume <uuid>` (`--settings` gilt nur für den einen Start). Die Datei liegt im
+eigenen Datenordner und enthält nur den Schlüssel `hooks`; die Hooks des Nutzers bleiben daneben bestehen.
+
+| Ereignis | Zustand |
+|---|---|
+| `SessionStart` | `idle`; `session_id` wird als Kennung gemerkt |
+| `UserPromptSubmit` | `working` |
+| `PreToolUse`, `PostToolUse`, `PostToolUseFailure` | `working`, Detail `tool_name` |
+| `PermissionRequest` | `blocked`, Detail `tool_name` (kommt sofort; auch Plan-Freigaben) |
+| `Notification` mit `permission_prompt`, `elicitation_dialog`, `agent_needs_input` | `blocked`, Detail `message` (Rückfall, etwa 6 s später) |
+| `Notification` mit `idle_prompt` | `done` (Rückfall nach einem Abbruch: der löst kein `Stop` aus) |
+| `Stop` | `done` |
+| `StopFailure` | `done`, Detail `error` |
+| alles andere, auch `SubagentStop` und `SessionEnd` | keine Änderung |
+
+**Codex 0.175.0** – Start `codex --no-daemon -c hooks.<Ereignis>=[…]` je Ereignis, Fortsetzen
+`codex resume <uuid>` mit denselben Schaltern. `--no-daemon`, weil der gemeinsame Hintergrunddienst von Codex
+Umgebung und Schalter der einzelnen Sitzung nicht übernimmt. `notify` wird **nicht** benutzt: es kennt nur
+das Ende eines Zuges und würde den Eintrag der Codex-Desktop-App für die Sitzung verdrängen.
+
+| Ereignis | Zustand |
+|---|---|
+| `SessionStart` | `idle`; `session_id` wird gemerkt (kommt erst mit der ersten Eingabe) |
+| `UserPromptSubmit` | `working` |
+| `PreToolUse`, `PostToolUse` | `working`, Detail `tool_name` |
+| `PermissionRequest` | `blocked`, Detail `tool_name` |
+| `Stop` | `done` |
+| `Interrupt` | `idle` |
+| OSC 9 im Terminal-Strom: „Approval requested …", „Codex wants to …", „Plan mode prompt …", „Question …" | `blocked`, Detail der Text (deckt Rückfragen und Plan-Freigaben, die `PermissionRequest` nicht meldet) |
+
+Codex führt fremde Hooks nur aus, wenn der Nutzer ihnen vertraut hat – **Entscheidung E1**.
+
+**AGY 1.5.27** – Hooks nur für eine Sitzung gibt es nicht (`--settings` liest keinen Schlüssel `hooks`; Hooks
+stehen dort nur in dauerhaften Dateien, und ein Ereignis für eine Freigabe fehlt). AGY meldet seinen Zustand
+selbst im Terminal-Strom. Start `agy --settings <Datei>` mit `AGY_CLI_OSC7501=on` in der Umgebung,
+Fortsetzen `agy --settings <Datei> --conversation <id>`.
+
+| Meldung (OSC 7501) | Zustand |
+|---|---|
+| `state=working` | `working`, Detail `msg` |
+| `state=blocked` | `blocked`, Detail `kind` (`permission`, `question`, `auth`) und `msg` |
+| `state=done` | `done` |
+| `state=error` | `done`, Detail `msg` |
+| `state=idle` | `idle` (beendet `done` nicht, Regel 8) |
+
+Die Kennung zum Fortsetzen liefert ein Titel-Befehl in der Sitzungs-Einstellungsdatei
+(`title: tirnanog signal --event title`): AGY ruft ihn bei jedem Zustandswechsel auf und gibt
+`conversation_id` mit; `tool_confirmation_pending: true` zählt zusätzlich als `blocked`. Er ersetzt für diese
+Sitzung einen eigenen Titel-Befehl des Nutzers (heute ist keiner eingetragen).
+
+**OpenCode 2.2.5** – Start und Fortsetzen `opencode --session ses_<Kennung> <Ordner>`; die Kennung gibt der
+Hub vor. Die Namen aus der alten Tabelle („beschäftigt", „ruhig") gibt es in 2.x nicht mehr.
+
+| Ereignis des Servers | Zustand |
+|---|---|
+| `session.execution.started` | `working` |
+| `permission.asked` | `blocked`, Detail `action` und erste `resources` |
+| `form.created` | `blocked`, Detail Titel der Rückfrage |
+| `permission.replied`, `form.replied`, `form.cancelled` | `working` |
+| `session.execution.succeeded` | `done` |
+| `session.execution.failed` | `done`, Detail Fehlermeldung |
+| `session.execution.interrupted` | `idle` |
+
+Ereignisse von Unter-Sitzungen (`session.created` mit `parentID`) zählen für die Sitzung, die sie gestartet
+hat. Wie der Dienst an den Strom kommt, ist **Entscheidung E2**.
+
+**`generic`** – unverändert.
+
+### B4 Abo-Schutz, erweiterte Verbotsliste
+
+An jeder Stelle der Argumente verboten: `-p`, `--print`, `--prompt` (AGY: Alias für `--print`; OpenCode:
+schickt ohne Tastendruck einen Zug ab). Als erstes Argument verboten: `exec`, `e`, `run`, `review`, `acp`,
+`serve`, `api`, `queue`, `app-server`, `exec-server`, `mini`. Der Hub selbst gibt nie einen Anfangstext mit.
+
+### B5 Aufzeichnen für Testdaten
+
+Die Testdaten unter `tests/…/Signale/<cli>/` sind zunächst **aus der Dokumentation gebaut**, nicht
+aufgezeichnet, und so beschriftet. Mit `TIRNANOG_RECORD_SIGNALS=1` schreibt der Dienst jedes Signal einer
+Sitzung mit Nutzlast nach `DataDir\sessions\<SessionId>\signale.jsonl`. Die Nutzlast kann Eingaben und
+Antworten enthalten; deshalb nur auf diesen ausdrücklichen Schalter hin, nie von selbst. Die Aufzeichnungen
+aus der Abnahme ersetzen danach die gebauten Testdaten.
+
+### B6 Entscheidungen des Nutzers
+
+Gewählt am 2026-12-09: **E1 a** (einmal in Codex vertrauen), **E2 a** (am Hintergrunddienst mithören),
+**E3 Taskleiste und Fenstertitel** (das Symbol in der Taskleiste blinkt, der Fenstertitel nennt die Zahl der
+Sitzungen mit `attention`; keine Windows-Benachrichtigung). Die anderen Zeilen bleiben als verworfene Wege
+stehen.
+
+**E1 – Codex: Wie dürfen die Hooks des Hubs laufen?**
+
+| | Weg | Folge |
+|---|---|---|
+| a | Einmal in Codex vertrauen: Codex zeigt beim ersten Start seinen eigenen Dialog, der Nutzer bestätigt, Codex merkt sich das selbst. | Der Hub schreibt nichts und umgeht nichts. Vorschlag. Nicht erprobt, ob das Vertrauen über Sitzungen hält. |
+| b | `--dangerously-bypass-hook-trust` bei jedem Start. | Kein Dialog, aber für diese Sitzung laufen auch alle anderen ungeprüften Hooks (Projekt, Plugins), und Codex zeigt eine Warnung. |
+| c | Keine Hooks, nur OSC 9. | Kein Vertrauen nötig; „fertig" und „wartet" nur über Meldungstexte, `working` nur aus der Ausgabe, keine Kennung zum Fortsetzen. |
+
+**E2 – OpenCode: Woher kommen die Ereignisse?**
+
+| | Weg | Folge |
+|---|---|---|
+| a | Der Dienst hört am gemeinsamen Hintergrunddienst von OpenCode (`127.0.0.1`). Adresse und lokales Passwort stehen in `~/.local/state/opencode/service.json`; der Dienst liest sie, hält das Passwort nur im Speicher und protokolliert es nie. | Alle Zustände, nichts wird geschrieben. Vorschlag. Ändert den Satz „der Hub fasst keine Zugangsdaten an" in Vertrag 0001 zu: „… außer dem lokalen Passwort eines CLI-eigenen Dienstes auf diesem Rechner, nur lesend, nur im Speicher". |
+| b | Eigener OpenCode-Server je Sitzung (`--standalone`) mit einem Plugin, das nur für diesen Start über eine Umgebungsvariable geladen wird. | Keine Passwortdatei. An 2.2.5 nicht erprobt; Sitzungen laufen dann getrennt vom Hintergrunddienst. |
+| c | Vorerst nur die Ausgabe-Deutung. | `blocked` und `done` gibt es für OpenCode dann nicht. |
+
+**E3 – Hinweis bei `blocked` und `done`** (Planschritt 14): Taskleiste und Fenstertitel, Windows-Benachrichtigung
+oder beides.
+
+### B7 Nicht nachgewiesen
+
+Aus Dokumentation oder Quelltext gelesen, an keiner laufenden Sitzung gesehen:
+
+1. Claude Code: ob Rückfragen des Agenten `PermissionRequest` auslösen; ob Hooks aus `--settings` die
+   Vertrauensfrage des Ordners brauchen; ob `/compact` die Kennung behält; ob Hooks ohne Shell
+   (`command` mit `args`) in 2.1.340 laufen – sonst die Shell-Form nach Regel 6.
+2. Codex: dass Hooks aus `-c` tatsächlich laufen; ob `Stop` nach einem Fehler kommt; ob ConPTY OSC 9
+   durchreicht; ob `-c tui.notification_*` die Meldungen einschaltet.
+3. AGY: welche Felder 1.5.27 in OSC 7501 wirklich sendet und ob `AGY_CLI_OSC7501=on` unter ConPTY wirkt; ob
+   ein Titel-Befehl aus `--settings` läuft und die Umgebung der Sitzung erbt.
+4. OpenCode: die Ereignisse auf der Leitung (Aufbau aus dem Quelltext im Programm gelesen); ob eine
+   vorgegebene Kennung `ses_…` angenommen wird; Verhalten, wenn der Hintergrunddienst neu startet.
+
+Trifft einer dieser Punkte nicht zu, fällt die betroffene CLI auf die Ausgabe-Deutung zurück (`stateSource`
+zeigt `output`); keine Sitzung bricht deshalb ab.
+
+Seit dem Bau mit einem Auskunftsbefehl geprüft (`codex features list -c …`, kein Modell): Codex 0.175.0 nimmt
+alle sieben `-c hooks.<Ereignis>=[…]` und die drei `-c tui.…` in genau der Schreibweise des Adapters an und
+weist eine falsche Form (`hooks.Stop=5`) oder einen unbekannten Wert (`tui.notification_method`) ab. Dass
+die Hooks dann auch laufen, bleibt Punkt 2.
+
+### B8 Aus dem Bau der Stufe B – abgenommen am 2026-12-09
+
+Beim Bauen entschieden, weil der Text oben die Frage offen ließ. Nichts davon ändert eine Zeile der Tabellen
+in B3; es sind die Stellen, an denen die Schnittstelle genauer werden musste. Der Nutzer hat die acht Punkte
+am 2026-12-09 abgenommen; die Liste „Bewusst nicht gebaut" darunter bleibt offen.
+
+1. **Eine Meldung darf ohne Zustand kommen.** `StateChange.State` ist `SessionState?`. Ohne Zustand trägt die
+   Meldung nur die Kennung der CLI; die nimmt der Automat von jeder Quelle zu jeder Zeit an, ohne den
+   Zustand, sein Detail oder seine Quelle anzufassen. Gebraucht vom Titel-Befehl von AGY und beim Start, wenn
+   der Adapter die Kennung vorgibt (`LaunchSpec.HarnessSessionId`).
+2. **Derselbe Zustand ohne Detail löscht kein Detail.** Zwei Wege können denselben Zustand melden (AGY:
+   OSC 7501 mit Anlass, Titel-Befehl ohne). Der genauere bleibt stehen. Ein *neuer* Zustand ohne Detail hat
+   wie bisher keines.
+3. **Wann die Ausgabe-Deutung endet.** Ein Signal über Hook oder Ereignisstrom beendet sie immer (Punkt 1
+   aus Stufe A). Ein Signal aus dem Terminal-Strom beendet sie nur, wenn es etwas anderes als `blocked`
+   bedeutet. Grund: läuft bei Codex kein Hook (E1 nicht bestätigt), kommt über OSC 9 nur „wartet auf dich";
+   ohne diese Regel bliebe die Sitzung danach für immer `blocked`.
+4. **Der Ereignisstrom als Typ.** `EventFeed` nennt die Anmeldedatei relativ zum Benutzerordner
+   (`RegistrationFile`), liest daraus das Ziel (`Locate` → `FeedEndpoint` mit Adresse, Benutzer, Passwort)
+   und deutet eine Meldung (`Read` → `FeedEvent` mit Kennung der Sitzung, Kennung der Eltern-Sitzung, Signal
+   und `OwnOnly`). `FeedEndpoint` zeigt beim Ausgeben nur Schema, Rechner und Port. Der Dienst verbindet sich
+   nur mit `http` auf diesem Rechner (`127.0.0.1`, `::1`, `localhost`), ohne Proxy und ohne Weiterleitung;
+   alles andere weist er ab und schreibt es einmal ins Protokoll.
+5. **Was von Unter-Sitzungen zählt.** Rückfragen und Freigaben (`permission.*`, `form.*`) zählen für die
+   Sitzung, die sie gestartet hat, auch über mehrere Stufen. Anfang und Ende eines Zuges
+   (`session.execution.*`) zählen nur für die Sitzung selbst (`OwnOnly`) – sonst wäre die Sitzung „fertig",
+   sobald ihr erster Helfer fertig ist.
+6. **Kennungen werden geprüft, bevor sie ein Argument werden.** Eine Kennung aus einer Nutzlast kommt nur
+   dann in `--resume`, `resume`, `--conversation` oder `--session`, wenn sie aussieht wie eine: UUID bei
+   Claude Code und Codex, `ses_` und Buchstaben oder Ziffern bei OpenCode, bei AGY Buchstaben, Ziffern,
+   `_`, `.`, `-`, höchstens 128 Zeichen, nicht mit `-` beginnend. Sonst ist Fortsetzen nicht möglich
+   (`BuildResume` liefert `null`). So kann keine Nutzlast einen Schalter einschleusen.
+7. **Die Kennung für OpenCode.** Aus der Kennung des Hubs abgeleitet, in der Form, die OpenCode selbst
+   vergibt: `ses_`, zwölf Hex-Zeichen aus der Zeit, vierzehn Zeichen aus der Kennung des Hubs. Spätere
+   Sitzungen sortieren hinter früheren.
+8. **Einstellungen des Dienstes.** `HubOptions` kennt dazu `SignalProgram` (Pfad von `tirnanog.exe`, sonst
+   das laufende Programm), `HomeDir` (Benutzerordner, für die Anmeldedatei) und `RecordSignals`
+   (`TIRNANOG_RECORD_SIGNALS=1`). Der Ordner `sessions\<SessionId>\` verschwindet mit `session.remove`.
+
+Bewusst **nicht** gebaut, damit es niemand für erledigt hält:
+
+- Nach dem Verbinden mit dem Ereignisstrom von OpenCode fragt der Dienst den Stand nicht ab. Was vor dem
+  Verbinden oder während einer Unterbrechung geschah, fehlt, bis das nächste Ereignis kommt.
+- Der Dienst prüft nicht, ob hinter der Adresse aus der Anmeldedatei wirklich OpenCode antwortet; er
+  verlässt sich auf Datei und Adresse auf diesem Rechner.
+- `SessionStart` nach `/compact` setzt nach der Tabelle `idle`, auch mitten in einem Zug. Vorschlag für
+  später: bei `source=compact` nichts ändern – erst, wenn eine Aufzeichnung zeigt, dass es stört.
+
+## Aus Stufe A: abgenommen am 2026-12-09
+
+Fragen, die beim Bau der Stufe A aufgefallen sind. Der Nutzer hat die drei Vorschläge am 2026-12-09
+abgenommen; sie sind in den Abschnitt „Änderung für Stufe B" eingegangen (Regeln nach B2, Verbotsliste B4).
 
 1. **Vorrang nach 30 Sekunden.** Nach der Regel oben dürfte die Ausgabe-Deutung ein `done` oder `blocked`
    überschreiben, das ein Signal vor mehr als 30 Sekunden gesetzt hat – genau die beiden Zustände, auf die

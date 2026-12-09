@@ -63,6 +63,67 @@ public sealed class ServeCommandTests
     }
 
     [Fact]
+    public async Task Stop_ends_the_running_service_and_says_how_many_sessions_went_with_it()
+    {
+        await using var hub = new HubFixture();
+        var client = await hub.ConnectAsync();
+        await hub.CreateAsync(client);
+
+        var (code, output, error) = await CliRunner.RunAsync(CliRunner.HostFor(hub), "serve", "--stop");
+        await hub.Stopped.WaitAsync(HubFixture.Limit, Cancel);
+
+        error.ShouldBeEmpty();
+        code.ShouldBe(ExitCode.Ok);
+        output.ShouldContain("1 laufende Sitzung");
+        output.ShouldContain("Dienst beendet");
+    }
+
+    [Fact]
+    public async Task Stop_without_sessions_says_that_none_was_running()
+    {
+        await using var hub = new HubFixture();
+
+        var (code, output, _) = await CliRunner.RunAsync(CliRunner.HostFor(hub), "serve", "--stop");
+        await hub.Stopped.WaitAsync(HubFixture.Limit, Cancel);
+
+        code.ShouldBe(ExitCode.Ok);
+        output.ShouldContain("es lief keine Sitzung");
+    }
+
+    [Fact]
+    public async Task Stop_without_a_service_starts_none_and_exits_with_zero()
+    {
+        var opened = false;
+        var host = CliRunner.HostWithoutService() with
+        {
+            OpenHub = (_, _) =>
+            {
+                opened = true;
+                throw new InvalidOperationException("serve --stop darf keinen Dienst starten.");
+            },
+        };
+
+        var (code, output, error) = await CliRunner.RunAsync(host, "serve", "--stop");
+
+        error.ShouldBeEmpty();
+        code.ShouldBe(ExitCode.Ok);
+        output.ShouldContain("Es läuft kein Dienst");
+        output.ShouldContain(host.PipeName);
+        opened.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("--stop", "jetzt")]
+    [InlineData("--halt")]
+    public async Task Serve_refuses_arguments_it_does_not_know(params string[] arguments)
+    {
+        var (code, _, error) = await CliRunner.RunAsync(CliRunner.HostWithoutService(), ["serve", .. arguments]);
+
+        code.ShouldBe(ExitCode.Usage);
+        error.ShouldContain("unerwartete Argumente");
+    }
+
+    [Fact]
     public async Task Where_the_service_cannot_run_serve_says_why()
     {
         var host = CliRunner.HostWithoutService() with

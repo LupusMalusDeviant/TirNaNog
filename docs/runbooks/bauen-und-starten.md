@@ -1,6 +1,6 @@
 # Bauen, starten, beenden
 
-Stand 2026-12-09 (Stufe A von Plan 0002). Für den eigenen Rechner; ein Installationspaket gibt es noch nicht.
+Stand 2026-12-09 (Stufe B von Plan 0002). Für den eigenen Rechner; ein Installationspaket gibt es noch nicht.
 
 ## Bauen
 
@@ -24,13 +24,48 @@ Der Dienst läuft weiter, wenn die Oberfläche geschlossen wird, und mit ihm die
 
 ## Den Dienst beenden
 
-Einen Befehl dafür gibt es noch nicht (offene Frage in Vertrag 0002). Bis dahin:
-
 ```powershell
-Get-Process tirnanog | Stop-Process
+dist\tirnanog.exe serve --stop
 ```
 
-Laufende Sitzungen enden damit und stehen beim nächsten Start als „fehlgeschlagen: Dienst beendet" in der Liste.
+Der Befehl sagt, wie viele Sitzungen mit dem Dienst enden. Sie stehen beim nächsten Start als
+„fehlgeschlagen: Dienst beendet" in der Liste und lassen sich bei Claude Code, Codex, OpenCode und AGY mit
+„Fortsetzen" wieder aufnehmen. Läuft kein Dienst, sagt der Befehl das und startet keinen.
+
+## Zustände der vier CLIs (Stufe B)
+
+Der Dienst erfährt den Zustand einer Sitzung von der CLI selbst und greift dafür in keine ihrer dauerhaften
+Einstellungen ein:
+
+| CLI | Woher der Zustand kommt | Was der Dienst dafür mitgibt |
+|---|---|---|
+| Claude Code | Hooks | `--settings` mit einer Datei im Ordner der Sitzung, die nur Hooks enthält |
+| Codex | Hooks, dazu Meldungen im Terminal (OSC 9) | `--no-daemon` und `-c hooks.…`, `-c tui.…` nur für diesen Start |
+| AGY | Meldungen im Terminal (OSC 7501), dazu ein Titel-Befehl | `AGY_CLI_OSC7501=on`, `--settings` mit einer Datei, die nur den Titel-Befehl enthält |
+| OpenCode | Ereignisse seines Hintergrunddienstes auf diesem Rechner | `--session` mit einer Kennung, die der Hub vorgibt |
+
+**Codex fragt beim ersten Start einmal, ob den Hooks vertraut wird.** Das ist der Dialog von Codex selbst;
+bestätigen, dann merkt Codex es sich. Ohne Bestätigung zeigt die Sitzung nur „wartet auf dich" aus den
+Meldungen im Terminal, alles andere aus der Ausgabe (im Kontext steht dann „aus der Ausgabe gedeutet").
+
+**OpenCode:** der Dienst liest Adresse und lokales Passwort aus `~/.local/state/opencode/service.json`, hält
+das Passwort nur im Speicher und verbindet sich nur mit diesem Rechner. Läuft der Hintergrunddienst von
+OpenCode nicht, gibt es für OpenCode-Sitzungen nur die Deutung der Ausgabe.
+
+Der Hinweis, wenn eine Sitzung wartet oder fertig ist: der Fenstertitel beginnt mit der Zahl der wartenden
+Sitzungen („(2) Tír na nÓg"), und das Symbol in der Taskleiste blinkt, bis das Fenster nach vorn kommt.
+
+## Signale aufzeichnen
+
+```powershell
+$env:TIRNANOG_RECORD_SIGNALS = "1"; dist\tirnanog.exe serve
+```
+
+Der Dienst schreibt dann jedes Signal jeder Sitzung **mit seiner Nutzlast** nach
+`%LOCALAPPDATA%\TirNaNog\sessions\<Sitzung>\signale.jsonl`. Die Nutzlast kann Eingaben und Antworten
+enthalten; deshalb nur für die Abnahme einschalten und die Dateien vor dem Weitergeben ansehen. Ohne die
+Variable wird keine Nutzlast irgendwohin geschrieben. „Aus der Liste entfernen" löscht den Ordner der
+Sitzung mit.
 
 ## Wo was liegt
 
@@ -39,6 +74,7 @@ Laufende Sitzungen enden damit und stehen beim nächsten Start als „fehlgeschl
 | Datenbank der Sitzungen | `%LOCALAPPDATA%\TirNaNog\tirnanog.db` |
 | Protokoll des Dienstes (nur Ereignisse, nie Umgebungen) | `%LOCALAPPDATA%\TirNaNog\logs\dienst.log` |
 | Profilordner von WebView2 | `%LOCALAPPDATA%\TirNaNog\webview\` |
+| Startdateien und Aufzeichnung je Sitzung | `%LOCALAPPDATA%\TirNaNog\sessions\<Sitzung>\` |
 
 ## Ein zweiter Dienst zum Ausprobieren
 

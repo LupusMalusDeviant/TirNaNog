@@ -1,0 +1,140 @@
+using System.Buffers;
+using System.Globalization;
+using System.Text.Json;
+using TirNaNog.Core;
+
+namespace TirNaNog.Adapters;
+
+/// <summary>
+/// OpenCode (Vertrag 0003, B3): die Kennung der Sitzung gibt der Hub vor, die Ereignisse kommen vom
+/// Hintergrunddienst von OpenCode auf diesem Rechner (Entscheidung E2 a). Der Adapter beschreibt nur, wo
+/// dessen Anmeldedatei liegt und was seine Meldungen bedeuten; lesen und verbinden tut der Dienst.
+/// </summary>
+public sealed class OpenCodeAdapter(IHost host) : CliAdapter("opencode", "OpenCode", "opencode", host, checkedMajor: 2)
+{
+    /// <summary>Die Ereignisse, die der Dienst beim Server bestellt.</summary>
+    public static IReadOnlyList<string> Events { get; } =
+    [
+        "session.created",
+        "session.execution.started", "session.execution.succeeded", "session.execution.failed",
+        "session.execution.interrupted",
+        "permission.asked", "permission.replied",
+        "form.created", "form.replied", "form.cancelled",
+    ];
+
+    private const string Crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+    private static readonly SearchValues<char> Base62 =
+        SearchValues.Create("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
+
+    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: false);
+
+    public override EventFeed Feed { get; } = new ServiceFeed();
+
+    public override LaunchSpec BuildLaunch(LaunchRequest request) => Launch(request, SessionIdFor(request.SessionId));
+
+    public override LaunchSpec? BuildResume(Session ended, LaunchRequest request) =>
+        IsSessionId(ended.HarnessSessionId) ? Launch(request, ended.HarnessSessionId!) : null;
+
+    public override StateChange? Interpret(Signal signal)
+    {
+        var data = Payload.Object(signal.Payload, "data");
+        return signal.Event switch
+        {
+            "session.execution.started" => new StateChange(SessionState.Working),
+            "permission.asked" => new StateChange(
+                SessionState.Blocked, Payload.Join(Payload.Text(data, "action"), Payload.FirstOf(data, "resources"))),
+            "form.created" => new StateChange(
+                SessionState.Blocked, Payload.Clip(Payload.Text(Payload.Object(data, "form"), "title"))),
+            "permission.replied" or "form.replied" or "form.cancelled" => new StateChange(SessionState.Working),
+            "session.execution.succeeded" => new StateChange(SessionState.Done),
+            "session.execution.failed" => new StateChange(
+                SessionState.Done, Payload.Clip(Payload.Text(Payload.Object(data, "error"), "message"))),
+            "session.execution.interrupted" => new StateChange(SessionState.Idle),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// Die Kennung für OpenCode, aus der Kennung der Sitzung im Hub gebaut und in der Form, die OpenCode
+    /// selbst vergibt: <c>ses_</c>, zwölf Hex-Zeichen Zeit, vierzehn Zeichen Zufall. So sortiert OpenCode die
+    /// Sitzung dort ein, wo sie zeitlich hingehört.
+    /// </summary>
+    public static string SessionIdFor(string hubSessionId)
+    {
+        if (!Ulid.IsValid(hubSessionId))
+        {
+            throw new ArgumentException("Keine Sitzungskennung des Hubs.", nameof(hubSessionId));
+        }
+
+        long milliseconds = 0;
+        foreach (var c in hubSessionId.AsSpan(0, 10))
+        {
+            milliseconds = (milliseconds << 5) | (uint)Crockford.IndexOf(c, StringComparison.Ordinal);
+        }
+
+        // Wie OpenCode: Millisekunden mal 4096 (Platz für einen Zähler), davon die unteren 48 Bit.
+        var time = unchecked((ulong)milliseconds * 0x1000) & 0xFFFF_FFFF_FFFF;
+        return string.Create(CultureInfo.InvariantCulture, $"ses_{time:x12}{hubSessionId[12..]}");
+    }
+
+    public static bool IsSessionId(string? text) =>
+        text is { Length: > 4 and <= 64 }
+        && text.StartsWith("ses_", StringComparison.Ordinal)
+        && text.AsSpan(4).IndexOfAnyExcept(Base62) < 0;
+
+    private LaunchSpec Launch(LaunchRequest request, string sessionId)
+    {
+        var spec = base.BuildLaunch(request);
+        return spec with
+        {
+            // Gibt es die Sitzung, setzt OpenCode sie fort; sonst legt es sie mit dieser Kennung an.
+            Arguments = [.. spec.Arguments, "--session", sessionId, request.Cwd],
+            HarnessSessionId = sessionId,
+        };
+    }
+
+    private sealed class ServiceFeed : EventFeed
+    {
+        public override string RegistrationFile { get; } = Path.Combine(".local", "state", "opencode", "service.json");
+
+        public override FeedEndpoint? Locate(string registration)
+        {
+            var file = Payload.Parse(registration);
+            if (Payload.Text(file, "url") is not { } url || !Uri.TryCreate(url, UriKind.Absolute, out var server))
+            {
+                return null;
+            }
+
+            var events = new Uri(server, "/api/event?types=" + string.Join(',', Events));
+            return new FeedEndpoint(events, "opencode", Payload.Text(file, "password"));
+        }
+
+        public override FeedEvent? Read(string message)
+        {
+            var envelope = Payload.Parse(message);
+            if (Payload.Text(envelope, "type") is not { } type || !Events.Contains(type))
+            {
+                return null;
+            }
+
+            var data = Payload.Object(envelope, "data");
+            var session = Payload.Text(data, "sessionID") ?? Payload.Text(Payload.Object(data, "form"), "sessionID");
+            if (!IsSessionId(session))
+            {
+                return null;
+            }
+
+            if (type == "session.created")
+            {
+                var parent = Payload.Text(data, "parentID");
+                return IsSessionId(parent) ? new FeedEvent(session!, parent, null, OwnOnly: false) : null;
+            }
+
+            // Anfang und Ende eines Zuges gelten nur für die Sitzung selbst: ist eine Unter-Sitzung fertig,
+            // arbeitet die, die sie gestartet hat, noch. Rückfragen dagegen landen beim Nutzer, egal woher.
+            var ownOnly = type.StartsWith("session.execution.", StringComparison.Ordinal);
+            return new FeedEvent(session!, null, new Signal(type, envelope), ownOnly);
+        }
+    }
+}

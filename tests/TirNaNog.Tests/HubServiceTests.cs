@@ -480,8 +480,78 @@ public sealed class HubServiceTests
         var stopped = await client.StopAsync(session.Id, StopMode.Kill, Cancel);
 
         hub.Ptys.Last.Killed.ShouldBeTrue();
-        stopped.State.ShouldBe(SessionState.Failed);
         stopped.EndedAt.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task A_session_the_user_stopped_is_exited_and_says_so_whatever_the_exit_code()
+    {
+        await using var hub = new HubFixture();
+        var client = await hub.ConnectAsync();
+        var session = await hub.CreateAsync(client);
+
+        var stopped = await client.StopAsync(session.Id, StopMode.Kill, Cancel);
+
+        stopped.State.ShouldBe(SessionState.Exited);
+        stopped.StateDetail.ShouldBe("vom Nutzer beendet");
+        stopped.ExitCode.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Shutdown_answers_with_the_running_sessions_and_then_ends_the_service()
+    {
+        await using var hub = new HubFixture();
+        var client = await hub.ConnectAsync();
+        await hub.CreateAsync(client);
+        var ended = await hub.CreateAsync(client);
+        await client.StopAsync(ended.Id, StopMode.Kill, Cancel);
+
+        var result = await client.ShutdownAsync(Cancel);
+
+        result.ShouldBe(new ShutdownResult(Sessions: 1));
+        await hub.Stopped.WaitAsync(HubFixture.Limit, Cancel);
+    }
+
+    [Fact]
+    public async Task Sessions_ended_by_the_service_come_back_as_failed_and_can_be_resumed()
+    {
+        var dataDir = Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
+        try
+        {
+            string id;
+            await using (var first = new HubFixture(dataDir))
+            {
+                var client = await first.ConnectAsync();
+                var session = await first.CreateAsync(client);
+                await SignalAsync(client, first, session, "working", """{"session":"cli-77"}""");
+                id = session.Id;
+                await client.ShutdownAsync(Cancel);
+                await first.Stopped.WaitAsync(HubFixture.Limit, Cancel);
+            }
+
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            await using var second = new HubFixture(dataDir);
+            var again = await second.ConnectAsync();
+
+            var listed = await again.GetSessionAsync(id, Cancel);
+            listed.State.ShouldBe(SessionState.Failed);
+            listed.StateDetail.ShouldBe("Dienst beendet");
+            var resumed = await again.ResumeAsync(id, 80, 24, Cancel);
+            second.Ptys.Last.Start.Arguments.ShouldBe(["--resume", "cli-77"]);
+            resumed.Id.ShouldNotBe(id);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            try
+            {
+                Directory.Delete(dataDir, recursive: true);
+            }
+            catch (IOException)
+            {
+                // SQLite gibt die Datei unter Windows manchmal erst nach dem Test frei.
+            }
+        }
     }
 
     [Fact]

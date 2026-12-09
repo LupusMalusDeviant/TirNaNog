@@ -113,6 +113,24 @@ public sealed class ArchitectureTests
     }
 
     [Fact]
+    public void Only_the_feed_transport_talks_http_and_nothing_else_opens_a_network_connection()
+    {
+        // Abo-Schutz: der Hub ruft kein Modell auf. Die eine benannte Ausnahme vom Netz liest den Ereignisstrom
+        // einer CLI auf diesem Rechner (Vertrag 0003, B1 und E2 a) und weist jede andere Adresse ab.
+        string[] network = ["System.Net.Http", "System.Net.Sockets", "System.Net.WebSockets", "System.Net.WebClient"];
+        Holds(Types.InAssemblies([CoreAssembly, AdaptersAssembly, ProtocolAssembly, PtyAssembly, CliAssembly])
+            .ShouldNot().HaveDependencyOnAny(network));
+        Holds(Types.InAssembly(DienstAssembly)
+            .That().DoNotHaveName(nameof(HttpFeedTransport))
+            .ShouldNot().HaveDependencyOnAny(network));
+
+        // Gegenprobe: die Prüfung sieht die Ausnahme wirklich.
+        Holds(Types.InAssembly(DienstAssembly)
+            .That().HaveName(nameof(HttpFeedTransport))
+            .Should().HaveDependencyOn("System.Net.Http"));
+    }
+
+    [Fact]
     public void The_service_asks_the_machine_only_for_information()
     {
         // Abo-Schutz (ADR 0001): was SystemHost ausführt, kommt von den Adaptern, und die fragen nur nach der

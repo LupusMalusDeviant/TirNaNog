@@ -23,4 +23,9 @@
     <Compile Include="..\..\src\TirNaNog.App\Model\*.cs" Link="App\Model\%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Signalfolgen je CLI im Format der Aufzeichnung des Dienstes; woher sie stammen, sagt Signale\HERKUNFT.md. -->
+    <None Update="Signale\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

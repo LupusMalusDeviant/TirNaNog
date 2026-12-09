@@ -4,8 +4,8 @@ using TirNaNog.Core;
 namespace TirNaNog.Adapters;
 
 /// <summary>
-/// Gemeinsamer Boden aller Adapter: CLI finden, interaktiv starten, Abo-Schutz anwenden. In Stufe A ist das
-/// der ganze Adapter für Claude Code, Codex, OpenCode und AGY; die Signale kommen in Stufe B dazu.
+/// Gemeinsamer Boden aller Adapter: CLI finden, interaktiv starten, Abo-Schutz anwenden. Für die Shell
+/// (generic) ist das der ganze Adapter; die vier CLIs leiten davon ab und bringen ihre Signale mit.
 /// </summary>
 public partial class CliAdapter : IHarnessAdapter
 {
@@ -72,12 +72,19 @@ public partial class CliAdapter : IHarnessAdapter
             notices.Add($"{name} aus der Umgebung der Sitzung entfernt: das Profil läuft über das Abo.");
         }
 
-        return new LaunchSpec(_program, _arguments, environment, notices);
+        return new LaunchSpec(_program, _arguments, environment, notices, [], null);
     }
 
     public virtual LaunchSpec? BuildResume(Session ended, LaunchRequest request) => null;
 
     public virtual StateChange? Interpret(Signal signal) => null;
+
+    public virtual IStreamSignals? CreateStreamSignals() => null;
+
+    public virtual EventFeed? Feed => null;
+
+    /// <summary>Der Hook-Befehl nach Regel 6: ohne Pfad, der Ordner von tirnanog.exe steht im PATH der Sitzung.</summary>
+    protected static string HookCommand(string eventName) => $"tirnanog signal --event {eventName}";
 
     /// <summary>Die erste Zahl mit Punkt in der Ausgabe von --version, etwa "2.1.340".</summary>
     public static string? ParseVersion(string? output)

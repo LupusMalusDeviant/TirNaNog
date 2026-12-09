@@ -4,15 +4,24 @@ using TirNaNog.Tests.Support;
 
 namespace TirNaNog.Tests;
 
-/// <summary>Tests für die Adapter der Stufe A gegen Vertrag 0003: finden, interaktiv starten, Abo schützen.</summary>
+/// <summary>Tests für das, was alle Adapter gemeinsam haben (Vertrag 0003): finden, interaktiv starten, Abo schützen.</summary>
 public sealed class AdaptersTests
 {
     private static readonly Profile Abo = new("claude-abo", "Claude Code (Abo)", "claude", Billing.Subscription, true, null);
 
     private static readonly Profile Lokal = new("generic-shell", "PowerShell", "generic", Billing.Local, true, null);
 
+    /// <summary>Je CLI eine Kennung in der Form, die sie selbst vergibt; nur damit lässt sich fortsetzen.</summary>
+    private static readonly Dictionary<string, string> SessionIds = new()
+    {
+        ["claude"] = "3f6c2a9e-5b1d-4c7a-9e2f-0a1b2c3d4e5f",
+        ["codex"] = "0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b",
+        ["opencode"] = "ses_19ae0c4d8000ABCDEFGHJKMNPQ",
+        ["agy"] = "b7e1c2d3-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+    };
+
     private static LaunchRequest Request(Profile profile) =>
-        new("01JE0000000000000000000000", "zufall", @"C:\projekt", profile, @"C:\daten", 80, 24);
+        new("01JE0000000000000000000000", "zufall", @"C:\projekt", profile, @"C:\daten", 80, 24, @"C:\hub\tirnanog.exe");
 
     private static IHarnessAdapter Adapter(FakeHost host, string id) => AdapterCatalog.Create(host).Single(a => a.Id == id);
 
@@ -131,14 +140,86 @@ public sealed class AdaptersTests
     }
 
     [Fact]
-    public void Stage_a_adapters_have_no_signals_and_cannot_resume()
+    public void No_adapter_resumes_a_cli_headless()
     {
-        foreach (var adapter in AdapterCatalog.Create(new FakeHost()))
+        foreach (var (id, session) in SessionIds)
         {
-            adapter.Capabilities.ShouldBe(new HarnessCapabilities(Signals: false, Resume: false, Usage: false));
-            adapter.Interpret(new Signal("Stop", null)).ShouldBeNull();
-            adapter.BuildResume(Ended(), Request(Abo)).ShouldBeNull();
+            var spec = Adapter(new FakeHost(), id).BuildResume(Recording.Ended(id, session), Request(Abo));
+
+            spec.ShouldNotBeNull($"Adapter {id}");
+            SubscriptionGuard.FindHeadlessSwitch(spec.Arguments).ShouldBeNull($"Adapter {id}");
         }
+    }
+
+    [Fact]
+    public void A_resume_scrubs_the_key_variables_like_a_launch()
+    {
+        foreach (var (id, session) in SessionIds)
+        {
+            var host = new FakeHost();
+            host.Variables["ANTHROPIC_API_KEY"] = "sk-geheim";
+
+            var spec = Adapter(host, id).BuildResume(Recording.Ended(id, session), Request(Abo))!;
+
+            foreach (var name in SubscriptionGuard.KeyVariables)
+            {
+                spec.Environment.ShouldContainKeyAndValue(name, null);
+            }
+
+            spec.Notices.Count.ShouldBe(1, $"Adapter {id}");
+        }
+    }
+
+    [Fact]
+    public void No_adapter_passes_a_model_or_a_switch_that_skips_the_users_approval()
+    {
+        string[] forbidden =
+        [
+            "--model", "-m", "--dangerously-skip-permissions", "--dangerously-bypass-hook-trust",
+            "--dangerously-bypass-approvals-and-sandbox", "--yolo", "--full-auto",
+        ];
+        foreach (var (id, session) in SessionIds)
+        {
+            var adapter = Adapter(new FakeHost(), id);
+            var arguments = adapter.BuildLaunch(Request(Abo)).Arguments
+                .Concat(adapter.BuildResume(Recording.Ended(id, session), Request(Abo))!.Arguments);
+
+            arguments.ShouldNotContain(a => forbidden.Contains(a), $"Adapter {id}");
+        }
+    }
+
+    [Fact]
+    public void The_four_clis_report_signals_and_can_resume()
+    {
+        foreach (var id in SessionIds.Keys)
+        {
+            Adapter(new FakeHost(), id).Capabilities
+                .ShouldBe(new HarnessCapabilities(Signals: true, Resume: true, Usage: false), $"Adapter {id}");
+        }
+    }
+
+    [Fact]
+    public void The_generic_shell_has_no_signals_and_cannot_resume()
+    {
+        var shell = Adapter(new FakeHost(), "generic");
+
+        shell.Capabilities.ShouldBe(new HarnessCapabilities(Signals: false, Resume: false, Usage: false));
+        shell.Interpret(new Signal("Stop", null)).ShouldBeNull();
+        shell.BuildResume(Recording.Ended("generic", "cli-1"), Request(Lokal)).ShouldBeNull();
+        shell.CreateStreamSignals().ShouldBeNull();
+        shell.Feed.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Hook_commands_name_no_path_so_they_do_not_depend_on_where_the_hub_is_installed()
+    {
+        string[] commands =
+        [
+            ClaudeAdapter.Settings(), AgyAdapter.Settings(), .. CodexAdapter.Switches(),
+        ];
+
+        commands.ShouldAllBe(c => !c.Contains(".exe", StringComparison.OrdinalIgnoreCase) && !c.Contains('\\'));
+        commands.ShouldContain(c => c.Contains("tirnanog signal --event ", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -188,9 +269,4 @@ public sealed class AdaptersTests
         missing.Reason!.ShouldContain("Codex");
         AdapterCatalog.ProfileFor(shell, shell.Detect()).Id.ShouldBe("generic-shell");
     }
-
-    private static Session Ended() => new(
-        "01JE0000000000000000000001", "Alt", "claude-abo", "claude", null, @"C:\projekt", SessionState.Exited,
-        DateTimeOffset.UnixEpoch, null, StateSource.Process, false, null, "cli-1", DateTimeOffset.UnixEpoch,
-        DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 0);
 }

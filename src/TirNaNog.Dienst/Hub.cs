@@ -7,6 +7,7 @@ namespace TirNaNog.Dienst;
 public sealed class Hub : IAsyncDisposable
 {
     private readonly SqliteSessionStore _store;
+    private HttpFeedTransport? _feeds;
 
     private Hub(SqliteSessionStore store, SessionManager sessions, HubServer server)
     {
@@ -28,7 +29,8 @@ public sealed class Hub : IAsyncDisposable
         IPtyFactory ptyFactory,
         IReadOnlyList<IHarnessAdapter> adapters,
         TimeProvider time,
-        string version)
+        string version,
+        IFeedTransport? feedTransport = null)
     {
         // Erst die Pipe: sie ist die Sperre gegen einen zweiten Dienst. Wer sie nicht bekommt, darf die
         // Ablage nicht öffnen, sonst gälten dort die Sitzungen des laufenden Dienstes als verwaist.
@@ -38,7 +40,7 @@ public sealed class Hub : IAsyncDisposable
         {
             var log = new HubLog(options.DataDir);
             store = new SqliteSessionStore(options.DataDir);
-            var sessions = new SessionManager(options, ptyFactory, adapters, store, time, log);
+            var sessions = new SessionManager(options, ptyFactory, adapters, store, time, log, feedTransport);
             return new Hub(store, sessions, new HubServer(options, sessions, log, version, time, listener));
         }
         catch
@@ -60,7 +62,19 @@ public sealed class Hub : IAsyncDisposable
             throw new PlatformNotSupportedException("Der Dienst braucht ConPTY und läuft nur unter Windows.");
         }
 
-        return Open(options, new ConPtyFactory(), AdapterCatalog.Create(new SystemHost()), TimeProvider.System, version);
+        var feeds = new HttpFeedTransport();
+        try
+        {
+            var hub = Open(
+                options, new ConPtyFactory(), AdapterCatalog.Create(new SystemHost()), TimeProvider.System, version, feeds);
+            hub._feeds = feeds;
+            return hub;
+        }
+        catch
+        {
+            feeds.Dispose();
+            throw;
+        }
     }
 
     public Task RunAsync(CancellationToken cancellationToken) => Server.RunAsync(cancellationToken);
@@ -70,5 +84,6 @@ public sealed class Hub : IAsyncDisposable
         await Server.DisposeAsync().ConfigureAwait(false);
         await Sessions.DisposeAsync().ConfigureAwait(false);
         _store.Dispose();
+        _feeds?.Dispose();
     }
 }
