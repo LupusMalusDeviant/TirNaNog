@@ -53,10 +53,17 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
     Änderungen an den Verträgen 0001 bis 0003. Vor dem Bau der drei neuen Ansichten (Projekte, Profile,
     Quellen) stehen je zwei gezeigte Varianten und die Wahl des Nutzers.
 17. [Claude-prüfbar] Projekte verwalten, Brokkr-Projekte erkennen, neue Sitzung wahlweise im eigenen Worktree.
+    Stand 2026-12-09: Dienst, Protokoll und Befehlszeile sind gebaut und mit Tests belegt (`project ls|add|rm`,
+    `new --project … --worktree`). Die Ansicht „Projekte" ist nach der gewählten Variante B gebaut (Leiste
+    links, Liste, Seite des Projekts mit Worktrees und Sitzungen, Dialog „Neue Sitzung" mit Worktree-Wahl).
+    Die Nachträge N1 bis N10 in Vertrag 0004 sind am 2026-12-09 abgenommen. Offen: die Abnahme am
+    Bildschirm (unten).
 18. [Claude-prüfbar] Modell-Quellen Ollama, `llama-server`, Strata: Zustand anzeigen, starten, stoppen.
 19. [Claude-prüfbar] Profile pflegen (Harness, Quelle, Modell, Argumente, Umgebung), Kennzeichnung Abo/lokal.
     Vorher die Bindung je CLI an eine Quelle an der Dokumentation der installierten Fassung prüfen und in
-    Vertrag 0004 nachtragen (Vertragsänderung, erneut zur Abnahme – wie Schritt 10).
+    Vertrag 0004 nachtragen (Vertragsänderung, erneut zur Abnahme – wie Schritt 10). Stand 2026-12-09: geprüft
+    und als Befund B1 bis B7 eingetragen, noch nicht abgenommen. B7 (Strata transportiert keine
+    Werkzeugaufrufe) betrifft die Abnahme in Schritt 20.
 20. [braucht Nutzer/Unreal/Hardware] Abnahme: je eine Sitzung „OpenCode mit Ollama" und „Claude Code mit
     Strata" auf diesem Rechner.
 
@@ -132,6 +139,26 @@ Vorher `scripts\publish.ps1` laufen lassen (siehe `docs/runbooks/bauen-und-start
    entfernen" nimmt sie weg.
 9. Urteil zum Aussehen: Farben, Schriftgrößen, Abstände, Breite der drei Spalten. Was stört, wird in
    `src/TirNaNog.App/Theme.xaml` an einer Stelle geändert.
+
+### Abnahme Projekte und Worktrees am Bildschirm (Schritt 17)
+
+Stand 2026-12-09. Am Probe-Dienst gesehen (Bild des Fensters, Wegwerf-Repo, PowerShell-Sitzungen): Leiste,
+Liste, Seite des Projekts, Tabelle der Worktrees, Sprung von einer Sitzung des Projekts in ihr Terminal,
+Dialog „Neue Sitzung" mit Vorschau von Zweig und Ordner. **Nicht geklickt** und deshalb hier zu prüfen:
+
+1. „+ Projekt": einen Ordner wählen. Erwartet: er steht in der Liste, mit Zweig oder „kein Git-Repo"; im
+   Ordner selbst ist nichts dazugekommen.
+2. „Neue Sitzung im Worktree …" mit einem Titel starten. Erwartet: die Ansicht wechselt zu „Sitzungen", das
+   Terminal steht im Ordner `<Projekt>.worktrees\<name>`, im Kontext steht „eigener Worktree"; `git branch`
+   im Projekt zeigt `tnn/<name>`.
+3. In der Tabelle „Sitzung darin" bei einem freien Worktree: die Sitzung startet dort.
+4. „Entfernen …" bei einem Worktree mit einer neuen, nicht gesicherten Datei. Erwartet: erst die Rückfrage,
+   dann eine zweite mit der Liste der Dateien; nach „OK" ist der Ordner weg, der Zweig steht noch.
+5. Bei einem Worktree mit laufender Sitzung und bei einem von Hand angelegten gibt es kein „Entfernen …",
+   und der Grund steht unter dem Ordner.
+6. „Umbenennen" und „Aus der Liste nehmen": der Ordner bleibt, die Sitzungen bleiben und stehen danach ohne
+   Projekt im Kontext.
+7. Urteil zum Aussehen der Ansicht; was stört, wird in `src/TirNaNog.App/Theme.xaml` geändert.
 
 ### Abnahme Stufe B am Bildschirm (Schritt 15)
 

@@ -3,6 +3,7 @@ using System.Text.Json;
 namespace TirNaNog.Core;
 
 /// <summary>Eine Sitzung, wie sie über das Protokoll geht (Vertrag 0002, Datentyp Session).</summary>
+/// <param name="Worktree">Der Worktree, in dem sie läuft (Vertrag 0004); sonst null.</param>
 public sealed record Session(
     string Id,
     string Title,
@@ -20,7 +21,8 @@ public sealed record Session(
     DateTimeOffset CreatedAt,
     DateTimeOffset LastActivityAt,
     DateTimeOffset? EndedAt,
-    int? ExitCode);
+    int? ExitCode,
+    string? Worktree = null);
 
 /// <summary>Was ein Harness kann; die Oberfläche richtet sich danach.</summary>
 public sealed record HarnessCapabilities(bool Signals, bool Resume, bool Usage);

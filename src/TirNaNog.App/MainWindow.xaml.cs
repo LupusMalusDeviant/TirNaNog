@@ -28,6 +28,7 @@ public sealed record SessionRow(string Id, string Title, string Subtitle, string
 public partial class MainWindow : Window
 {
     private readonly SessionBoard _board = new();
+    private readonly ProjectBoard _projects = new();
     private readonly AttentionWatch _attention = new();
     private readonly ObservableCollection<SessionRow> _rows = [];
     private readonly ConcurrentQueue<(string Method, JsonElement? Params)> _incoming = new();
@@ -50,6 +51,9 @@ public partial class MainWindow : Window
         InboxList.ItemsSource = view;
         _active = AddPane();
         _clock.Tick += (_, _) => UpdateContext();
+        ProjectsView.SessionRequested += async (_, target) => await NewSessionInProjectAsync(target);
+        ProjectsView.SessionChosen += (_, sessionId) => ShowSession(sessionId);
+        ProjectsView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
     }
 
     private Session? Selected => _board.Find(_active.SessionId);
@@ -110,6 +114,7 @@ public partial class MainWindow : Window
         ServiceText.Text = $"Dienst {client.Hub.Version} · Prozess {client.Hub.Pid}";
         client.Closed.Register(() => Dispatcher.InvokeAsync(() => OnConnectionLost(client)));
         NewButton.IsEnabled = true;
+        ProjectsView.Bind(client);
         HideNotice();
         try
         {
@@ -166,6 +171,7 @@ public partial class MainWindow : Window
         _client = null;
         ServiceText.Text = "nicht verbunden";
         NewButton.IsEnabled = false;
+        ProjectsView.Bind(null);
         ShowNotice(text, canReconnect: true);
     }
 
@@ -192,6 +198,7 @@ public partial class MainWindow : Window
             for (var round = 0; round < 5; round++)
             {
                 _board.Replace(await client.ListSessionsAsync(includeEnded: true, CancellationToken.None));
+                _projects.Replace(await client.ListProjectsAsync(CancellationToken.None));
                 if (_incoming.IsEmpty)
                 {
                     break;
@@ -235,6 +242,12 @@ public partial class MainWindow : Window
                     break;
                 case Methods.SessionRemoved when parameters.Deserialize(ProtocolJson.Default.SessionRemovedNotice) is { } removed:
                     _board.Remove(removed.SessionId);
+                    break;
+                case Methods.ProjectChanged when parameters.Deserialize(ProtocolJson.Default.Project) is { } project:
+                    _projects.Apply(project);
+                    break;
+                case Methods.ProjectRemoved when parameters.Deserialize(ProtocolJson.Default.ProjectRemovedNotice) is { } gone:
+                    _projects.Remove(gone.ProjectId);
                     break;
                 case Methods.HubNotice when parameters.Deserialize(ProtocolJson.Default.HubNotice) is { } notice:
                     ShowNotice(notice.Text, canReconnect: false);
@@ -291,6 +304,82 @@ public partial class MainWindow : Window
         UpdateContext();
         MarkShownAsSeen();
         ShowWaiting(sessions);
+        ProjectsView.Show(_projects, sessions, _profiles);
+    }
+
+    // ---- Ansichten --------------------------------------------------------------------------------
+
+    /// <summary>Die Leiste links wechselt die Ansicht. Die Terminals bleiben dabei angehängt.</summary>
+    private void OnViewChanged(object sender, RoutedEventArgs e)
+    {
+        // Das erste „Checked" kommt, während das Fenster noch aufgebaut wird.
+        if (ProjectsView is null || SessionsView is null || SplitButton is null)
+        {
+            return;
+        }
+
+        var projects = ProjectsTab.IsChecked == true;
+        ProjectsView.Visibility = projects ? Visibility.Visible : Visibility.Collapsed;
+        SessionsView.Visibility = projects ? Visibility.Collapsed : Visibility.Visible;
+        SplitButton.Visibility = projects ? Visibility.Collapsed : Visibility.Visible;
+        if (!projects)
+        {
+            MarkShownAsSeen();
+        }
+    }
+
+    /// <summary>Zeigt eine Sitzung in der Ansicht „Sitzungen", im Terminal, in dem der Nutzer zuletzt war.</summary>
+    private void ShowSession(string sessionId)
+    {
+        SessionsTab.IsChecked = true;
+        if (_panes.FirstOrDefault(p => p.SessionId == sessionId) is { } already)
+        {
+            Activate(already);
+        }
+        else if (_board.Find(sessionId) is { } session)
+        {
+            _ = _active.ShowAsync(_client, session);
+            SyncSelection();
+            UpdateContext();
+        }
+
+        _active.FocusTerminal();
+    }
+
+    private async Task NewSessionInProjectAsync(SessionTarget target)
+    {
+        if (_client is not { } client || _projects.Find(target.ProjectId) is not { } project)
+        {
+            return;
+        }
+
+        if (_profiles.Count == 0)
+        {
+            await Guarded(async () => _profiles = await client.ListProfilesAsync(CancellationToken.None));
+        }
+
+        var label = target.WorktreePath is null ? null : Path.GetFileName(Path.TrimEndingDirectorySeparator(target.WorktreePath));
+        var dialog = new NewSessionWindow(
+            _profiles, project.Path, new ProjectPlace(project, target.WorktreePath, label, target.NewWorktree))
+        { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.ProfileId is not { } profileId)
+        {
+            return;
+        }
+
+        var pane = _active;
+        await Guarded(async () =>
+        {
+            var session = await client.CreateSessionAsync(
+                new SessionCreateParams(
+                    profileId, string.Empty, pane.Cols, pane.Rows, dialog.SessionTitle, dialog.ProjectId, dialog.Worktree),
+                CancellationToken.None);
+            _board.Apply(session);
+            SessionsTab.IsChecked = true;
+            await pane.ShowAsync(client, session);
+            Refresh();
+            pane.FocusTerminal();
+        });
     }
 
     /// <summary>
@@ -470,6 +559,12 @@ public partial class MainWindow : Window
         ContextProfile.Text = _profiles.FirstOrDefault(p => p.Id == session.ProfileId)?.Name ?? session.ProfileId;
         ContextFolder.Text = session.Cwd;
         ContextId.Text = session.Id;
+
+        // Projekt und Worktree stehen nur da, wenn die Sitzung welche hat.
+        var project = _projects.Find(session.ProjectId);
+        ContextProjectCaption.Visibility = ContextProject.Visibility = project is null ? Visibility.Collapsed : Visibility.Visible;
+        ContextProject.Text = project is null ? string.Empty
+            : session.Worktree is null ? project.Name : $"{project.Name} · eigener Worktree";
 
         var canResume = ended && _harnesses.FirstOrDefault(h => h.Id == session.HarnessId) is { Capabilities.Resume: true };
         StopButton.Visibility = ended ? Visibility.Collapsed : Visibility.Visible;

@@ -1,6 +1,7 @@
 # Vertrag 0004 – Projekte, Worktrees, Profile und Modell-Quellen
 
-Status: **Abgenommen** · 2026-12-09 · E1 bis E5 entschieden, jeweils a)
+Status: **Abgenommen** · 2026-12-09 · E1 bis E5 entschieden, jeweils a) · Nachträge N1 bis N10 aus dem Bau
+von Schritt 17 abgenommen am 2026-12-09 · **zur Abnahme offen:** der Befund B1 bis B7 zur Bindung je CLI (unten)
 
 Deckt Stufe C des Plans 0002 (Schritte 16 bis 20). Entscheidung dahinter: ADR 0004 (Profile aus CLI mal
 Modell-Quelle). Der Nutzer hat den Vertrag am 2026-12-09 abgenommen, mit den Änderungen an den Verträgen
@@ -300,6 +301,14 @@ Vertrag nicht fest: davor stehen zwei gezeigte Varianten und die Wahl des Nutzer
 Fest steht nur: an jeder Sitzung und in jedem Profil steht, worüber sie läuft – „dein Abo", „lokal" oder
 (E4) „über die Quelle ins Netz".
 
+**Gewählt am 2026-12-09 für die Projekte: Variante B, „Projekte als eigene Ansicht".** Eine schmale Leiste
+links wechselt die Ansicht (bisher „Sitzungen" und „Projekte"; „Profile" und „Quellen" kommen mit ihren
+Schritten dazu). Die Ansicht „Projekte" zeigt links die gemerkten Ordner und rechts die Seite des gewählten
+Projekts: Zweig, Stand und Brokkr-Erkennung, die Handgriffe „Neue Sitzung", „Neue Sitzung im Worktree …",
+„Umbenennen", „Aus der Liste nehmen", die Tabelle der Worktrees und die Sitzungen des Projekts. Verworfen
+ist Variante A (Projekte als Gruppierung im Posteingang). Für Profile und Quellen stehen ihre zwei Varianten
+noch aus.
+
 ## Änderungen an bestehenden Verträgen
 
 Mit diesem Vertrag am 2026-12-09 abgenommen:
@@ -334,6 +343,49 @@ Mit diesem Vertrag am 2026-12-09 abgenommen:
 - Ändert sich der Endpunkt einer Quelle, sind die Profile, die sie nennen, bis zur nächsten Abfrage nicht
   startbar.
 - Pfade mit mehr als 240 Zeichen lehnt `worktree.create` ab, bevor `git` läuft.
+
+## Nachträge aus dem Bau von Schritt 17 – abgenommen am 2026-12-09
+
+Beim Bau von Projekten und Worktrees (Dienst und Befehlszeile, 2026-12-09) hat sich gezeigt, was der Text
+oben offen lässt oder ungenau sagt. So ist es gebaut und mit Tests belegt, und der Nutzer hat alle zehn
+Punkte am 2026-12-09 abgenommen. Wo ein Nachtrag dem Text oben widerspricht, gilt der Nachtrag.
+
+| Nr. | Stelle | Nachtrag |
+|---|---|---|
+| N1 | `session.create` | `cwd` darf leer sein, wenn `projectId` genannt ist: die Sitzung startet dann im Ordner des Projekts, mit `worktree` im Worktree. Ohne `projectId` bleibt `cwd` Pflicht. |
+| N2 | `session.create` | `projectId` ist kein freier Text mehr (so stand es in Vertrag 0002): ein unbekanntes Projekt ist `-32007`, und es startet nichts. |
+| N3 | `session.create` mit `worktree: { path }` | Der Pfad muss ein Worktree des Projekts sein, sonst `-32009`. Ein zusätzlich genanntes `cwd` muss darin liegen, sonst `-32602`. `worktree` ohne `projectId` ist `-32602`. |
+| N4 | `project.add` | Der Pfad muss vollständig sein (`-32602`), der Ordner muss es geben (`-32004`). Die Befehlszeile löst einen Ordner relativ zum Aufrufer auf, bevor sie ihn schickt. |
+| N5 | `project.update` | Ein leeres `worktreeRoot` setzt auf die Vorgabe aus E1 zurück; ein leerer `name` ist `-32602`. |
+| N6 | `Project.git.head` | Kann `null` sein: ein Repo ohne Commit hat einen Zweig und keinen Stand. |
+| N7 | Regel 3 | Die Aufrufe wörtlich: `rev-parse --is-inside-work-tree`, `rev-parse --short HEAD`, `branch --show-current`, `status --porcelain`, `worktree list --porcelain -z`. Dazu nur `worktree add -b tnn/<name> <pfad> [<basis>]` und `worktree remove [--force] <pfad>`. Jeder andere Aufruf scheitert, bevor `git` startet. `git` läuft mit `GIT_TERMINAL_PROMPT=0` (fragt nie nach Zugangsdaten) und `GIT_OPTIONAL_LOCKS=0` (die Auskunft schreibt nichts ins Repo). |
+| N8 | Regel 7, `base` | Die Basis ist ein schlichter Name eines Zweigs, Tags oder Commits: ohne Leerzeichen, ohne `~ ^ : ? * [ \`, kein Strich am Anfang, kein `..`, höchstens 200 Zeichen. Ausdrücke wie `HEAD~1` lehnt der Dienst mit `-32602` ab, damit nichts als Schalter bei `git` ankommt. |
+| N9 | Regel 9, `managed` | Welche Worktrees der Hub angelegt hat, merkt er sich am Pfad, nicht am Projekt: das bleibt über einen Neustart des Dienstes und über `project.remove` hinaus bestehen. |
+| N10 | `project.changed` | Kommt auch, wenn sich die Zahl der laufenden Sitzungen oder `exists` ändert. Der Stand wird im Hintergrund gelesen; `project.add` liest ihn einmal sofort. |
+
+Befehlszeile dazu: `new --project <id>` ohne `--cwd` startet im Ordner des Projekts; `--worktree` verlangt
+`--project` und schließt `--cwd` aus.
+
+## Befund zur Bindung je CLI – zur Abnahme offen (vor Schritt 19)
+
+Geprüft am 2026-12-09 an den Hilfetexten und Zeichenketten der installierten Fassungen (Claude Code 2.1.340,
+codex-cli 0.175.0, OpenCode 2.2.5, agy 1.5.27, Ollama 0.40.13), an der Dokumentation im Netz und am Quelltext
+von Strata. **Es wurde keine CLI mit einem Modell gestartet; an einer laufenden Sitzung ist nichts davon
+geprüft.** Die Tabelle „geplanter Weg" oben ist damit überholt; das hier ersetzt sie, sobald es abgenommen ist.
+
+| Nr. | Befund | Folge für den Vertrag |
+|---|---|---|
+| B1 | Codex spricht nur die Responses-API (`wire_api = "chat"` lehnt 0.175.0 ab). Strata bietet nur Chat Completions und `/v1/messages`. | `SourceInfo.Apis` unterscheidet `anthropic`, `openai-chat` und `openai-responses`; die Art `ollama` entfällt. |
+| B2 | **Claude Code** (nur `anthropic`): `--model <modell>` und `--settings <datei im Sitzungsordner>`, Umgebung `ANTHROPIC_BASE_URL` (ohne `/v1`) und der Platzhalter `ANTHROPIC_AUTH_TOKEN`. Fehlt der Platzhalter, bleibt das Abo die Anmeldung, und sein Token ginge im Kopf der Anfrage an den lokalen Endpunkt. | Regel 21 bekommt eine Reihenfolge: erst die Schlüsselvariablen entfernen, dann setzt der Adapter seine Platzhalter. Regel 23 (keine Variable auf `…TOKEN` im Profil) gilt weiter für den Nutzer; der Adapter darf genau diesen einen festen Platzhalter setzen, der kein Geheimnis ist. Dazu die Modell-Variablen für Unteragenten (`ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_SUBAGENT_MODEL`), sonst geht eine Claude-Kennung an den lokalen Endpunkt. |
+| B3 | **Claude Code**, Vorbehalt: in den Einstellungen dieses Nutzers steht eine Liste erlaubter Modelle. Laut Dokumentation ersetzt Claude Code ein Modell außerhalb der Liste beim Start durch das Standardmodell. Folge wäre ein Fehler am lokalen Endpunkt, keine Kosten. Ob die Datei aus `--settings` die Liste erweitert, ist nicht belegt. | Prüfpunkt für die Abnahme mit einer echten Sitzung (Schritt 20); der Hub ändert die Einstellungen des Nutzers nicht. |
+| B4 | **Codex**: mit Ollama an der Standardadresse `--no-daemon --oss --local-provider ollama -m <modell>`, sonst ein eigener Anbieter über `-c model_providers.…` mit `base_url` und `wire_api="responses"`. `--oss` lädt ein Modell nach, das der Quelle fehlt. `-c` steht im Hilfetext als veraltet. | Ein Profil ist nur startbar, wenn die Quelle das Modell in ihrer Liste führt (kein stilles Nachladen). `base_url` wird immer mitgegeben, weil der Anbieter sonst auf die Adresse von OpenAI zurückfällt. |
+| B5 | **OpenCode**: nur mit `--standalone`; die Konfiguration kommt über die Umgebung (`OPENCODE_CONFIG_CONTENT`) mit einem eigenen Anbieter und `enabled_providers`, damit die Sitzung nicht auf einen bezahlten Anbieter wechseln kann. Ohne `--standalone` griffe nichts, und die Sitzung liefe still mit der Konfiguration des Nutzers. | Der Weg über eine Datei im Sitzungsordner entfällt (eine `opencode.json` im Projekt würde sie überstimmen). Offen: ob die Signale aus Stufe B im Standalone-Betrieb gleich bleiben. |
+| B6 | **AGY** kann nur Endpunkte mit der Gemini-API. Keine der drei Quellen bietet sie. | `Bind` liefert für AGY nichts; ein solches Profil ist nicht startbar, mit Grund. |
+| B7 | **Strata** transportiert heute keine Werkzeugaufrufe (nur Text) und hat kein `/v1/responses`. Eine Agent-CLI könnte damit reden, aber nicht arbeiten. | Zu entscheiden: a) Profile mit Strata sind startbar und tragen den Hinweis „ohne Werkzeugaufrufe"; b) sie sind nicht startbar, bis Strata Werkzeugaufrufe kann. Für Codex gilt in beiden Fällen „nicht startbar". Betrifft die Abnahme in Schritt 20 („Claude Code mit Strata"). |
+
+Außerdem für die Abnahme wichtig: Ollama führt auf diesem Rechner derzeit nur Modelle im Netz (`:cloud`).
+Eine Sitzung darüber wäre nach E4 `remote`; für eine Probe mit `local` braucht es ein lokal geladenes Modell.
+Ein `llama-server` mit `/v1/messages` und `/v1/responses` ist an der hier gebauten Fassung nicht geprüft.
 
 ## Offene Punkte
 

@@ -113,6 +113,7 @@
     "src/TirNaNog/Commands/Greet.cs": "sha256:26be4430c4e06b40c63bc8d2211a07d988b7b4f42851c02249eb3ec71e7c37e3",
     "src/TirNaNog/Commands/Ls.cs": "sha256:7513955404b7433db7502f0cbbe5454a1377b1b9d03a90aef09d67998c0109ed",
     "src/TirNaNog/Commands/New.cs": "sha256:40a1fd1ff57f824d129827fd88bd69fad47256fcf5a8a5d52504713310f72462",
+    "src/TirNaNog/Commands/Project.cs": "sha256:bc4de322311c1df18247b93e55820305fb6a0bb6a4cb529b0e7e423c1b73798d",
     "src/TirNaNog/Commands/Send.cs": "sha256:0679e3104d0eee66702b44691a8c6f27f05f165fc96529b7e56e95113acd49d7",
     "src/TirNaNog/Commands/Serve.cs": "sha256:277a6011bef00c92bda9313e03a5bf45ed12bc9bdfdbae8305844fe50411e3ec",
     "src/TirNaNog/Commands/Signal.cs": "sha256:87d1ce3730454f5f94beb05ce82ab19025a6f560d2ac545d5fd1abfe1548025e",
@@ -130,12 +131,17 @@
     "tests/TirNaNog.Tests/CommandLineTests.cs": "sha256:2f8ca9b3b95fe6105e90a34f89e7c08ba84139c36aead152074524e0757d7601",
     "tests/TirNaNog.Tests/ConPtyTests.cs": "sha256:174a4e54b7a1db733301c46593257d2feab112b5714912d1d400e389b11fef85",
     "tests/TirNaNog.Tests/FeedListenerTests.cs": "sha256:204adb1cc09bb39462f12aaa8103f0a7489470ffea0127d6b2e601de9315da07",
+    "tests/TirNaNog.Tests/GitTests.cs": "sha256:44b197c00df8d8c08907f454c0ca1241d9a4f7838c50797453bf586a957f6a65",
     "tests/TirNaNog.Tests/HubServiceTests.cs": "sha256:b9e64eae705dfbcfd92a821df702ca7300087edfda154a8985d1f0ebdf551479",
     "tests/TirNaNog.Tests/LineReaderTests.cs": "sha256:8df058b890dd2092d0823cff74eb18ea9a8c86ec783bd7fbadcd5ae0962f7cb3",
     "tests/TirNaNog.Tests/LsCommandTests.cs": "sha256:d60ee4f3aa45443f0acb83c2b535f760b444b121cdbc631a715be9ff776b7e89",
     "tests/TirNaNog.Tests/NewCommandTests.cs": "sha256:d1aaa3e5bdff4708789a3d1bcc2382e5567fc496e6e43a0e8a0c7714b804e76a",
     "tests/TirNaNog.Tests/OpenCodeAdapterTests.cs": "sha256:0580356e49dec35511d892062003601e0250573c32070ef2a1363851522f10fc",
     "tests/TirNaNog.Tests/OutputBufferTests.cs": "sha256:99dd53b98dcd558c3da67702d52f68ebbe011bcf6a4c8d6e96b0a39da6fdf827",
+    "tests/TirNaNog.Tests/ProjectBoardTests.cs": "sha256:e75e8a5547cc429734af717439ce714f14a7063715e81607bcfd4b2db5a8ac34",
+    "tests/TirNaNog.Tests/ProjectCommandTests.cs": "sha256:f5bb1e78b69fb2303f64ec1cb7697f250f823cd372bef1a5347b724a75dc1826",
+    "tests/TirNaNog.Tests/ProjectRulesTests.cs": "sha256:2650de35c046d63bfd91ed6f740731c8d97f2da771c3747862f35f7bbf373d94",
+    "tests/TirNaNog.Tests/ProjectServiceTests.cs": "sha256:f5df86f537923e9754cb5862b8d1b81f890d176cf8eb01cfb320d45b9ecfe632",
     "tests/TirNaNog.Tests/RpcConnectionTests.cs": "sha256:1e7849ea7f9139895b0fb9d8ea610495df8c81fa9a7b8e945d5b072dd81df284",
     "tests/TirNaNog.Tests/SendCommandTests.cs": "sha256:bd5f242687d81d19b3beac1ce7718fed68259a9f47f92f98859981bff017bec3",
     "tests/TirNaNog.Tests/ServeCommandTests.cs": "sha256:b2e325bf29e60046aa6f49c77c479486cc3a49d2e48a38876c8e3ab6a1da601f",
@@ -329,6 +335,31 @@
       "id": "contract",
       "version": "1.0.0",
       "name": "Projekte-und-Profile"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "name": "Project"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "ProjectRules"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "Git"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "ProjectService"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "ProjectBoard"
     }
   ],
   "resolvedCatalog": [

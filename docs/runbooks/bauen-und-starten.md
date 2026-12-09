@@ -67,11 +67,31 @@ enthalten; deshalb nur für die Abnahme einschalten und die Dateien vor dem Weit
 Variable wird keine Nutzlast irgendwohin geschrieben. „Aus der Liste entfernen" löscht den Ordner der
 Sitzung mit.
 
+## Projekte und Worktrees (Stufe C)
+
+In der Oberfläche: links in der Leiste „Projekte". Dieselben Handgriffe an der Befehlszeile:
+
+```powershell
+tirnanog project add X:\CodingAdventures2\TirNaNog        # merkt den Ordner; nennt die Kennung
+tirnanog project ls                                       # Zweig (mit * bei ungesicherten Änderungen), Sitzungen, Ordner
+tirnanog new --profile <id> --project tirnanog            # Sitzung im Ordner des Projekts
+tirnanog new --profile <id> --project tirnanog --worktree profil-pflege
+tirnanog project rm tirnanog                              # nur der Eintrag; Ordner, Worktrees, Sitzungen bleiben
+```
+
+- Ein Worktree entsteht neben dem Projekt in `<Projektordner>.worktrees\<name>` auf dem neuen Zweig
+  `tnn/<name>`. Ohne Namen kommt er aus dem Titel der Sitzung, sonst aus Datum und Sitzungskennung.
+- Der Dienst entfernt keinen Worktree von selbst und löscht nie einen Zweig. Aufräumen von Hand:
+  `git worktree remove <pfad>` und, wenn gewollt, `git branch -d tnn/<name>`.
+- Der Dienst ruft `git` nur zum Lesen des Stands und für `worktree add` / `worktree remove` auf; er
+  committet, pusht und merged nichts. Fehlt `git`, zeigt `project ls` einen Strich statt des Zweigs, und
+  `--worktree` scheitert mit dem Grund.
+
 ## Wo was liegt
 
 | Was | Ort |
 |---|---|
-| Datenbank der Sitzungen | `%LOCALAPPDATA%\TirNaNog\tirnanog.db` |
+| Datenbank der Sitzungen, Projekte und vom Hub angelegten Worktrees | `%LOCALAPPDATA%\TirNaNog\tirnanog.db` |
 | Protokoll des Dienstes (nur Ereignisse, nie Umgebungen) | `%LOCALAPPDATA%\TirNaNog\logs\dienst.log` |
 | Profilordner von WebView2 | `%LOCALAPPDATA%\TirNaNog\webview\` |
 | Startdateien und Aufzeichnung je Sitzung | `%LOCALAPPDATA%\TirNaNog\sessions\<Sitzung>\` |

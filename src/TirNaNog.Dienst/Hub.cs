@@ -7,16 +7,22 @@ namespace TirNaNog.Dienst;
 public sealed class Hub : IAsyncDisposable
 {
     private readonly SqliteSessionStore _store;
+    private readonly SqliteProjectStore _projectStore;
     private HttpFeedTransport? _feeds;
 
-    private Hub(SqliteSessionStore store, SessionManager sessions, HubServer server)
+    private Hub(
+        SqliteSessionStore store, SqliteProjectStore projectStore, SessionManager sessions, ProjectManager projects, HubServer server)
     {
         _store = store;
+        _projectStore = projectStore;
         Sessions = sessions;
+        Projects = projects;
         Server = server;
     }
 
     public SessionManager Sessions { get; }
+
+    public ProjectManager Projects { get; }
 
     public HubServer Server { get; }
 
@@ -36,15 +42,21 @@ public sealed class Hub : IAsyncDisposable
         // Ablage nicht öffnen, sonst gälten dort die Sitzungen des laufenden Dienstes als verwaist.
         var listener = HubServer.Claim(options.PipeName);
         SqliteSessionStore? store = null;
+        SqliteProjectStore? projectStore = null;
         try
         {
             var log = new HubLog(options.DataDir);
             store = new SqliteSessionStore(options.DataDir);
+            projectStore = new SqliteProjectStore(options.DataDir);
             var sessions = new SessionManager(options, ptyFactory, adapters, store, time, log, feedTransport);
-            return new Hub(store, sessions, new HubServer(options, sessions, log, version, time, listener));
+            var projects = new ProjectManager(projectStore, new Git(), time, log, () => sessions.List(includeEnded: false));
+            sessions.Projects = projects;
+            return new Hub(
+                store, projectStore, sessions, projects, new HubServer(options, sessions, projects, log, version, time, listener));
         }
         catch
         {
+            projectStore?.Dispose();
             store?.Dispose();
             listener.Dispose();
             throw;
@@ -83,6 +95,7 @@ public sealed class Hub : IAsyncDisposable
     {
         await Server.DisposeAsync().ConfigureAwait(false);
         await Sessions.DisposeAsync().ConfigureAwait(false);
+        _projectStore.Dispose();
         _store.Dispose();
         _feeds?.Dispose();
     }

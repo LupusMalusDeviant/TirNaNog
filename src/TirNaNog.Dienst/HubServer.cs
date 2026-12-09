@@ -35,6 +35,7 @@ public sealed class HubServer : IAsyncDisposable
 {
     private readonly HubOptions _options;
     private readonly SessionManager _sessions;
+    private readonly ProjectManager _projects;
     private readonly HubLog _log;
     private readonly string _version;
     private readonly DateTimeOffset _startedAt;
@@ -44,16 +45,31 @@ public sealed class HubServer : IAsyncDisposable
 
     /// <param name="listener">Die mit <see cref="Claim"/> belegte Pipe; sie gehört von nun an dem Server.</param>
     public HubServer(
-        HubOptions options, SessionManager sessions, HubLog log, string version, TimeProvider time, NamedPipeServerStream listener)
+        HubOptions options,
+        SessionManager sessions,
+        ProjectManager projects,
+        HubLog log,
+        string version,
+        TimeProvider time,
+        NamedPipeServerStream listener)
     {
         _listener = listener;
         _options = options;
         _sessions = sessions;
+        _projects = projects;
         _log = log;
         _version = version;
         _startedAt = time.GetUtcNow();
         _sessions.OnSessionChanged = session =>
+        {
             Broadcast(Methods.SessionChanged, RpcConnection.ToElement(session, ProtocolJson.Default.Session));
+            _projects.Observe(session);
+        };
+        _projects.OnProjectChanged = project =>
+            Broadcast(Methods.ProjectChanged, RpcConnection.ToElement(project, ProtocolJson.Default.Project));
+        _projects.OnProjectRemoved = id => Broadcast(
+            Methods.ProjectRemoved,
+            RpcConnection.ToElement(new ProjectRemovedNotice(id), ProtocolJson.Default.ProjectRemovedNotice));
         _sessions.OnSessionRemoved = id => Broadcast(
             Methods.SessionRemoved,
             RpcConnection.ToElement(new SessionRemovedNotice(id), ProtocolJson.Default.SessionRemovedNotice));
@@ -142,6 +158,7 @@ public sealed class HubServer : IAsyncDisposable
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
                 _sessions.Tick();
+                _ = _projects.Tick(_clients.Keys.Any(c => c.Greeted));
             }
         }
         catch (OperationCanceledException)
@@ -238,8 +255,58 @@ public sealed class HubServer : IAsyncDisposable
                 {
                     var create = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SessionCreateParams);
                     Require(create.ProfileId, "profileId");
-                    Require(create.Cwd, "cwd");
+
+                    // Den Ordner bestimmt sonst das Projekt oder der Worktree (Vertrag 0004).
+                    if (string.IsNullOrWhiteSpace(create.ProjectId))
+                    {
+                        Require(create.Cwd, "cwd");
+                    }
+
                     return SessionResult(_sessions.Create(create));
+                }
+
+            case Methods.ProjectList:
+                return Result(_projects.List(), ProtocolJson.Default.IReadOnlyListProject);
+
+            case Methods.ProjectAdd:
+                {
+                    var add = RpcConnection.ReadParams(parameters, ProtocolJson.Default.ProjectAddParams);
+                    Require(add.Path, "path");
+                    return Result(_projects.Add(add), ProtocolJson.Default.Project);
+                }
+
+            case Methods.ProjectUpdate:
+                {
+                    var update = RpcConnection.ReadParams(parameters, ProtocolJson.Default.ProjectUpdateParams);
+                    Require(update.ProjectId, "projectId");
+                    return Result(_projects.Update(update), ProtocolJson.Default.Project);
+                }
+
+            case Methods.ProjectRemove:
+                {
+                    var projectId = ProjectId(parameters);
+                    _projects.Remove(projectId);
+                    _sessions.ClearProject(projectId);
+                    return Done();
+                }
+
+            case Methods.WorktreeList:
+                return Result(_projects.Worktrees(ProjectId(parameters)), ProtocolJson.Default.IReadOnlyListWorktree);
+
+            case Methods.WorktreeCreate:
+                {
+                    var create = RpcConnection.ReadParams(parameters, ProtocolJson.Default.WorktreeCreateParams);
+                    Require(create.ProjectId, "projectId");
+                    return Result(_projects.CreateWorktree(create), ProtocolJson.Default.Worktree);
+                }
+
+            case Methods.WorktreeRemove:
+                {
+                    var remove = RpcConnection.ReadParams(parameters, ProtocolJson.Default.WorktreeRemoveParams);
+                    Require(remove.ProjectId, "projectId");
+                    Require(remove.Path, "path");
+                    _projects.RemoveWorktree(remove);
+                    return Done();
                 }
 
             case Methods.SessionAttach:
@@ -334,6 +401,13 @@ public sealed class HubServer : IAsyncDisposable
     {
         var id = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SessionIdParams).SessionId;
         Require(id, "sessionId");
+        return id;
+    }
+
+    private static string ProjectId(JsonElement? parameters)
+    {
+        var id = RpcConnection.ReadParams(parameters, ProtocolJson.Default.ProjectIdParams).ProjectId;
+        Require(id, "projectId");
         return id;
     }
 

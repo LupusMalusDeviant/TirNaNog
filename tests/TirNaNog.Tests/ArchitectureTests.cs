@@ -92,20 +92,21 @@ public sealed class ArchitectureTests
     [Fact]
     public void Only_the_terminal_module_starts_sessions()
     {
-        // Grenze 4: außerhalb von TirNaNog.Pty startet niemand einen Prozess, bis auf die zwei benannten
-        // Ausnahmen: Auskunftsbefehle der Adapter (SystemHost) und der Start des Dienstes selbst (HubLauncher).
+        // Grenze 4: außerhalb von TirNaNog.Pty startet niemand einen Prozess, bis auf die drei benannten
+        // Ausnahmen: Auskunftsbefehle der Adapter (SystemHost), der Start des Dienstes selbst (HubLauncher)
+        // und git für Auskunft und Worktrees (Git, Vertrag 0004).
         Holds(Types.InAssemblies([CoreAssembly, AdaptersAssembly, CliAssembly])
             .ShouldNot().HaveDependencyOn("System.Diagnostics.Process"));
         Holds(Types.InAssembly(DienstAssembly)
-            .That().DoNotHaveName(nameof(SystemHost))
+            .That().DoNotHaveName(nameof(SystemHost), nameof(Git))
             .ShouldNot().HaveDependencyOn("System.Diagnostics.Process"));
         Holds(Types.InAssembly(ProtocolAssembly)
             .That().DoNotHaveName(nameof(HubLauncher))
             .ShouldNot().HaveDependencyOn("System.Diagnostics.Process"));
 
-        // Gegenprobe: die Prüfung sieht die beiden Ausnahmen wirklich, sie ist also nicht blind.
+        // Gegenprobe: die Prüfung sieht die Ausnahmen wirklich, sie ist also nicht blind.
         Holds(Types.InAssembly(DienstAssembly)
-            .That().HaveName(nameof(SystemHost))
+            .That().HaveName(nameof(SystemHost), nameof(Git))
             .Should().HaveDependencyOn("System.Diagnostics.Process"));
         Holds(Types.InAssembly(ProtocolAssembly)
             .That().HaveName(nameof(HubLauncher))
@@ -147,5 +148,26 @@ public sealed class ArchitectureTests
         }
 
         host.Queries.Select(q => q.Arguments).Distinct().ShouldBe(["--version"]);
+    }
+
+    [Fact]
+    public void Git_runs_only_the_calls_the_contract_names()
+    {
+        // Vertrag 0004, Regeln 3 und 7 bis 9: der Dienst liest den Stand und legt Worktrees an oder entfernt
+        // sie. Er committet, pusht, merged und löscht nichts; ein anderer Aufruf scheitert, bevor git startet.
+        var git = new Git("git-das-es-nicht-gibt");
+        var folder = OperatingSystem.IsWindows() ? @"X:\Code\Hub.worktrees\a" : "/code/hub.worktrees/a";
+
+        Should.Throw<InvalidOperationException>(() => git.AddWorktree(folder, folder, "main", null))
+            .Message.ShouldContain("Nicht erlaubter Aufruf von git");
+        Should.Throw<InvalidOperationException>(() => git.AddWorktree(folder, folder, "tnn/a", "--force"));
+        Should.Throw<InvalidOperationException>(() => git.AddWorktree(folder, "relativ", "tnn/a", null));
+        Should.Throw<InvalidOperationException>(() => git.RemoveWorktree(folder, "--force", force: true));
+
+        // Was die Klasse von sich aus aufruft, steht vollständig in GitCommands; mehr öffentliche Wege gibt es nicht.
+        typeof(Git).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.DeclaredOnly)
+            .Select(m => m.Name).Order()
+            .ShouldBe(["AddWorktree", "Changes", "Info", "IsWorkTree", "RemoveWorktree", "Worktrees"]);
     }
 }

@@ -64,7 +64,10 @@ internal sealed class LiveSession
 
     public IHarnessAdapter Adapter { get; }
 
-    public string? ProjectId { get; }
+    public string? ProjectId { get; set; }
+
+    /// <summary>Der Worktree, in dem die Sitzung läuft; sonst null (Vertrag 0004).</summary>
+    public string? Worktree { get; init; }
 
     public string Cwd { get; }
 
@@ -137,7 +140,8 @@ internal sealed class LiveSession
         CreatedAt,
         LastActivityAt,
         EndedAt,
-        ExitCode);
+        ExitCode,
+        Worktree);
 
     /// <summary>Schreibt Eingabe in das Terminal; mehrere Schreiber kommen nacheinander dran.</summary>
     public Task WriteInputAsync(ReadOnlyMemory<byte> bytes)

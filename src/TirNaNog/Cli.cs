@@ -23,10 +23,12 @@ internal static class Cli
         // >>> brokkr:usage
         ("serve [--stop]", "startet den Dienst; läuft er schon, wird das gemeldet. Mit --stop: beendet ihn"),
         ("ls [--all]", "zeigt die Sitzungen, mit --all auch die beendeten"),
-        ("new --profile <id> [--cwd <ordner>] [--title <text>]", "startet eine Sitzung und nennt ihre Kennung"),
+        ("new --profile <id> [--cwd <ordner>] [--title <text>] [--project <id> [--worktree [<name>]]]",
+            "startet eine Sitzung und nennt ihre Kennung; mit --worktree in einem neuen Git-Worktree des Projekts"),
         ("send <sitzung> <text> [--no-submit]", "tippt <text> in die Sitzung, ohne --no-submit mit Enter"),
         ("stop <sitzung> [--kill]", "beendet die Sitzung: erst Strg+C, mit --kill sofort"),
         ("signal --event <name>", "meldet ein Ereignis der CLI an den Dienst (für Hooks)"),
+        ("project ls | add <ordner> [--name <text>] | rm <projekt>", "zeigt die Projekte, merkt einen Ordner als Projekt oder nimmt eines aus der Liste"),
         // <<< brokkr:usage
         ("--version", "Version"),
         ("--help", "diese Hilfe"),
@@ -84,6 +86,8 @@ internal static class Cli
                 return Stop.Run([.. args.Skip(1)], output, error);
             case ["signal", ..]:
                 return Signal.Run([.. args.Skip(1)], output, error);
+            case ["project", ..]:
+                return Project.Run([.. args.Skip(1)], output, error);
             // <<< brokkr:commands
             default:
                 error.WriteLine($"Unbekannter Aufruf: {string.Join(' ', args)}");

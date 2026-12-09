@@ -30,9 +30,20 @@ public static class Methods
     public const string SessionRemove = "session.remove";
     public const string SignalReport = "signal.report";
 
+    // Vertrag 0004
+    public const string ProjectList = "project.list";
+    public const string ProjectAdd = "project.add";
+    public const string ProjectUpdate = "project.update";
+    public const string ProjectRemove = "project.remove";
+    public const string WorktreeList = "worktree.list";
+    public const string WorktreeCreate = "worktree.create";
+    public const string WorktreeRemove = "worktree.remove";
+
     public const string SessionChanged = "session.changed";
     public const string SessionRemoved = "session.removed";
     public const string HubNotice = "hub.notice";
+    public const string ProjectChanged = "project.changed";
+    public const string ProjectRemoved = "project.removed";
 }
 
 /// <summary>Fehlercodes aus Vertrag 0002.</summary>
@@ -50,6 +61,11 @@ public static class ErrorCodes
     public const int FolderMissing = -32004;
     public const int StateForbids = -32005;
     public const int LaunchFailed = -32006;
+
+    // Vertrag 0004
+    public const int UnknownProject = -32007;
+    public const int NoGit = -32008;
+    public const int WorktreeFailed = -32009;
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<StopMode>))]
@@ -86,8 +102,37 @@ public sealed record SessionListParams(bool? IncludeEnded = null);
 
 public sealed record SessionIdParams(string SessionId);
 
+/// <param name="Cwd">Darf leer sein, wenn ein Projekt oder ein Worktree den Ordner bestimmt (Vertrag 0004).</param>
 public sealed record SessionCreateParams(
-    string ProfileId, string Cwd, int Cols, int Rows, string? Title = null, string? ProjectId = null);
+    string ProfileId,
+    string Cwd,
+    int Cols,
+    int Rows,
+    string? Title = null,
+    string? ProjectId = null,
+    WorktreeChoice? Worktree = null);
+
+/// <summary>
+/// Der Worktree für eine neue Sitzung (Vertrag 0004): mit <see cref="Path"/> ein vorhandener des Projekts,
+/// sonst wird einer angelegt, benannt nach <see cref="Name"/> und ausgehend von <see cref="Base"/>.
+/// </summary>
+public sealed record WorktreeChoice(string? Name = null, string? Base = null, string? Path = null);
+
+public sealed record ProjectIdParams(string ProjectId);
+
+public sealed record ProjectAddParams(string Path, string? Name = null);
+
+/// <param name="WorktreeRoot">Fehlt: unverändert. Leer: zurück zur Vorgabe neben dem Projekt.</param>
+public sealed record ProjectUpdateParams(string ProjectId, string? Name = null, string? WorktreeRoot = null);
+
+public sealed record WorktreeCreateParams(string ProjectId, string? Name = null, string? Base = null);
+
+public sealed record WorktreeRemoveParams(string ProjectId, string Path, bool? Force = null);
+
+public sealed record ProjectRemovedNotice(string ProjectId);
+
+/// <summary>Fehlerdaten zu -32009: die Meldung von git oder die Dateien mit ungesicherten Änderungen.</summary>
+public sealed record WorktreeErrorData(string? Detail = null, IReadOnlyList<string>? Files = null);
 
 public sealed record SessionAttachParams(string SessionId, int Cols, int Rows);
 
@@ -173,4 +218,15 @@ public sealed record RpcError(int Code, string Message)
 [JsonSerializable(typeof(MismatchData))]
 [JsonSerializable(typeof(ReasonData))]
 [JsonSerializable(typeof(DetailData))]
+[JsonSerializable(typeof(Project))]
+[JsonSerializable(typeof(IReadOnlyList<Project>))]
+[JsonSerializable(typeof(Worktree))]
+[JsonSerializable(typeof(IReadOnlyList<Worktree>))]
+[JsonSerializable(typeof(ProjectIdParams))]
+[JsonSerializable(typeof(ProjectAddParams))]
+[JsonSerializable(typeof(ProjectUpdateParams))]
+[JsonSerializable(typeof(WorktreeCreateParams))]
+[JsonSerializable(typeof(WorktreeRemoveParams))]
+[JsonSerializable(typeof(ProjectRemovedNotice))]
+[JsonSerializable(typeof(WorktreeErrorData))]
 public sealed partial class ProtocolJson : JsonSerializerContext;

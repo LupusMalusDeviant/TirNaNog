@@ -1,0 +1,556 @@
+using System.Text.Json;
+using TirNaNog.Core;
+using TirNaNog.Protocol;
+
+namespace TirNaNog.Dienst;
+
+/// <summary>
+/// Führt die Projekte und ihre Worktrees (Vertrag 0004). Ein Projekt ist ein gemerkter Ordner: der Dienst
+/// legt nichts hinein. Worktrees entstehen nur auf ausdrücklichen Wunsch und verschwinden nie von selbst.
+/// </summary>
+public sealed class ProjectManager
+{
+    /// <summary>So alt darf der Git-Stand eines Projekts werden, solange ein Client verbunden ist.</summary>
+    public static readonly TimeSpan GitRefresh = TimeSpan.FromSeconds(30);
+
+    /// <summary>Längere Pfade lehnt worktree.create ab, bevor git läuft.</summary>
+    public const int MaxPathLength = 240;
+
+    /// <summary>Hängt an den Projektordner an, wenn kein eigener Ort für Worktrees gesetzt ist (E1 a).</summary>
+    public const string WorktreeSuffix = ".worktrees";
+
+    private readonly SqliteProjectStore _store;
+    private readonly Git _git;
+    private readonly TimeProvider _time;
+    private readonly HubLog _log;
+    private readonly Func<IReadOnlyList<Session>> _running;
+    private readonly Lock _lock = new();
+    private readonly Dictionary<string, Entry> _projects = new(StringComparer.Ordinal);
+    private readonly List<ManagedWorktree> _managed;
+    private int _refreshing;
+
+    /// <param name="running">Die laufenden Sitzungen, für Zähler und Sperren.</param>
+    public ProjectManager(
+        SqliteProjectStore store, Git git, TimeProvider time, HubLog log, Func<IReadOnlyList<Session>> running)
+    {
+        _store = store;
+        _git = git;
+        _time = time;
+        _log = log;
+        _running = running;
+        foreach (var project in _store.LoadProjects())
+        {
+            _projects[project.Id] = new Entry(project);
+        }
+
+        _managed = [.. _store.LoadWorktrees()];
+    }
+
+    public Action<Project>? OnProjectChanged { get; set; }
+
+    public Action<string>? OnProjectRemoved { get; set; }
+
+    public IReadOnlyList<Project> List()
+    {
+        List<Entry> entries;
+        lock (_lock)
+        {
+            entries = [.. _projects.Values];
+        }
+
+        var running = _running();
+        var projects = new List<Project>();
+        foreach (var entry in entries)
+        {
+            if (!entry.Inspected)
+            {
+                Inspect(entry);
+            }
+
+            projects.Add(Snapshot(entry, running));
+        }
+
+        projects.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+        return projects;
+    }
+
+    public Project Add(ProjectAddParams parameters)
+    {
+        var path = FullPath(parameters.Path, "path");
+        if (!Directory.Exists(path))
+        {
+            throw new RpcException(ErrorCodes.FolderMissing, $"Ordner fehlt oder ist nicht lesbar: {path}");
+        }
+
+        var name = string.IsNullOrWhiteSpace(parameters.Name) ? FolderName(path) : parameters.Name.Trim();
+        Entry entry;
+        lock (_lock)
+        {
+            if (_projects.Values.FirstOrDefault(p => ProjectRules.SamePath(p.Stored.Path, path)) is { } existing)
+            {
+                throw new RpcException(
+                    ErrorCodes.UnknownProject, $"Der Ordner ist schon ein Projekt: {existing.Stored.Id}");
+            }
+
+            var id = ProjectRules.Unique(ProjectRules.Slug(name), _projects.Keys);
+            entry = new Entry(new Project(id, name, path, true, null, null, null, 0, _time.GetUtcNow()));
+            _projects[id] = entry;
+        }
+
+        _store.SaveProject(entry.Stored);
+        Inspect(entry);
+        return Publish(entry);
+    }
+
+    public Project Update(ProjectUpdateParams parameters)
+    {
+        var entry = Require(parameters.ProjectId);
+        lock (_lock)
+        {
+            var stored = entry.Stored;
+            if (parameters.Name is { } name)
+            {
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    throw new RpcException(ErrorCodes.InvalidParams, "name darf nicht leer sein.");
+                }
+
+                stored = stored with { Name = name.Trim() };
+            }
+
+            if (parameters.WorktreeRoot is { } root)
+            {
+                stored = stored with { WorktreeRoot = root.Trim().Length == 0 ? null : FullPath(root, "worktreeRoot") };
+            }
+
+            entry.Stored = stored;
+        }
+
+        _store.SaveProject(entry.Stored);
+        return Publish(entry);
+    }
+
+    /// <summary>Nimmt nur den Eintrag weg; Ordner, Worktrees und Sitzungen bleiben (Regel 5).</summary>
+    public void Remove(string projectId)
+    {
+        lock (_lock)
+        {
+            if (!_projects.Remove(projectId))
+            {
+                throw Unknown(projectId);
+            }
+        }
+
+        _store.DeleteProject(projectId);
+        OnProjectRemoved?.Invoke(projectId);
+    }
+
+    /// <summary>Der Ordner des Projekts, für Sitzungen, die keinen eigenen nennen.</summary>
+    public string PathOf(string projectId) => Require(projectId).Stored.Path;
+
+    /// <summary>
+    /// Das Projekt, in dessen Ordner <paramref name="cwd"/> liegt; bei mehreren das mit dem längsten Pfad,
+    /// ohne Treffer null (Regel 2).
+    /// </summary>
+    public string? Assign(string cwd)
+    {
+        if (string.IsNullOrWhiteSpace(cwd) || !Path.IsPathFullyQualified(cwd))
+        {
+            return null;
+        }
+
+        lock (_lock)
+        {
+            return _projects.Values
+                .Where(p => ProjectRules.Contains(p.Stored.Path, cwd))
+                .OrderByDescending(p => p.Stored.Path.Length)
+                .FirstOrDefault()?.Stored.Id;
+        }
+    }
+
+    /// <summary>Eine Sitzung ist in diesem Projekt gestartet worden.</summary>
+    public void Touch(string projectId)
+    {
+        lock (_lock)
+        {
+            if (!_projects.TryGetValue(projectId, out var entry))
+            {
+                return;
+            }
+
+            entry.Stored = entry.Stored with { LastUsedAt = _time.GetUtcNow() };
+            entry.Stale = true;
+            _store.SaveProject(entry.Stored);
+        }
+    }
+
+    /// <summary>Eine Sitzung hat sich geändert: Zähler und Git-Stand ihres Projekts werden neu gelesen.</summary>
+    public void Observe(Session session)
+    {
+        if (session.ProjectId is not { } projectId)
+        {
+            return;
+        }
+
+        lock (_lock)
+        {
+            if (!_projects.TryGetValue(projectId, out var entry))
+            {
+                return;
+            }
+
+            var known = entry.SessionStates.TryGetValue(session.Id, out var state) ? state : (SessionState?)null;
+            if (StateMachine.IsFinal(session.State))
+            {
+                // Eine beendete Sitzung zählt nicht mehr und wird nicht weiter verfolgt.
+                entry.Stale |= entry.SessionStates.Remove(session.Id);
+            }
+            else if (known != session.State)
+            {
+                entry.SessionStates[session.Id] = session.State;
+                entry.Stale = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Einmal je Sekunde vom Dienst gerufen. Liest im Hintergrund neu, was sich geändert haben kann, und
+    /// teilt mit, was sich geändert hat. Die Aufgabe kommt zurück, damit Tests auf sie warten können.
+    /// </summary>
+    public Task Tick(bool clientConnected)
+    {
+        var now = _time.GetUtcNow();
+        List<Entry> due;
+        lock (_lock)
+        {
+            due = [.. _projects.Values.Where(p =>
+                p.Stale || !p.Inspected || (clientConnected && now - p.CheckedAt >= GitRefresh))];
+        }
+
+        if (due.Count == 0 || Interlocked.CompareExchange(ref _refreshing, 1, 0) != 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        return Task.Run(() =>
+        {
+            try
+            {
+                foreach (var entry in due)
+                {
+                    Inspect(entry);
+                    Publish(entry);
+                }
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _refreshing, 0);
+            }
+        });
+    }
+
+    public IReadOnlyList<Worktree> Worktrees(string projectId)
+    {
+        var entry = Require(projectId);
+        var path = entry.Stored.Path;
+        RequireRepo(path);
+        var listed = _git.Worktrees(path)
+            ?? throw new RpcException(ErrorCodes.NoGit, $"git liefert für {path} keine Worktrees.");
+        var running = _running();
+        return [.. listed.Select((worktree, index) => Describe(worktree, index == 0, running))];
+    }
+
+    /// <summary>Legt einen Worktree auf einem neuen Zweig <c>tnn/…</c> an (Regel 7).</summary>
+    /// <param name="title">Titel der Sitzung, aus dem der Name wird, wenn keiner genannt ist.</param>
+    /// <param name="sessionId">Kennung der Sitzung für den Namen aus Datum und Kennung.</param>
+    public Worktree CreateWorktree(WorktreeCreateParams parameters, string? title = null, string? sessionId = null)
+    {
+        var entry = Require(parameters.ProjectId);
+        var repo = entry.Stored.Path;
+        if (!Directory.Exists(repo))
+        {
+            throw new RpcException(ErrorCodes.FolderMissing, $"Ordner fehlt oder ist nicht lesbar: {repo}");
+        }
+
+        RequireRepo(repo);
+        if (parameters.Base is { } start && !WorktreeNames.IsSafeBase(start))
+        {
+            throw new RpcException(ErrorCodes.InvalidParams, "base ist kein Zweig, Tag oder Commit.");
+        }
+
+        var now = _time.GetUtcNow();
+        var name = WorktreeNames.Choose(parameters.Name, title, now, sessionId ?? Ulid.New(now));
+        var root = entry.Stored.WorktreeRoot ?? repo + WorktreeSuffix;
+        var path = Path.Combine(root, name);
+        if (path.Length > MaxPathLength)
+        {
+            throw Failed($"Der Pfad des Worktrees ist länger als {MaxPathLength} Zeichen: {path}");
+        }
+
+        if (Directory.Exists(path) || File.Exists(path))
+        {
+            throw Failed($"Den Ordner gibt es schon: {path}");
+        }
+
+        var branch = WorktreeNames.Branch(name);
+        var added = _git.AddWorktree(repo, path, branch, parameters.Base);
+        if (!added.Ok)
+        {
+            throw Failed($"Worktree {name} ließ sich nicht anlegen.", added.Message);
+        }
+
+        var managed = new ManagedWorktree(path, branch);
+        lock (_lock)
+        {
+            _managed.RemoveAll(m => ProjectRules.SamePath(m.Path, path));
+            _managed.Add(managed);
+            entry.Stale = true;
+        }
+
+        _store.SaveWorktree(managed);
+        _log.Write($"Projekt {entry.Stored.Id}: Worktree {path} auf {branch} angelegt.");
+        var listed = _git.Worktrees(repo)?.FirstOrDefault(w => ProjectRules.SamePath(w.Path, path));
+        return Describe(listed ?? new GitWorktree(path, null, branch), main: false, _running());
+    }
+
+    /// <summary>
+    /// Entfernt einen vom Hub angelegten Worktree (Regel 9). Der Zweig bleibt immer stehen.
+    /// </summary>
+    public void RemoveWorktree(WorktreeRemoveParams parameters)
+    {
+        var entry = Require(parameters.ProjectId);
+        var repo = entry.Stored.Path;
+        RequireRepo(repo);
+        var wanted = FullPath(parameters.Path, "path");
+        var listed = _git.Worktrees(repo)
+            ?? throw new RpcException(ErrorCodes.NoGit, $"git liefert für {repo} keine Worktrees.");
+        var index = listed.ToList().FindIndex(w => ProjectRules.SamePath(w.Path, wanted));
+        if (index < 0)
+        {
+            throw Failed($"Kein Worktree dieses Projekts: {wanted}");
+        }
+
+        var worktree = Describe(listed[index], index == 0, _running());
+        if (worktree.Main)
+        {
+            throw Failed("Der Hauptordner des Projekts ist kein Worktree, den der Hub entfernt.");
+        }
+
+        if (!worktree.Managed)
+        {
+            throw Failed($"Nicht vom Hub angelegt: {wanted}");
+        }
+
+        if (worktree.SessionIds.Count > 0)
+        {
+            throw Failed($"Im Worktree läuft noch eine Sitzung: {string.Join(", ", worktree.SessionIds)}");
+        }
+
+        var force = parameters.Force == true;
+        var changes = _git.Changes(worktree.Path);
+        if (changes.Count > 0 && !force)
+        {
+            throw new RpcException(
+                ErrorCodes.WorktreeFailed,
+                $"Der Worktree hat {changes.Count} ungesicherte Änderung(en).",
+                RpcConnection.ToElement(new WorktreeErrorData(Files: changes), ProtocolJson.Default.WorktreeErrorData));
+        }
+
+        var removed = _git.RemoveWorktree(repo, worktree.Path, force);
+        if (!removed.Ok)
+        {
+            throw Failed("Der Worktree ließ sich nicht entfernen.", removed.Message);
+        }
+
+        lock (_lock)
+        {
+            _managed.RemoveAll(m => ProjectRules.SamePath(m.Path, worktree.Path));
+            entry.Stale = true;
+        }
+
+        _store.DeleteWorktree(worktree.Path);
+        _log.Write($"Projekt {entry.Stored.Id}: Worktree {worktree.Path} entfernt, Zweig {worktree.Branch} bleibt.");
+    }
+
+    /// <summary>Ein vorhandener Worktree des Projekts, für eine Sitzung darin; liefert seinen Pfad.</summary>
+    public string RequireWorktree(string projectId, string path)
+    {
+        var wanted = FullPath(path, "worktree.path");
+        return Worktrees(projectId).FirstOrDefault(w => ProjectRules.SamePath(w.Path, wanted))?.Path
+            ?? throw Failed($"Kein Worktree dieses Projekts: {wanted}");
+    }
+
+    private static RpcException Unknown(string projectId) =>
+        new(ErrorCodes.UnknownProject, $"Projekt unbekannt: {projectId}");
+
+    private static RpcException Failed(string message, string? detail = null) => new(
+        ErrorCodes.WorktreeFailed,
+        message,
+        detail is null
+            ? null
+            : RpcConnection.ToElement(new WorktreeErrorData(detail), ProtocolJson.Default.WorktreeErrorData));
+
+    private static string FolderName(string path) =>
+        Path.GetFileName(Path.TrimEndingDirectorySeparator(path)) is { Length: > 0 } name ? name : path;
+
+    /// <summary>Ein vollständiger Pfad ohne Strich am Ende; der Dienst hat einen anderen Arbeitsordner als der Aufrufer.</summary>
+    private static string FullPath(string? path, string parameter)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
+        {
+            throw new RpcException(ErrorCodes.InvalidParams, $"{parameter} muss ein vollständiger Pfad sein.");
+        }
+
+        return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+    }
+
+    private static ProjectBrokkr? ReadBrokkr(string path)
+    {
+        try
+        {
+            var file = Path.Combine(path, ".brokkr", "lock.json");
+            if (!File.Exists(file))
+            {
+                return null;
+            }
+
+            using var document = JsonDocument.Parse(File.ReadAllText(file));
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("brokkr", out var version)
+                || version.ValueKind != JsonValueKind.String)
+            {
+                return null;
+            }
+
+            var vorlage = root.TryGetProperty("vorlage", out var template)
+                && template.ValueKind == JsonValueKind.Object
+                && template.TryGetProperty("id", out var id)
+                && id.ValueKind == JsonValueKind.String
+                    ? id.GetString()
+                    : null;
+            return new ProjectBrokkr(version.GetString()!, vorlage);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    private Entry Require(string projectId)
+    {
+        lock (_lock)
+        {
+            return _projects.TryGetValue(projectId, out var entry) ? entry : throw Unknown(projectId);
+        }
+    }
+
+    private void RequireRepo(string path)
+    {
+        if (!_git.IsWorkTree(path))
+        {
+            throw new RpcException(ErrorCodes.NoGit, $"Kein Git-Repo, oder git fehlt: {path}");
+        }
+    }
+
+    /// <summary>Liest vom Ordner, was sich von selbst ändert. Läuft ohne Riegel: git kann dauern.</summary>
+    private void Inspect(Entry entry)
+    {
+        var path = entry.Stored.Path;
+        var exists = Directory.Exists(path);
+        var git = exists ? _git.Info(path) : null;
+        var brokkr = exists ? ReadBrokkr(path) : null;
+        lock (_lock)
+        {
+            entry.Exists = exists;
+            entry.Git = git;
+            entry.Brokkr = brokkr;
+            entry.CheckedAt = _time.GetUtcNow();
+            entry.Inspected = true;
+            entry.Stale = false;
+        }
+    }
+
+    private Project Snapshot(Entry entry, IReadOnlyList<Session> running)
+    {
+        lock (_lock)
+        {
+            var stored = entry.Stored;
+            return stored with
+            {
+                Exists = entry.Exists,
+                Git = entry.Git,
+                Brokkr = entry.Brokkr,
+                Sessions = running.Count(s => s.ProjectId == stored.Id),
+            };
+        }
+    }
+
+    /// <summary>Teilt das Projekt mit, wenn es sich seit der letzten Mitteilung geändert hat.</summary>
+    private Project Publish(Entry entry)
+    {
+        var snapshot = Snapshot(entry, _running());
+        bool changed;
+        lock (_lock)
+        {
+            // Entfernt, während im Hintergrund gelesen wurde: dann gibt es nichts mehr mitzuteilen.
+            changed = _projects.ContainsKey(snapshot.Id) && entry.Published != snapshot;
+            entry.Published = snapshot;
+        }
+
+        if (changed)
+        {
+            OnProjectChanged?.Invoke(snapshot);
+        }
+
+        return snapshot;
+    }
+
+    private Worktree Describe(GitWorktree worktree, bool main, IReadOnlyList<Session> running)
+    {
+        var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(worktree.Path));
+        bool managed;
+        lock (_lock)
+        {
+            managed = _managed.Exists(m => ProjectRules.SamePath(m.Path, path));
+        }
+
+        // Im Hauptordner zählen die Sitzungen, die in keinem Worktree laufen.
+        var sessions = running
+            .Where(s => main
+                ? s.Worktree is null && ProjectRules.Contains(path, s.Cwd)
+                : (s.Worktree is { } own && ProjectRules.SamePath(own, path)) || ProjectRules.Contains(path, s.Cwd))
+            .Select(s => s.Id)
+            .ToList();
+        return new Worktree(
+            path,
+            worktree.Branch,
+            worktree.Head,
+            main,
+            managed,
+            Directory.Exists(path) && _git.Changes(path).Count > 0,
+            sessions);
+    }
+
+    /// <summary>Ein Projekt mit dem, was der Dienst zuletzt darüber gelesen hat.</summary>
+    private sealed class Entry(Project stored)
+    {
+        public Project Stored { get; set; } = stored;
+
+        public bool Exists { get; set; } = true;
+
+        public ProjectGit? Git { get; set; }
+
+        public ProjectBrokkr? Brokkr { get; set; }
+
+        public bool Inspected { get; set; }
+
+        public bool Stale { get; set; }
+
+        public DateTimeOffset CheckedAt { get; set; }
+
+        public Project? Published { get; set; }
+
+        public Dictionary<string, SessionState> SessionStates { get; } = new(StringComparer.Ordinal);
+    }
+}

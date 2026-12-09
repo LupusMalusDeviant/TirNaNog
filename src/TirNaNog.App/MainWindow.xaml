@@ -1,6 +1,7 @@
 <Window x:Class="TirNaNog.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:TirNaNog.App"
         Title="Tír na nÓg" Width="1320" Height="820" MinWidth="940" MinHeight="540"
         Background="{StaticResource WindowBrush}" FontFamily="Segoe UI"
         Loaded="OnLoaded" Closed="OnClosed" Activated="OnActivated">
@@ -33,7 +34,22 @@
             </DockPanel>
         </Border>
 
+        <!-- Leiste links: wechselt zwischen den Ansichten (gewählte Variante B). -->
+        <Border DockPanel.Dock="Left" Width="68" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+            <StackPanel Margin="0,6,0,0">
+                <RadioButton x:Name="SessionsTab" Style="{StaticResource Rail}" GroupName="View" Content="Sitzungen"
+                             Tag="&#xE756;" IsChecked="True" Checked="OnViewChanged"
+                             AutomationProperties.Name="Ansicht Sitzungen" />
+                <RadioButton x:Name="ProjectsTab" Style="{StaticResource Rail}" GroupName="View" Content="Projekte"
+                             Tag="&#xE8B7;" Checked="OnViewChanged"
+                             AutomationProperties.Name="Ansicht Projekte" />
+            </StackPanel>
+        </Border>
+
         <Grid>
+            <local:ProjectsPane x:Name="ProjectsView" Visibility="Collapsed" />
+
+        <Grid x:Name="SessionsView">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="280" MinWidth="200" />
                 <ColumnDefinition Width="*" MinWidth="320" />
@@ -95,6 +111,8 @@
                     <TextBlock x:Name="ContextSince" Style="{StaticResource Muted}" TextWrapping="Wrap" />
                     <TextBlock Text="Profil" Style="{StaticResource Caption}" />
                     <TextBlock x:Name="ContextProfile" TextWrapping="Wrap" />
+                    <TextBlock x:Name="ContextProjectCaption" Text="Projekt" Style="{StaticResource Caption}" />
+                    <TextBlock x:Name="ContextProject" TextWrapping="Wrap" />
                     <TextBlock Text="Ordner" Style="{StaticResource Caption}" />
                     <TextBlock x:Name="ContextFolder" TextWrapping="Wrap" />
                     <TextBlock Text="Kennung" Style="{StaticResource Caption}" />
@@ -110,6 +128,7 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
+        </Grid>
         </Grid>
     </DockPanel>
 </Window>

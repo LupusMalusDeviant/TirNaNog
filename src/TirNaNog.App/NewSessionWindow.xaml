@@ -8,7 +8,7 @@
 
         <TextBlock Text="Profil" Style="{StaticResource Caption}" />
         <ListBox x:Name="ProfileList" ItemContainerStyle="{StaticResource ProfileRow}" MaxHeight="260"
-                 SelectionChanged="OnChanged">
+                 SelectionChanged="OnChanged" AutomationProperties.Name="Profil">
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <StackPanel>
@@ -19,14 +19,32 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <TextBlock Text="Ordner" Style="{StaticResource Caption}" />
-        <DockPanel>
-            <Button DockPanel.Dock="Right" Content="Wählen …" Click="OnBrowse" Margin="8,0,0,0" />
-            <TextBox x:Name="FolderBox" TextChanged="OnChanged" />
-        </DockPanel>
+        <!-- Ohne Projekt: ein Ordner nach Wahl. -->
+        <StackPanel x:Name="FolderPanel">
+            <TextBlock Text="Ordner" Style="{StaticResource Caption}" />
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Wählen …" Click="OnBrowse" Margin="8,0,0,0" />
+                <TextBox x:Name="FolderBox" TextChanged="OnChanged" AutomationProperties.Name="Ordner" />
+            </DockPanel>
+        </StackPanel>
+
+        <!-- In einem Projekt: sein Hauptordner, ein vorhandener Worktree oder ein neuer (Vertrag 0004, Regel 6). -->
+        <StackPanel x:Name="ProjectPanel" Visibility="Collapsed">
+            <TextBlock Text="Projekt" Style="{StaticResource Caption}" />
+            <TextBlock x:Name="ProjectNameText" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock x:Name="PlaceText" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
+            <CheckBox x:Name="WorktreeCheck" Content="In einem eigenen Worktree auf einem neuen Zweig" Margin="0,12,0,0"
+                      Checked="OnChanged" Unchecked="OnChanged" />
+            <StackPanel x:Name="WorktreePanel" Visibility="Collapsed">
+                <TextBlock Text="Name des Worktrees (freiwillig)" Style="{StaticResource Caption}" />
+                <TextBox x:Name="WorktreeBox" TextChanged="OnChanged" AutomationProperties.Name="Name des Worktrees" />
+                <TextBlock x:Name="WorktreePreview" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
+                           Margin="0,6,0,0" />
+            </StackPanel>
+        </StackPanel>
 
         <TextBlock Text="Titel (freiwillig)" Style="{StaticResource Caption}" />
-        <TextBox x:Name="TitleBox" />
+        <TextBox x:Name="TitleBox" TextChanged="OnChanged" AutomationProperties.Name="Titel" />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
             <Button Content="Abbrechen" IsCancel="True" Margin="0,0,8,0" />

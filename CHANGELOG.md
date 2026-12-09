@@ -27,11 +27,23 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 - `TIRNANOG_RECORD_SIGNALS=1`: zeichnet die Signale einer Sitzung als Testdaten auf.
 - Oberfläche: der Fenstertitel nennt die Zahl der wartenden Sitzungen, das Symbol in der Taskleiste blinkt,
   sobald eine dazukommt.
-- Vertrag 0004 (Projekte, Worktrees, Profile und Modell-Quellen) für Stufe C, abgenommen am 2026-12-09;
-  noch nicht gebaut.
+- Vertrag 0004 (Projekte, Worktrees, Profile und Modell-Quellen) für Stufe C, abgenommen am 2026-12-09.
+- Stufe C, erster Teil: Projekte im Dienst (`project.list|add|update|remove`) mit Git-Stand und Erkennung von
+  Brokkr-Projekten; Worktrees (`worktree.list|create|remove`) auf Zweigen `tnn/<name>` neben dem Projekt;
+  Sitzungen wahlweise in einem neuen oder vorhandenen Worktree. Der Dienst ruft `git` nur mit einer festen
+  Liste von Aufrufen auf, entfernt keinen Worktree von selbst und löscht nie einen Zweig.
+- Befehlszeile: `project ls | add <ordner> [--name <text>] | rm <projekt>` und
+  `new --project <id> [--worktree [<name>]]`.
+- Oberfläche: Leiste links zum Wechsel der Ansicht und die neue Ansicht „Projekte" (gewählte Variante B) mit
+  Liste, Seite des Projekts, Tabelle der Worktrees und Sitzungen des Projekts. Der Dialog „Neue Sitzung"
+  startet im Hauptordner, in einem vorhandenen oder in einem neuen Worktree und zeigt Zweig und Ordner vorher.
+- Vertrag 0004: Nachträge N1 bis N10 aus dem Bau (abgenommen am 2026-12-09) und Befund B1 bis B7 zur Bindung
+  der CLIs an lokale Quellen (zur Abnahme offen).
 
 ### Geändert
 
+- `session.create`: `projectId` muss ein bekanntes Projekt nennen (sonst `-32007`); bisher freier Text. Mit
+  `projectId` darf `cwd` leer sein, die Sitzung startet dann im Ordner des Projekts.
 - Eine Sitzung, die der Nutzer beendet, ist `exited` mit dem Hinweis „vom Nutzer beendet", gleich mit
   welchem Exitcode; bisher `failed`, wenn der Prozess abgebrochen werden musste.
 - `done` endet nicht mehr durch ein Signal `idle`, sondern erst, wenn der Nutzer hinsieht oder neue Arbeit

@@ -140,6 +140,41 @@ public sealed class HubClient : IAsyncDisposable
             Methods.SignalReport, parameters, ProtocolJson.Default.SignalReportParams,
             ProtocolJson.Default.Empty, cancellationToken);
 
+    public Task<IReadOnlyList<Project>> ListProjectsAsync(CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.ProjectList, new Empty(), ProtocolJson.Default.Empty,
+            ProtocolJson.Default.IReadOnlyListProject, cancellationToken);
+
+    public Task<Project> AddProjectAsync(string path, string? name, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.ProjectAdd, new ProjectAddParams(path, name), ProtocolJson.Default.ProjectAddParams,
+            ProtocolJson.Default.Project, cancellationToken);
+
+    public Task<Project> UpdateProjectAsync(ProjectUpdateParams parameters, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.ProjectUpdate, parameters, ProtocolJson.Default.ProjectUpdateParams,
+            ProtocolJson.Default.Project, cancellationToken);
+
+    public Task RemoveProjectAsync(string projectId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.ProjectRemove, new ProjectIdParams(projectId), ProtocolJson.Default.ProjectIdParams,
+            ProtocolJson.Default.Empty, cancellationToken);
+
+    public Task<IReadOnlyList<Worktree>> ListWorktreesAsync(string projectId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.WorktreeList, new ProjectIdParams(projectId), ProtocolJson.Default.ProjectIdParams,
+            ProtocolJson.Default.IReadOnlyListWorktree, cancellationToken);
+
+    public Task<Worktree> CreateWorktreeAsync(WorktreeCreateParams parameters, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.WorktreeCreate, parameters, ProtocolJson.Default.WorktreeCreateParams,
+            ProtocolJson.Default.Worktree, cancellationToken);
+
+    public Task RemoveWorktreeAsync(WorktreeRemoveParams parameters, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.WorktreeRemove, parameters, ProtocolJson.Default.WorktreeRemoveParams,
+            ProtocolJson.Default.Empty, cancellationToken);
+
     /// <summary>Roher Aufruf; für Tests und für Methoden späterer Stufen.</summary>
     public Task<JsonElement> CallAsync(string method, JsonElement? parameters, CancellationToken cancellationToken) =>
         _connection.CallAsync(method, parameters, cancellationToken);

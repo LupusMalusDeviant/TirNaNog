@@ -205,6 +205,9 @@ public sealed class HubServiceTests
         await using var hub = new HubFixture();
         var client = await hub.ConnectAsync();
 
+        // Seit Vertrag 0004 ist projectId kein freier Text mehr: das Projekt muss es geben.
+        await client.AddProjectAsync(hub.DataDir, "tirnanog", Cancel);
+
         var session = await client.CreateSessionAsync(
             new SessionCreateParams("signal-abo", hub.DataDir, 120, 40, Title: "Vertrag schreiben", ProjectId: "tirnanog"),
             Cancel);

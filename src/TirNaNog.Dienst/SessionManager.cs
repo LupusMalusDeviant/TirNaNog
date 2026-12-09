@@ -97,6 +97,9 @@ public sealed class SessionManager : IAsyncDisposable
         }
     }
 
+    /// <summary>Die Projekte, für Zuordnung und Worktrees (Vertrag 0004); null: der Dienst führt keine.</summary>
+    public ProjectManager? Projects { get; set; }
+
     /// <summary>Wird bei jeder Änderung einer Sitzung gerufen, auch beim Anlegen.</summary>
     public Action<Session>? OnSessionChanged { get; set; }
 
@@ -148,12 +151,109 @@ public sealed class SessionManager : IAsyncDisposable
     public Session Create(SessionCreateParams parameters)
     {
         var (adapter, info) = FindProfile(parameters.ProfileId, out var profile);
+        CheckSize(parameters.Cols, parameters.Rows);
+        var id = Ulid.New(_time.GetUtcNow());
+        var cwd = parameters.Cwd;
+        var projectId = string.IsNullOrWhiteSpace(parameters.ProjectId) ? null : parameters.ProjectId;
+        string? worktree = null;
+        var created = false;
+
+        // Wo die Sitzung läuft (Vertrag 0004): im gewählten Worktree, sonst im genannten Ordner, sonst im
+        // Ordner des Projekts. Ohne Projekt bekommt sie das, in dessen Ordner sie startet.
+        if (parameters.Worktree is { } wanted)
+        {
+            if (Projects is null || projectId is null)
+            {
+                throw new RpcException(ErrorCodes.InvalidParams, "worktree verlangt projectId.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(wanted.Path))
+            {
+                worktree = Projects.RequireWorktree(projectId, wanted.Path);
+                if (string.IsNullOrWhiteSpace(cwd))
+                {
+                    cwd = worktree;
+                }
+                else if (!ProjectRules.Contains(worktree, cwd))
+                {
+                    throw new RpcException(ErrorCodes.InvalidParams, "cwd liegt nicht im gewählten Worktree.");
+                }
+            }
+            else
+            {
+                worktree = Projects.CreateWorktree(
+                    new WorktreeCreateParams(projectId, wanted.Name, wanted.Base), parameters.Title, id).Path;
+                cwd = worktree;
+                created = true;
+            }
+        }
+        else if (projectId is not null)
+        {
+            var folder = (Projects ?? throw new RpcException(ErrorCodes.UnknownProject, $"Projekt unbekannt: {projectId}"))
+                .PathOf(projectId);
+            if (string.IsNullOrWhiteSpace(cwd))
+            {
+                cwd = folder;
+            }
+        }
+        else
+        {
+            projectId = Projects?.Assign(cwd);
+        }
+
         var title = string.IsNullOrWhiteSpace(parameters.Title)
-            ? $"{profile.Name} · {Path.GetFileName(Path.TrimEndingDirectorySeparator(parameters.Cwd))}"
+            ? $"{profile.Name} · {Path.GetFileName(Path.TrimEndingDirectorySeparator(cwd ?? string.Empty))}"
             : parameters.Title.Trim();
-        return Launch(
-            adapter, info, profile, parameters.Cwd, title, parameters.ProjectId, parameters.Cols, parameters.Rows,
-            adapter.BuildLaunch);
+        Session session;
+        try
+        {
+            session = Launch(
+                adapter, info, profile, cwd ?? string.Empty, title, projectId, parameters.Cols, parameters.Rows,
+                adapter.BuildLaunch, id, worktree);
+        }
+        catch (RpcException e) when (created)
+        {
+            // Der Worktree ist leer und sauber; entfernt wird er trotzdem nur auf Wunsch (Vertrag 0004).
+            throw new RpcException(e.Code, $"{e.Message} Der Worktree {worktree} ist angelegt und bleibt stehen.", e.Data);
+        }
+
+        if (projectId is not null)
+        {
+            Projects?.Touch(projectId);
+        }
+
+        return session;
+    }
+
+    /// <summary>Ein Projekt ist aus der Liste genommen: seine Sitzungen verlieren die Zuordnung (Regel 5).</summary>
+    public void ClearProject(string projectId)
+    {
+        foreach (var live in _live.Values)
+        {
+            Session? snapshot = null;
+            lock (live.Gate)
+            {
+                if (live.ProjectId == projectId)
+                {
+                    live.ProjectId = null;
+                    snapshot = live.Snapshot();
+                }
+            }
+
+            if (snapshot is not null)
+            {
+                Publish(snapshot, persist: true);
+            }
+        }
+
+        foreach (var ended in _ended.Values.Where(e => e.ProjectId == projectId).ToList())
+        {
+            var cleared = ended with { ProjectId = null };
+            if (_ended.TryUpdate(ended.Id, cleared, ended))
+            {
+                Publish(cleared, persist: true);
+            }
+        }
     }
 
     public Session Resume(SessionResumeParams parameters)
@@ -169,10 +269,17 @@ public sealed class SessionManager : IAsyncDisposable
         }
 
         var (adapter, info) = FindProfile(ended.ProfileId, out var profile);
+        if (ended.Worktree is { } worktree && !Directory.Exists(worktree))
+        {
+            throw new RpcException(
+                ErrorCodes.FolderMissing, $"Der Worktree der Sitzung fehlt; sie lässt sich nicht fortsetzen: {worktree}");
+        }
+
         return Launch(
             adapter, info, profile, ended.Cwd, ended.Title, ended.ProjectId, parameters.Cols, parameters.Rows,
             request => adapter.BuildResume(ended, request)
-                ?? throw new RpcException(ErrorCodes.StateForbids, $"{adapter.Name} kann diese Sitzung nicht fortsetzen."));
+                ?? throw new RpcException(ErrorCodes.StateForbids, $"{adapter.Name} kann diese Sitzung nicht fortsetzen."),
+            worktree: ended.Worktree);
     }
 
     public SessionAttachResult Attach(SessionAttachParams parameters, object owner)
@@ -540,7 +647,9 @@ public sealed class SessionManager : IAsyncDisposable
         string? projectId,
         int cols,
         int rows,
-        Func<LaunchRequest, LaunchSpec> build)
+        Func<LaunchRequest, LaunchSpec> build,
+        string? id = null,
+        string? worktree = null)
     {
         CheckSize(cols, rows);
         if (string.IsNullOrWhiteSpace(cwd) || !Directory.Exists(cwd))
@@ -549,7 +658,7 @@ public sealed class SessionManager : IAsyncDisposable
         }
 
         var now = _time.GetUtcNow();
-        var id = Ulid.New(now);
+        id ??= Ulid.New(now);
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
         var request = new LaunchRequest(id, token, cwd, profile, _options.DataDir, cols, rows, _options.SignalProgram);
         var spec = build(request);
@@ -585,6 +694,7 @@ public sealed class SessionManager : IAsyncDisposable
         var live = new LiveSession(id, title, profile, adapter, projectId, cwd, token, pty, cols, rows, now)
         {
             StreamSignals = adapter.CreateStreamSignals(),
+            Worktree = worktree,
         };
         Session snapshot;
         lock (live.Gate)

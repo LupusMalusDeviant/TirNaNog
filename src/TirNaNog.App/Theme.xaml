@@ -126,6 +126,80 @@
         </Setter>
     </Style>
 
+    <BooleanToVisibilityConverter x:Key="Shown" />
+
+    <!-- Marken an Projekten und Worktrees: Zweig, Stand, „ungesichert", Brokkr. -->
+    <SolidColorBrush x:Key="Chip.Dirty.Text" Color="#FFC266" />
+    <SolidColorBrush x:Key="Chip.Dirty.Border" Color="#5A4316" />
+    <SolidColorBrush x:Key="Chip.Brokkr.Text" Color="#79B8FF" />
+    <SolidColorBrush x:Key="Chip.Brokkr.Border" Color="#1F3D5C" />
+
+    <Style x:Key="Chip" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="8,1" />
+        <Setter Property="Margin" Value="0,0,6,6" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="ChipText" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+
+    <Style x:Key="Small" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Padding" Value="9,2" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+
+    <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,18,0,6" />
+    </Style>
+
+    <Style TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+
+    <!-- Die Leiste links: wechselt die Ansicht. Die gewählte trägt den Akzent am Rand. -->
+    <Style x:Key="Rail" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="2,0,0,0"
+                            Padding="0,10">
+                        <StackPanel>
+                            <TextBlock Text="{TemplateBinding Tag}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                       FontSize="17" HorizontalAlignment="Center"
+                                       Foreground="{TemplateBinding Foreground}" />
+                            <TextBlock Text="{TemplateBinding Content}" FontSize="11" HorizontalAlignment="Center"
+                                       Margin="0,4,0,0" Foreground="{TemplateBinding Foreground}" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="{StaticResource HoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="{StaticResource HoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="{StaticResource SurfaceBrush}" />
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Profile, die nicht starten können, stehen mit ihrem Grund da, lassen sich aber nicht wählen. -->
     <Style x:Key="ProfileRow" TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
         <Setter Property="IsEnabled" Value="{Binding Startable}" />
