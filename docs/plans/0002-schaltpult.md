@@ -59,11 +59,18 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
     Die Nachträge N1 bis N10 in Vertrag 0004 sind am 2026-12-09 abgenommen. Offen: die Abnahme am
     Bildschirm (unten).
 18. [Claude-prüfbar] Modell-Quellen Ollama, `llama-server`, Strata: Zustand anzeigen, starten, stoppen.
+    Stand 2026-12-09: Dienst, Protokoll und Befehlszeile sind gebaut und mit Tests belegt
+    (`source.list|add|update|remove|refresh|start|stop`, `tirnanog source ls|start|stop`). Am laufenden
+    Ollama dieses Rechners nur lesend geprüft; einen wirklichen Start oder Stopp einer Quelle hat Claude
+    nicht ausgelöst (Prüfliste unten). Die Nachträge N11 bis N24 in Vertrag 0004 sind am 2026-12-09
+    abgenommen. Die Ansicht „Quellen" ist nach der gewählten Variante B gebaut (Liste links, Seite der
+    Quelle mit Modellen, „Nutzbar mit" und „Start durch den Hub", Dialog zum Eintragen und Bearbeiten).
+    Offen: die Abnahme am Bildschirm (unten).
 19. [Claude-prüfbar] Profile pflegen (Harness, Quelle, Modell, Argumente, Umgebung), Kennzeichnung Abo/lokal.
     Vorher die Bindung je CLI an eine Quelle an der Dokumentation der installierten Fassung prüfen und in
     Vertrag 0004 nachtragen (Vertragsänderung, erneut zur Abnahme – wie Schritt 10). Stand 2026-12-09: geprüft
-    und als Befund B1 bis B7 eingetragen, noch nicht abgenommen. B7 (Strata transportiert keine
-    Werkzeugaufrufe) betrifft die Abnahme in Schritt 20.
+    und als Befund B1 bis B7 eingetragen; abgenommen am 2026-12-09, B7 in der Fassung a) (Strata bleibt
+    startbar mit dem Hinweis „ohne Werkzeugaufrufe"). Das betrifft die Abnahme in Schritt 20.
 20. [braucht Nutzer/Unreal/Hardware] Abnahme: je eine Sitzung „OpenCode mit Ollama" und „Claude Code mit
     Strata" auf diesem Rechner.
 
@@ -159,6 +166,37 @@ Dialog „Neue Sitzung" mit Vorschau von Zweig und Ordner. **Nicht geklickt** un
 6. „Umbenennen" und „Aus der Liste nehmen": der Ordner bleibt, die Sitzungen bleiben und stehen danach ohne
    Projekt im Kontext.
 7. Urteil zum Aussehen der Ansicht; was stört, wird in `src/TirNaNog.App/Theme.xaml` geändert.
+
+### Abnahme Modell-Quellen (Schritt 18)
+
+Vorher `scripts\publish.ps1` laufen lassen. Die Punkte 1 bis 6 gehen an der Befehlszeile und genauso in
+der Ansicht „Quellen" (links in der Leiste): dort mit den Knöpfen „Starten", „Stoppen" und „Neu fragen".
+
+1. `dist\tirnanog.exe source ls`, während Ollama läuft: eine Zeile `ollama … running` mit der Zahl der
+   Modelle und der Adresse `http://127.0.0.1:11434`.
+2. `dist\tirnanog.exe source stop ollama`: wird abgelehnt mit „Der Hub hat diese Quelle nicht gestartet
+   und stoppt sie deshalb nicht." Ollama läuft weiter.
+3. Ollama selbst beenden (Symbol im Infobereich → Beenden), dann `source ls`: `stopped`.
+   `source start ollama`, danach mehrmals `source ls`: erst `starting *`, nach wenigen Sekunden
+   `running *`. Es erscheint kein Fenster. Was Ollama schreibt, steht in
+   `%LOCALAPPDATA%\TirNaNog\logs\quelle-ollama.log`.
+4. `dist\tirnanog.exe serve --stop`, dann wieder `source ls`: Ollama läuft noch und trägt weiter den
+   Stern (E3 a: eine vom Hub gestartete Quelle überlebt den Dienst und wird wiedererkannt).
+5. `source stop ollama`: „ollama  gestoppt", `source ls` zeigt `stopped`, und im Task-Manager ist kein
+   `ollama.exe` mehr.
+6. Port belegt: Ollama wieder von Hand starten (wie sonst auch). Eine zweite Quelle auf demselben Port gibt
+   es nicht (die Adresse ist vergeben); deshalb genügt hier `source start ollama`: „Die Quelle läuft
+   bereits." Den Fall „ein fremdes Programm hält den Port" zeigt `source ls` als
+   `stopped … (antwortet nicht; Port N hält <programm>)`, sobald eine Quelle auf einem solchen Port
+   eingetragen ist: in der Ansicht „Quellen" mit „+ Quelle" eine auf einem Port eintragen, den ein anderes
+   Programm hält.
+7. In der Ansicht „Quellen" mit „+ Quelle" `llama-server` und Strata eintragen (Programm, Argumente,
+   Adresse), starten, stoppen. Bei `llama-server` mit einem großen Modell: bleibt die Quelle „startet",
+   solange er lädt? Stimmen die Modelle in der Tabelle, und steht bei Strata „ohne Werkzeugaufrufe"?
+8. [erledigt am 2026-12-09] Nachträge N11 bis N24 in Vertrag 0004 abgenommen, Variante B der Ansicht
+   gewählt.
+9. Urteil zum Aussehen der Ansicht „Quellen": Liste, Seite, Tabelle der Modelle, Dialog. Was stört, wird
+   in `Theme.xaml` oder an der Ansicht geändert.
 
 ### Abnahme Stufe B am Bildschirm (Schritt 15)
 

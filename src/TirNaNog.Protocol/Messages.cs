@@ -38,12 +38,21 @@ public static class Methods
     public const string WorktreeList = "worktree.list";
     public const string WorktreeCreate = "worktree.create";
     public const string WorktreeRemove = "worktree.remove";
+    public const string SourceList = "source.list";
+    public const string SourceAdd = "source.add";
+    public const string SourceUpdate = "source.update";
+    public const string SourceRemove = "source.remove";
+    public const string SourceRefresh = "source.refresh";
+    public const string SourceStart = "source.start";
+    public const string SourceStop = "source.stop";
 
     public const string SessionChanged = "session.changed";
     public const string SessionRemoved = "session.removed";
     public const string HubNotice = "hub.notice";
     public const string ProjectChanged = "project.changed";
     public const string ProjectRemoved = "project.removed";
+    public const string SourceChanged = "source.changed";
+    public const string SourceRemoved = "source.removed";
 }
 
 /// <summary>Fehlercodes aus Vertrag 0002.</summary>
@@ -66,6 +75,12 @@ public static class ErrorCodes
     public const int UnknownProject = -32007;
     public const int NoGit = -32008;
     public const int WorktreeFailed = -32009;
+
+    /// <summary>Quelle unbekannt, ungültig (data.field) oder von einem Profil benutzt.</summary>
+    public const int SourceInvalid = -32011;
+
+    /// <summary>Quelle lässt sich nicht starten oder stoppen (data.reason).</summary>
+    public const int SourceControl = -32012;
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<StopMode>))]
@@ -133,6 +148,28 @@ public sealed record ProjectRemovedNotice(string ProjectId);
 
 /// <summary>Fehlerdaten zu -32009: die Meldung von git oder die Dateien mit ungesicherten Änderungen.</summary>
 public sealed record WorktreeErrorData(string? Detail = null, IReadOnlyList<string>? Files = null);
+
+public sealed record SourceIdParams(string SourceId);
+
+/// <param name="SourceId">Fehlt: alle Quellen neu fragen.</param>
+public sealed record SourceRefreshParams(string? SourceId = null);
+
+/// <param name="Program">Fehlt: der Hub kann die Quelle nicht starten, nur anzeigen.</param>
+public sealed record SourceAddParams(
+    string Kind, string Name, string Endpoint, string? Program = null, IReadOnlyList<string>? Arguments = null);
+
+/// <param name="Program">Fehlt: unverändert. Leer: kein Programm mehr.</param>
+public sealed record SourceUpdateParams(
+    string SourceId,
+    string? Name = null,
+    string? Endpoint = null,
+    string? Program = null,
+    IReadOnlyList<string>? Arguments = null);
+
+public sealed record SourceRemovedNotice(string SourceId);
+
+/// <summary>Fehlerdaten zu -32011: das Feld, das nicht taugt.</summary>
+public sealed record FieldData(string Field);
 
 public sealed record SessionAttachParams(string SessionId, int Cols, int Rows);
 
@@ -229,4 +266,12 @@ public sealed record RpcError(int Code, string Message)
 [JsonSerializable(typeof(WorktreeRemoveParams))]
 [JsonSerializable(typeof(ProjectRemovedNotice))]
 [JsonSerializable(typeof(WorktreeErrorData))]
+[JsonSerializable(typeof(ModelSource))]
+[JsonSerializable(typeof(IReadOnlyList<ModelSource>))]
+[JsonSerializable(typeof(SourceIdParams))]
+[JsonSerializable(typeof(SourceRefreshParams))]
+[JsonSerializable(typeof(SourceAddParams))]
+[JsonSerializable(typeof(SourceUpdateParams))]
+[JsonSerializable(typeof(SourceRemovedNotice))]
+[JsonSerializable(typeof(FieldData))]
 public sealed partial class ProtocolJson : JsonSerializerContext;

@@ -36,6 +36,7 @@ public sealed class HubServer : IAsyncDisposable
     private readonly HubOptions _options;
     private readonly SessionManager _sessions;
     private readonly ProjectManager _projects;
+    private readonly SourceManager _sources;
     private readonly HubLog _log;
     private readonly string _version;
     private readonly DateTimeOffset _startedAt;
@@ -48,6 +49,7 @@ public sealed class HubServer : IAsyncDisposable
         HubOptions options,
         SessionManager sessions,
         ProjectManager projects,
+        SourceManager sources,
         HubLog log,
         string version,
         TimeProvider time,
@@ -57,6 +59,7 @@ public sealed class HubServer : IAsyncDisposable
         _options = options;
         _sessions = sessions;
         _projects = projects;
+        _sources = sources;
         _log = log;
         _version = version;
         _startedAt = time.GetUtcNow();
@@ -70,6 +73,11 @@ public sealed class HubServer : IAsyncDisposable
         _projects.OnProjectRemoved = id => Broadcast(
             Methods.ProjectRemoved,
             RpcConnection.ToElement(new ProjectRemovedNotice(id), ProtocolJson.Default.ProjectRemovedNotice));
+        _sources.OnSourceChanged = source =>
+            Broadcast(Methods.SourceChanged, RpcConnection.ToElement(source, ProtocolJson.Default.ModelSource));
+        _sources.OnSourceRemoved = id => Broadcast(
+            Methods.SourceRemoved,
+            RpcConnection.ToElement(new SourceRemovedNotice(id), ProtocolJson.Default.SourceRemovedNotice));
         _sessions.OnSessionRemoved = id => Broadcast(
             Methods.SessionRemoved,
             RpcConnection.ToElement(new SessionRemovedNotice(id), ProtocolJson.Default.SessionRemovedNotice));
@@ -158,7 +166,9 @@ public sealed class HubServer : IAsyncDisposable
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
                 _sessions.Tick();
-                _ = _projects.Tick(_clients.Keys.Any(c => c.Greeted));
+                var connected = _clients.Keys.Any(c => c.Greeted);
+                _ = _projects.Tick(connected);
+                _ = _sources.Tick(connected);
             }
         }
         catch (OperationCanceledException)
@@ -309,6 +319,50 @@ public sealed class HubServer : IAsyncDisposable
                     return Done();
                 }
 
+            case Methods.SourceList:
+                return Result(
+                    await _sources.ListAsync(cancellationToken).ConfigureAwait(false),
+                    ProtocolJson.Default.IReadOnlyListModelSource);
+
+            case Methods.SourceAdd:
+                {
+                    var add = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SourceAddParams);
+                    Require(add.Kind, "kind");
+                    Require(add.Name, "name");
+                    Require(add.Endpoint, "endpoint");
+                    return Result(_sources.Add(add), ProtocolJson.Default.ModelSource);
+                }
+
+            case Methods.SourceUpdate:
+                {
+                    var update = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SourceUpdateParams);
+                    Require(update.SourceId, "sourceId");
+                    return Result(_sources.Update(update), ProtocolJson.Default.ModelSource);
+                }
+
+            case Methods.SourceRemove:
+                _sources.Remove(SourceId(parameters));
+                return Done();
+
+            case Methods.SourceRefresh:
+                {
+                    // Ohne Parameter: alle Quellen.
+                    var sourceId = parameters is null
+                        ? null
+                        : RpcConnection.ReadParams(parameters, ProtocolJson.Default.SourceRefreshParams).SourceId;
+                    return Result(
+                        await _sources.RefreshAsync(sourceId, cancellationToken).ConfigureAwait(false),
+                        ProtocolJson.Default.IReadOnlyListModelSource);
+                }
+
+            case Methods.SourceStart:
+                return Result(
+                    await _sources.StartAsync(SourceId(parameters), cancellationToken).ConfigureAwait(false),
+                    ProtocolJson.Default.ModelSource);
+
+            case Methods.SourceStop:
+                return Result(_sources.Stop(SourceId(parameters)), ProtocolJson.Default.ModelSource);
+
             case Methods.SessionAttach:
                 {
                     var attach = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SessionAttachParams);
@@ -408,6 +462,13 @@ public sealed class HubServer : IAsyncDisposable
     {
         var id = RpcConnection.ReadParams(parameters, ProtocolJson.Default.ProjectIdParams).ProjectId;
         Require(id, "projectId");
+        return id;
+    }
+
+    private static string SourceId(JsonElement? parameters)
+    {
+        var id = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SourceIdParams).SourceId;
+        Require(id, "sourceId");
         return id;
     }
 

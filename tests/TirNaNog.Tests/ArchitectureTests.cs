@@ -92,13 +92,15 @@ public sealed class ArchitectureTests
     [Fact]
     public void Only_the_terminal_module_starts_sessions()
     {
-        // Grenze 4: außerhalb von TirNaNog.Pty startet niemand einen Prozess, bis auf die drei benannten
-        // Ausnahmen: Auskunftsbefehle der Adapter (SystemHost), der Start des Dienstes selbst (HubLauncher)
-        // und git für Auskunft und Worktrees (Git, Vertrag 0004).
+        // Grenze 4: außerhalb von TirNaNog.Pty startet niemand einen Prozess, bis auf die benannten
+        // Ausnahmen: Auskunftsbefehle der Adapter (SystemHost), der Start des Dienstes selbst (HubLauncher),
+        // git für Auskunft und Worktrees (Git, Vertrag 0004) und die Prozesse der Modell-Quellen
+        // (SourceProcesses, Vertrag 0004, Regeln 14 bis 16: erkennen, beenden, den Halter eines Ports nennen;
+        // gestartet wird auch eine Quelle in TirNaNog.Pty).
         Holds(Types.InAssemblies([CoreAssembly, AdaptersAssembly, CliAssembly])
             .ShouldNot().HaveDependencyOn("System.Diagnostics.Process"));
         Holds(Types.InAssembly(DienstAssembly)
-            .That().DoNotHaveName(nameof(SystemHost), nameof(Git))
+            .That().DoNotHaveName(nameof(SystemHost), nameof(Git), nameof(SourceProcesses))
             .ShouldNot().HaveDependencyOn("System.Diagnostics.Process"));
         Holds(Types.InAssembly(ProtocolAssembly)
             .That().DoNotHaveName(nameof(HubLauncher))
@@ -106,7 +108,7 @@ public sealed class ArchitectureTests
 
         // Gegenprobe: die Prüfung sieht die Ausnahmen wirklich, sie ist also nicht blind.
         Holds(Types.InAssembly(DienstAssembly)
-            .That().HaveName(nameof(SystemHost), nameof(Git))
+            .That().HaveName(nameof(SystemHost), nameof(Git), nameof(SourceProcesses))
             .Should().HaveDependencyOn("System.Diagnostics.Process"));
         Holds(Types.InAssembly(ProtocolAssembly)
             .That().HaveName(nameof(HubLauncher))
@@ -114,21 +116,35 @@ public sealed class ArchitectureTests
     }
 
     [Fact]
-    public void Only_the_feed_transport_talks_http_and_nothing_else_opens_a_network_connection()
+    public void Only_two_named_classes_talk_http_and_nothing_else_opens_a_network_connection()
     {
-        // Abo-Schutz: der Hub ruft kein Modell auf. Die eine benannte Ausnahme vom Netz liest den Ereignisstrom
-        // einer CLI auf diesem Rechner (Vertrag 0003, B1 und E2 a) und weist jede andere Adresse ab.
+        // Abo-Schutz: der Hub ruft kein Modell auf. Die zwei benannten Ausnahmen vom Netz: HttpFeedTransport
+        // liest den Ereignisstrom einer CLI auf diesem Rechner (Vertrag 0003, B1 und E2 a), HttpSourceProbe
+        // fragt eine Modell-Quelle lesend nach ihrem Stand (Vertrag 0004, Regeln 12 und 13). Beide weisen
+        // jede Adresse außerhalb dieses Rechners ab; was die zweite fragen darf, prüfen die SourceProbeTests.
         string[] network = ["System.Net.Http", "System.Net.Sockets", "System.Net.WebSockets", "System.Net.WebClient"];
         Holds(Types.InAssemblies([CoreAssembly, AdaptersAssembly, ProtocolAssembly, PtyAssembly, CliAssembly])
             .ShouldNot().HaveDependencyOnAny(network));
         Holds(Types.InAssembly(DienstAssembly)
-            .That().DoNotHaveName(nameof(HttpFeedTransport))
+            .That().DoNotHaveName(nameof(HttpFeedTransport), nameof(HttpSourceProbe))
             .ShouldNot().HaveDependencyOnAny(network));
 
         // Gegenprobe: die Prüfung sieht die Ausnahme wirklich.
         Holds(Types.InAssembly(DienstAssembly)
-            .That().HaveName(nameof(HttpFeedTransport))
+            .That().HaveName(nameof(HttpFeedTransport), nameof(HttpSourceProbe))
             .Should().HaveDependencyOn("System.Net.Http"));
+    }
+
+    [Fact]
+    public void The_source_probe_can_only_read()
+    {
+        // Vertrag 0004, Regel 13: die Klasse hat genau einen Weg nach draußen, und der heißt GET. Eine
+        // Methode, die etwas schickte (POST für einen Modell-Aufruf), müsste hier erst dazukommen.
+        typeof(ISourceProbe).GetMethods().Select(m => m.Name).ShouldBe(["GetAsync"]);
+        typeof(HttpSourceProbe).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.DeclaredOnly)
+            .Select(m => m.Name).Order()
+            .ShouldBe(["Dispose", "GetAsync"]);
     }
 
     [Fact]

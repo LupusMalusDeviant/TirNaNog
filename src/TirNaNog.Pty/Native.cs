@@ -11,17 +11,34 @@ internal static unsafe partial class Native
     public const uint ExtendedStartupInfoPresent = 0x00080000;
     public const uint CreateUnicodeEnvironment = 0x00000400;
     public const uint CreateSuspended = 0x00000004;
+    public const uint CreateNoWindow = 0x08000000;
+    public const int TcpTableOwnerPidListener = 3;
+    public const uint ErrorInsufficientBuffer = 122;
+    public const uint FileAppendData = 0x0004;
+    public const uint Synchronize = 0x00100000;
+    public const uint FileShareAll = 0x7;
+    public const uint OpenAlways = 4;
+    public const uint FileAttributeNormal = 0x80;
     public const uint Infinite = 0xFFFFFFFF;
     public const int StartfUseStdHandles = 0x00000100;
     public const int JobObjectExtendedLimitInformation = 9;
     public const uint JobObjectLimitKillOnJobClose = 0x2000;
     public static readonly nint ProcThreadAttributePseudoConsole = 0x00020016;
+    public static readonly nint ProcThreadAttributeHandleList = 0x00020002;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Coord
     {
         public short X;
         public short Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SecurityAttributes
+    {
+        public int Length;
+        public nint Descriptor;
+        public int InheritHandle;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -170,4 +187,12 @@ internal static unsafe partial class Native
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool TerminateJobObject(nint job, uint exitCode);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial SafeFileHandle CreateFile(
+        string name, uint access, uint share, SecurityAttributes* security, uint disposition, uint flags, nint template);
+
+    [LibraryImport("iphlpapi.dll")]
+    public static partial uint GetExtendedTcpTable(
+        nint table, ref int size, [MarshalAs(UnmanagedType.Bool)] bool sorted, int family, int tableClass, uint reserved);
 }

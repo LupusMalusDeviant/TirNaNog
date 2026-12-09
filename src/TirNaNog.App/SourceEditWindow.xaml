@@ -1,0 +1,58 @@
+<Window x:Class="TirNaNog.App.SourceEditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Quelle eintragen" Width="540" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource SurfaceBrush}" FontFamily="Segoe UI">
+    <StackPanel Margin="18,6,18,18">
+
+        <TextBlock Text="Art" Style="{StaticResource Caption}" />
+        <!-- Beim Eintragen wählbar; danach steht die Art fest. -->
+        <ListBox x:Name="KindList" SelectionChanged="OnKindChanged" AutomationProperties.Name="Art">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Name}" />
+                        <TextBlock Text="{Binding Note}" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock x:Name="KindText" FontWeight="SemiBold" Visibility="Collapsed" />
+
+        <TextBlock Text="Name" Style="{StaticResource Caption}" />
+        <TextBox x:Name="NameBox" TextChanged="OnChanged" MaxLength="60" AutomationProperties.Name="Name" />
+
+        <TextBlock Text="Adresse (nur dieser Rechner, mit Port)" Style="{StaticResource Caption}" />
+        <TextBox x:Name="EndpointBox" TextChanged="OnChanged" FontFamily="Cascadia Mono, Consolas"
+                 AutomationProperties.Name="Adresse" />
+
+        <TextBlock Text="Programm (freiwillig; ohne zeigt der Hub die Quelle nur an)" Style="{StaticResource Caption}" />
+        <DockPanel>
+            <Button x:Name="BrowseButton" DockPanel.Dock="Right" Content="Wählen …" Click="OnBrowse" Margin="8,0,0,0" />
+            <TextBox x:Name="ProgramBox" TextChanged="OnChanged" FontFamily="Cascadia Mono, Consolas"
+                     AutomationProperties.Name="Programm" />
+        </DockPanel>
+
+        <TextBlock Text="Argumente, eines je Zeile (keine Schlüssel oder Token)" Style="{StaticResource Caption}" />
+        <TextBox x:Name="ArgumentsBox" TextChanged="OnChanged" AcceptsReturn="True" Height="88"
+                 VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas"
+                 AutomationProperties.Name="Argumente" />
+
+        <TextBlock x:Name="ManagedNote" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0"
+                   Text="Der Hub hat diese Quelle gestartet: Adresse, Programm und Argumente lassen sich erst nach dem Stoppen ändern."
+                   Visibility="Collapsed" />
+        <TextBlock x:Name="ProblemText" Foreground="{StaticResource Pill.Failed.Text}" FontSize="12" TextWrapping="Wrap"
+                   Margin="0,10,0,0" Visibility="Collapsed" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Content="Abbrechen" IsCancel="True" Margin="0,0,8,0" />
+            <Button x:Name="OkButton" Style="{StaticResource Primary}" Content="Eintragen" IsDefault="True" Click="OnOk" />
+        </StackPanel>
+    </StackPanel>
+</Window>

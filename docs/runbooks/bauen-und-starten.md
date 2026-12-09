@@ -87,12 +87,35 @@ tirnanog project rm tirnanog                              # nur der Eintrag; Ord
   committet, pusht und merged nichts. Fehlt `git`, zeigt `project ls` einen Strich statt des Zweigs, und
   `--worktree` scheitert mit dem Grund.
 
+## Modell-Quellen (Stufe C)
+
+Eine Quelle ist ein Programm auf diesem Rechner, das Modelle anbietet: Ollama, `llama-server`, Strata. Der
+Hub zeigt ihren Stand und startet oder stoppt sie auf Zuruf; er fragt sie nur lesend und ruft nie ein Modell
+auf.
+
+```powershell
+tirnanog source ls              # Zustand, Zahl der Modelle, Adresse; * = vom Hub gestartet, Grund in Klammern
+tirnanog source start ollama    # startet das eingetragene Programm ohne Fenster; danach: source ls
+tirnanog source stop ollama     # nur, was der Hub gestartet hat
+```
+
+- Ein installiertes Ollama trägt der Dienst beim ersten Start einmal ein (Kennung `ollama`). `llama-server`
+  und Strata trägt man selbst ein: in der Oberfläche links „Quellen", dann „+ Quelle" (Art, Name, Adresse,
+  Programm mit vollständigem Pfad, Argumente). Die Befehlszeile zeigt, startet und stoppt nur.
+- Der Dienst startet nie von selbst eine Quelle. Eine Quelle, die er gestartet hat, läuft weiter, wenn er
+  endet, und wird beim nächsten Start wiedererkannt.
+- `starting` heißt: gestartet, antwortet noch nicht. Nach 120 Sekunden ohne Antwort oder wenn der Prozess
+  endet, steht `failed` da, mit den letzten Zeilen der Ausgabe als Grund.
+- Ist der Port belegt, startet nichts, und die Meldung nennt das Programm, das ihn hält.
+- Die Quelle bekommt die Umgebung des Dienstes ohne die Schlüsselvariablen.
+
 ## Wo was liegt
 
 | Was | Ort |
 |---|---|
-| Datenbank der Sitzungen, Projekte und vom Hub angelegten Worktrees | `%LOCALAPPDATA%\TirNaNog\tirnanog.db` |
+| Datenbank der Sitzungen, Projekte, Quellen und vom Hub angelegten Worktrees | `%LOCALAPPDATA%\TirNaNog\tirnanog.db` |
 | Protokoll des Dienstes (nur Ereignisse, nie Umgebungen) | `%LOCALAPPDATA%\TirNaNog\logs\dienst.log` |
+| Ausgabe einer vom Hub gestarteten Quelle (wird fortgeschrieben) | `%LOCALAPPDATA%\TirNaNog\logs\quelle-<id>.log` |
 | Profilordner von WebView2 | `%LOCALAPPDATA%\TirNaNog\webview\` |
 | Startdateien und Aufzeichnung je Sitzung | `%LOCALAPPDATA%\TirNaNog\sessions\<Sitzung>\` |
 

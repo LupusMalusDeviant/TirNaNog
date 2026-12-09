@@ -29,6 +29,7 @@ public partial class MainWindow : Window
 {
     private readonly SessionBoard _board = new();
     private readonly ProjectBoard _projects = new();
+    private readonly SourceBoard _sources = new();
     private readonly AttentionWatch _attention = new();
     private readonly ObservableCollection<SessionRow> _rows = [];
     private readonly ConcurrentQueue<(string Method, JsonElement? Params)> _incoming = new();
@@ -54,6 +55,8 @@ public partial class MainWindow : Window
         ProjectsView.SessionRequested += async (_, target) => await NewSessionInProjectAsync(target);
         ProjectsView.SessionChosen += (_, sessionId) => ShowSession(sessionId);
         ProjectsView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
+        SourcesView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
+        SourcesView.Show(_sources);
     }
 
     private Session? Selected => _board.Find(_active.SessionId);
@@ -115,6 +118,7 @@ public partial class MainWindow : Window
         client.Closed.Register(() => Dispatcher.InvokeAsync(() => OnConnectionLost(client)));
         NewButton.IsEnabled = true;
         ProjectsView.Bind(client);
+        SourcesView.Bind(client);
         HideNotice();
         try
         {
@@ -172,6 +176,7 @@ public partial class MainWindow : Window
         ServiceText.Text = "nicht verbunden";
         NewButton.IsEnabled = false;
         ProjectsView.Bind(null);
+        SourcesView.Bind(null);
         ShowNotice(text, canReconnect: true);
     }
 
@@ -249,6 +254,12 @@ public partial class MainWindow : Window
                 case Methods.ProjectRemoved when parameters.Deserialize(ProtocolJson.Default.ProjectRemovedNotice) is { } gone:
                     _projects.Remove(gone.ProjectId);
                     break;
+                case Methods.SourceChanged when parameters.Deserialize(ProtocolJson.Default.ModelSource) is { } source:
+                    _sources.Apply(source);
+                    break;
+                case Methods.SourceRemoved when parameters.Deserialize(ProtocolJson.Default.SourceRemovedNotice) is { } dropped:
+                    _sources.Remove(dropped.SourceId);
+                    break;
                 case Methods.HubNotice when parameters.Deserialize(ProtocolJson.Default.HubNotice) is { } notice:
                     ShowNotice(notice.Text, canReconnect: false);
                     break;
@@ -305,6 +316,7 @@ public partial class MainWindow : Window
         MarkShownAsSeen();
         ShowWaiting(sessions);
         ProjectsView.Show(_projects, sessions, _profiles);
+        SourcesView.Show(_sources);
     }
 
     // ---- Ansichten --------------------------------------------------------------------------------
@@ -313,16 +325,21 @@ public partial class MainWindow : Window
     private void OnViewChanged(object sender, RoutedEventArgs e)
     {
         // Das erste „Checked" kommt, während das Fenster noch aufgebaut wird.
-        if (ProjectsView is null || SessionsView is null || SplitButton is null)
+        if (ProjectsView is null || SourcesView is null || SessionsView is null || SplitButton is null)
         {
             return;
         }
 
         var projects = ProjectsTab.IsChecked == true;
+        var sources = SourcesTab.IsChecked == true;
+        var sessions = !projects && !sources;
         ProjectsView.Visibility = projects ? Visibility.Visible : Visibility.Collapsed;
-        SessionsView.Visibility = projects ? Visibility.Collapsed : Visibility.Visible;
-        SplitButton.Visibility = projects ? Visibility.Collapsed : Visibility.Visible;
-        if (!projects)
+
+        // Sichtbar holt die Ansicht den Stand der Quellen selbst (Vertrag 0004, N11).
+        SourcesView.Visibility = sources ? Visibility.Visible : Visibility.Collapsed;
+        SessionsView.Visibility = sessions ? Visibility.Visible : Visibility.Collapsed;
+        SplitButton.Visibility = sessions ? Visibility.Visible : Visibility.Collapsed;
+        if (sessions)
         {
             MarkShownAsSeen();
         }
@@ -431,7 +448,8 @@ public partial class MainWindow : Window
     /// <summary>Was im aktiven Fenster in einem Terminal steht, hat der Nutzer gesehen (session.markSeen).</summary>
     private void MarkShownAsSeen()
     {
-        if (!IsActive || _client is not { } client)
+        // Gesehen ist nur, was zu sehen ist: in den Ansichten „Projekte" und „Quellen" sind die Terminals verdeckt.
+        if (!IsActive || _client is not { } client || SessionsView.Visibility != Visibility.Visible)
         {
             return;
         }

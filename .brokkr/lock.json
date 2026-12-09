@@ -117,6 +117,7 @@
     "src/TirNaNog/Commands/Send.cs": "sha256:0679e3104d0eee66702b44691a8c6f27f05f165fc96529b7e56e95113acd49d7",
     "src/TirNaNog/Commands/Serve.cs": "sha256:277a6011bef00c92bda9313e03a5bf45ed12bc9bdfdbae8305844fe50411e3ec",
     "src/TirNaNog/Commands/Signal.cs": "sha256:87d1ce3730454f5f94beb05ce82ab19025a6f560d2ac545d5fd1abfe1548025e",
+    "src/TirNaNog/Commands/Source.cs": "sha256:5919539d75625f7ed626990bf476854da2dfe7027ba6ab6d09b17e8b7d8cd013",
     "src/TirNaNog/Commands/Stop.cs": "sha256:dea9b06e61b8c573676a25b32e39dc589f0564f7e55ab1fe3dd830e522048aef",
     "src/TirNaNog/Program.cs": "sha256:f92571058fdccb526b30366f9c5d14287d8faff5a0531f787f15cacca44fa38e",
     "src/TirNaNog/TirNaNog.csproj": "sha256:72e4d9dca51c91a3b02f69f157a16ab9ae541fe60886759b584f0b3d4935f9b9",
@@ -148,6 +149,8 @@
     "tests/TirNaNog.Tests/SessionTrackerTests.cs": "sha256:57ea0ec8e928cbd972676a014ea8d73f92b72ada6ba6c0ded0052cb7a1935bba",
     "tests/TirNaNog.Tests/SignalCommandTests.cs": "sha256:434aea447f88778a4d9ce065e04a4290723cad23b49f0387ec7d67b95cb539ee",
     "tests/TirNaNog.Tests/SignalWaysTests.cs": "sha256:c3067375bd9520cab080d5c8945c766e7bfd479921ca0fd80be454a4e790fa33",
+    "tests/TirNaNog.Tests/SourceBoardTests.cs": "sha256:fa72764ca018aa7b739d66e80f521b10714219e7662f9bf9a32e8a0d308a724e",
+    "tests/TirNaNog.Tests/SourceCommandTests.cs": "sha256:080ee05df5f7b3d6737a8279b685a98885ac4d0ba92af83496aaf567a9f5ae42",
     "tests/TirNaNog.Tests/StateMachineTests.cs": "sha256:2fa9754fd2444f081a3eba91ad1627c7a33e8e9208d49808031259ca706833d1",
     "tests/TirNaNog.Tests/StopCommandTests.cs": "sha256:1c4e38bf4f83a44a882d7e85168a91cff6a42e9b21630705ff22c984d72d1d09",
     "tests/TirNaNog.Tests/StreamSignalsTests.cs": "sha256:7296d7c3230ffa57e38adfd016072b0cc6ac83f1486530492d3755cef23c9b34",
@@ -360,6 +363,16 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "ProjectBoard"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "name": "Source"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "SourceBoard"
     }
   ],
   "resolvedCatalog": [

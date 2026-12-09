@@ -37,8 +37,19 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 - Oberfläche: Leiste links zum Wechsel der Ansicht und die neue Ansicht „Projekte" (gewählte Variante B) mit
   Liste, Seite des Projekts, Tabelle der Worktrees und Sitzungen des Projekts. Der Dialog „Neue Sitzung"
   startet im Hauptordner, in einem vorhandenen oder in einem neuen Worktree und zeigt Zweig und Ordner vorher.
-- Vertrag 0004: Nachträge N1 bis N10 aus dem Bau (abgenommen am 2026-12-09) und Befund B1 bis B7 zur Bindung
-  der CLIs an lokale Quellen (zur Abnahme offen).
+- Vertrag 0004: Nachträge N1 bis N10 aus dem Bau und Befund B1 bis B7 zur Bindung der CLIs an lokale
+  Quellen, beide abgenommen am 2026-12-09.
+- Stufe C, zweiter Teil: Modell-Quellen im Dienst (`source.list|add|update|remove|refresh|start|stop`) für
+  Ollama, `llama-server` und Strata. Der Dienst fragt eine Quelle nur lesend an festen Pfaden auf diesem
+  Rechner, startet sie auf Zuruf ohne Fenster und ohne Schlüsselvariablen, schreibt ihre Ausgabe nach
+  `logs\quelle-<id>.log`, stoppt nur, was er selbst gestartet hat, und erkennt eine von ihm gestartete
+  Quelle nach einem Neustart wieder. Ein installiertes Ollama wird einmal von selbst eingetragen.
+- Befehlszeile: `source ls | start <quelle> | stop <quelle>`.
+- Vertrag 0004: Nachträge N11 bis N24 aus dem Bau der Modell-Quellen, abgenommen am 2026-12-09.
+- Oberfläche: die neue Ansicht „Quellen" (gewählte Variante B) mit Liste, Seite der Quelle, Tabelle der
+  Modelle (auf diesem Rechner oder über die Quelle im Netz, geladen, Größe), „Nutzbar mit" je CLI und
+  „Start durch den Hub". Starten, Stoppen, Neu fragen, Eintragen, Bearbeiten und Entfernen; ein gesperrter
+  Handgriff nennt seinen Grund.
 
 ### Geändert
 
@@ -50,3 +61,5 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   beginnt.
 - Abo-Schutz: `--prompt` und die Unterbefehle `e`, `review`, `acp`, `serve`, `api`, `queue`, `app-server`,
   `exec-server`, `mini` sind als Headless-Start verboten, auch in der Form `--schalter=wert`.
+- Oberfläche: eine wartende Sitzung gilt nur noch als gesehen, wenn die Ansicht „Sitzungen" zu sehen ist;
+  bisher auch dann, wenn „Projekte" ihr Terminal verdeckte.

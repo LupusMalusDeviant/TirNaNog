@@ -175,6 +175,42 @@ public sealed class HubClient : IAsyncDisposable
             Methods.WorktreeRemove, parameters, ProtocolJson.Default.WorktreeRemoveParams,
             ProtocolJson.Default.Empty, cancellationToken);
 
+    public Task<IReadOnlyList<ModelSource>> ListSourcesAsync(CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SourceList, new Empty(), ProtocolJson.Default.Empty,
+            ProtocolJson.Default.IReadOnlyListModelSource, cancellationToken);
+
+    public Task<ModelSource> AddSourceAsync(SourceAddParams parameters, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SourceAdd, parameters, ProtocolJson.Default.SourceAddParams,
+            ProtocolJson.Default.ModelSource, cancellationToken);
+
+    public Task<ModelSource> UpdateSourceAsync(SourceUpdateParams parameters, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SourceUpdate, parameters, ProtocolJson.Default.SourceUpdateParams,
+            ProtocolJson.Default.ModelSource, cancellationToken);
+
+    public Task RemoveSourceAsync(string sourceId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SourceRemove, new SourceIdParams(sourceId), ProtocolJson.Default.SourceIdParams,
+            ProtocolJson.Default.Empty, cancellationToken);
+
+    /// <summary>Fragt eine Quelle sofort neu; ohne Kennung alle.</summary>
+    public Task<IReadOnlyList<ModelSource>> RefreshSourcesAsync(string? sourceId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SourceRefresh, new SourceRefreshParams(sourceId), ProtocolJson.Default.SourceRefreshParams,
+            ProtocolJson.Default.IReadOnlyListModelSource, cancellationToken);
+
+    public Task<ModelSource> StartSourceAsync(string sourceId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SourceStart, new SourceIdParams(sourceId), ProtocolJson.Default.SourceIdParams,
+            ProtocolJson.Default.ModelSource, cancellationToken);
+
+    public Task<ModelSource> StopSourceAsync(string sourceId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SourceStop, new SourceIdParams(sourceId), ProtocolJson.Default.SourceIdParams,
+            ProtocolJson.Default.ModelSource, cancellationToken);
+
     /// <summary>Roher Aufruf; für Tests und für Methoden späterer Stufen.</summary>
     public Task<JsonElement> CallAsync(string method, JsonElement? parameters, CancellationToken cancellationToken) =>
         _connection.CallAsync(method, parameters, cancellationToken);

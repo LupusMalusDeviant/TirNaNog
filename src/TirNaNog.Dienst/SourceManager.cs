@@ -1,0 +1,762 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using TirNaNog.Adapters;
+using TirNaNog.Core;
+using TirNaNog.Protocol;
+
+namespace TirNaNog.Dienst;
+
+/// <summary>Womit der Dienst Quellen fragt, startet und findet. Fehlt es, gibt es Quellen nur als Liste.</summary>
+/// <param name="Host">Sucht beim Start nach installierten Quellen (Regel 11); null: es wird nicht gesucht.</param>
+public sealed record SourceServices(ISourceProbe Probe, ISourceProcesses Processes, IHost? Host);
+
+/// <summary>
+/// Führt die Modell-Quellen (Vertrag 0004, Regeln 11 bis 17): merkt sie, fragt ihren Stand lesend ab und
+/// startet oder stoppt ihren Prozess auf ausdrücklichen Wunsch. Der Dienst startet eine Quelle nie von
+/// selbst, stoppt nur, was er selbst gestartet hat (E2 a), und ruft an keiner Quelle ein Modell auf.
+/// </summary>
+public sealed class SourceManager : IDisposable
+{
+    /// <summary>So oft fragt der Dienst eine Quelle, die er gerade gestartet hat.</summary>
+    public static readonly TimeSpan StartingInterval = TimeSpan.FromSeconds(2);
+
+    public const int MaxNameLength = 60;
+
+    private const string OllamaMark = "ollama-gefunden";
+
+    private readonly SqliteSourceStore _store;
+    private readonly ISourceProbe _probe;
+    private readonly ISourceProcesses _processes;
+    private readonly TimeProvider _time;
+    private readonly HubLog _log;
+    private readonly string _logDir;
+    private readonly Lock _lock = new();
+    private readonly SemaphoreSlim _asking = new(1, 1);
+    private readonly Dictionary<string, Entry> _sources = new(StringComparer.Ordinal);
+    private DateTimeOffset _lastRound = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastStartingRound = DateTimeOffset.MinValue;
+
+    public SourceManager(SqliteSourceStore store, SourceServices services, HubOptions options, TimeProvider time, HubLog log)
+    {
+        _store = store;
+        _probe = services.Probe;
+        _processes = services.Processes;
+        _time = time;
+        _log = log;
+        _logDir = Path.Combine(options.DataDir, "logs");
+
+        var processes = _store.LoadProcesses();
+        foreach (var source in _store.LoadSources())
+        {
+            // Die Art bestimmt, was eine Quelle spricht; das steht fest im Programm, nicht in der Ablage.
+            if (SourceCatalog.Find(source.Kind) is not { } kind)
+            {
+                continue;
+            }
+
+            var entry = new Entry(source with { Apis = kind.Apis, ToolCalls = kind.ToolCalls });
+            if (processes.TryGetValue(source.Id, out var process))
+            {
+                if (_processes.IsAlive(process))
+                {
+                    entry.Process = process;
+                }
+                else
+                {
+                    _store.DeleteProcess(source.Id);
+                }
+            }
+
+            _sources[source.Id] = entry;
+        }
+
+        if (services.Host is { } host)
+        {
+            Detect(host);
+        }
+    }
+
+    public Action<ModelSource>? OnSourceChanged { get; set; }
+
+    public Action<string>? OnSourceRemoved { get; set; }
+
+    /// <summary>Nennt ein Profil diese Quelle? Dann lässt sie sich nicht entfernen (Planschritt 19).</summary>
+    public Func<string, bool>? UsedByProfile { get; set; }
+
+    /// <summary>Die Datei, in die eine Quelle schreibt (Regel 15).</summary>
+    public string LogFile(string sourceId) => Path.Combine(_logDir, $"quelle-{sourceId}.log");
+
+    public IReadOnlyList<ModelSource> List()
+    {
+        lock (_lock)
+        {
+            return [.. _sources.Values.Select(Snapshot).OrderBy(s => s.Id, StringComparer.Ordinal)];
+        }
+    }
+
+    /// <summary>
+    /// Die Quellen für <c>source.list</c>: nie mit einem Stand, der älter ist als der Takt aus Regel 13. Ohne
+    /// verbundenen Client fragt der Dienst nicht; der erste Aufruf danach fragt deshalb zuerst.
+    /// </summary>
+    public async Task<IReadOnlyList<ModelSource>> ListAsync(CancellationToken cancellationToken)
+    {
+        // Auch ohne eigene Abfrage wartet die Liste eine laufende Runde ab: nie ein halber Stand.
+        await _asking.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var stale = false;
+            lock (_lock)
+            {
+                var now = _time.GetUtcNow();
+                if (now - _lastRound >= SourceRules.Interval)
+                {
+                    _lastRound = now;
+                    _lastStartingRound = now;
+                    stale = true;
+                }
+            }
+
+            if (stale)
+            {
+                await AskAllAsync(Entries(), cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _asking.Release();
+        }
+
+        return List();
+    }
+
+    public ModelSource Add(SourceAddParams parameters)
+    {
+        var kind = SourceCatalog.Find(parameters.Kind ?? string.Empty)
+            ?? throw Invalid("kind", $"Unbekannte Art: {parameters.Kind}. Es gibt {string.Join(", ", SourceCatalog.All.Select(k => k.Id))}.");
+        var name = CheckName(parameters.Name);
+        var endpoint = CheckEndpoint(parameters.Endpoint);
+        var program = CheckProgram(parameters.Program);
+        var arguments = CheckArguments(parameters.Arguments ?? []);
+
+        Entry entry;
+        lock (_lock)
+        {
+            RequireFreeEndpoint(endpoint, except: null);
+            var id = ProjectRules.Unique(SourceRules.Slug(name, kind.Id), _sources.Keys);
+            entry = new Entry(New(id, kind, name, endpoint, program, arguments));
+            _sources[id] = entry;
+        }
+
+        _store.SaveSource(entry.Stored);
+        return Publish(entry);
+    }
+
+    public ModelSource Update(SourceUpdateParams parameters)
+    {
+        var entry = Require(parameters.SourceId);
+        var name = parameters.Name is null ? null : CheckName(parameters.Name);
+        var endpoint = parameters.Endpoint is null ? null : CheckEndpoint(parameters.Endpoint);
+        var program = string.IsNullOrEmpty(parameters.Program) ? null : CheckProgram(parameters.Program);
+        var arguments = parameters.Arguments is null ? null : CheckArguments(parameters.Arguments);
+
+        lock (_lock)
+        {
+            var stored = entry.Stored;
+            var next = stored with
+            {
+                Name = name ?? stored.Name,
+                Endpoint = endpoint ?? stored.Endpoint,
+                Program = parameters.Program is null ? stored.Program : program,
+                Arguments = arguments ?? stored.Arguments,
+            };
+
+            var restart = next.Endpoint != stored.Endpoint
+                || next.Program != stored.Program
+                || !next.Arguments.SequenceEqual(stored.Arguments);
+            if (restart && entry.Process is not null)
+            {
+                // Sonst liefe der Prozess auf der alten Adresse weiter, und der Hub sähe ihn nicht mehr.
+                throw Control("Der Hub hat diese Quelle gestartet: erst stoppen, dann Adresse, Programm oder Argumente ändern.");
+            }
+
+            if (next.Endpoint != stored.Endpoint)
+            {
+                RequireFreeEndpoint(next.Endpoint, except: stored.Id);
+                entry.Forget();
+            }
+
+            entry.Stored = next;
+        }
+
+        _store.SaveSource(entry.Stored);
+        return Publish(entry);
+    }
+
+    public void Remove(string sourceId)
+    {
+        var entry = Require(sourceId);
+        if (UsedByProfile?.Invoke(sourceId) == true)
+        {
+            throw new RpcException(ErrorCodes.SourceInvalid, $"Ein Profil benutzt die Quelle {sourceId}; erst das Profil ändern.");
+        }
+
+        lock (_lock)
+        {
+            if (entry.Process is not null)
+            {
+                // Sonst bliebe ein Prozess zurück, den niemand mehr als den des Hubs erkennt.
+                throw Control("Der Hub hat diese Quelle gestartet: erst stoppen, dann entfernen.");
+            }
+
+            _sources.Remove(sourceId);
+        }
+
+        _store.DeleteSource(sourceId);
+        _log.Write($"Quelle {sourceId} entfernt.");
+        OnSourceRemoved?.Invoke(sourceId);
+    }
+
+    /// <summary>Fragt eine Quelle oder alle sofort neu (<c>source.refresh</c>).</summary>
+    public async Task<IReadOnlyList<ModelSource>> RefreshAsync(string? sourceId, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrEmpty(sourceId))
+        {
+            var entry = Require(sourceId);
+            await AskAsync([entry], cancellationToken).ConfigureAwait(false);
+            lock (_lock)
+            {
+                return [Snapshot(entry)];
+            }
+        }
+
+        await AskAsync(Entries(), cancellationToken).ConfigureAwait(false);
+        return List();
+    }
+
+    /// <summary>Startet das Programm der Quelle (<c>source.start</c>); sie ist danach <c>starting</c>.</summary>
+    public async Task<ModelSource> StartAsync(string sourceId, CancellationToken cancellationToken)
+    {
+        var entry = Require(sourceId);
+        string program;
+        IReadOnlyList<string> arguments;
+        string endpoint;
+        lock (_lock)
+        {
+            program = entry.Stored.Program
+                ?? throw Control("Die Quelle hat kein Programm: der Hub kann sie anzeigen, aber nicht starten.");
+            arguments = entry.Stored.Arguments;
+            endpoint = entry.Stored.Endpoint;
+            if (entry.StartingSince is not null)
+            {
+                throw Control("Die Quelle startet bereits.");
+            }
+        }
+
+        if (!File.Exists(program))
+        {
+            throw Control($"Programm fehlt: {program}");
+        }
+
+        // Erst nachsehen, was auf der Adresse gerade ist: ein zweiter Prozess auf demselben Port nützt nichts.
+        await AskAsync([entry], cancellationToken).ConfigureAwait(false);
+        var port = SourceRules.Port(endpoint);
+        lock (_lock)
+        {
+            if (entry.StartingSince is not null)
+            {
+                throw Control("Die Quelle startet bereits.");
+            }
+
+            if (entry.State is SourceState.Running or SourceState.Starting)
+            {
+                throw Control("Die Quelle läuft bereits.");
+            }
+        }
+
+        if (_processes.PortOwner(port) is { } owner)
+        {
+            var reason = $"Port {port.ToString(CultureInfo.InvariantCulture)} belegt von {owner}";
+            Change(entry, () => entry.Detail = reason);
+            throw Control(reason);
+        }
+
+        var logFile = LogFile(sourceId);
+        var offset = Length(logFile);
+        SourceProcess process;
+        try
+        {
+            process = _processes.Start(program, arguments, logFile);
+        }
+        catch (IOException e)
+        {
+            Change(entry, () =>
+            {
+                entry.State = SourceState.Failed;
+                entry.Detail = e.Message;
+                entry.StartFailed = true;
+            });
+            _log.Write($"Quelle {sourceId}: Start gescheitert ({e.Message}).");
+            throw Control(e.Message);
+        }
+
+        _store.SaveProcess(sourceId, process);
+        _log.Write($"Quelle {sourceId} gestartet, Prozess {process.Pid.ToString(CultureInfo.InvariantCulture)}.");
+        return Change(entry, () =>
+        {
+            entry.Process = process;
+            entry.StartingSince = _time.GetUtcNow();
+            entry.LogOffset = offset;
+            entry.State = SourceState.Starting;
+            entry.Detail = null;
+            entry.Models = [];
+            entry.StartFailed = false;
+        });
+    }
+
+    /// <summary>Beendet den Prozess, den der Hub für die Quelle gestartet hat (<c>source.stop</c>, E2 a).</summary>
+    public ModelSource Stop(string sourceId)
+    {
+        var entry = Require(sourceId);
+        SourceProcess process;
+        lock (_lock)
+        {
+            process = entry.Process
+                ?? throw Control("Der Hub hat diese Quelle nicht gestartet und stoppt sie deshalb nicht.");
+        }
+
+        _processes.Terminate(process);
+        _store.DeleteProcess(sourceId);
+        _log.Write($"Quelle {sourceId} gestoppt.");
+        return Change(entry, () =>
+        {
+            entry.Process = null;
+            entry.StartingSince = null;
+            entry.State = SourceState.Stopped;
+            entry.Detail = null;
+            entry.Models = [];
+            entry.StartFailed = false;
+            entry.CheckedAt = _time.GetUtcNow();
+        });
+    }
+
+    /// <summary>
+    /// Der Takt des Dienstes, einmal je Sekunde: fragt alle Quellen alle 15 Sekunden, solange ein Client
+    /// verbunden ist (Regel 13), und eine gerade gestartete alle zwei Sekunden, bis sie antwortet oder ihre
+    /// Frist um ist (Regel 14) – das auch ohne Client, denn die Frist läuft so oder so.
+    /// </summary>
+    public async Task Tick(bool clientConnected)
+    {
+        // Läuft gerade eine Runde, ist dieser Takt nicht dran; der nächste kommt in einer Sekunde.
+        if (!_asking.Wait(0))
+        {
+            return;
+        }
+
+        try
+        {
+            var now = _time.GetUtcNow();
+            List<Entry> due;
+            lock (_lock)
+            {
+                if (clientConnected && now - _lastRound >= SourceRules.Interval)
+                {
+                    _lastRound = now;
+                    _lastStartingRound = now;
+                    due = [.. _sources.Values];
+                }
+                else if (now - _lastStartingRound >= StartingInterval)
+                {
+                    _lastStartingRound = now;
+                    due = [.. _sources.Values.Where(e => e.StartingSince is not null)];
+                }
+                else
+                {
+                    return;
+                }
+            }
+
+            if (due.Count > 0)
+            {
+                await AskAllAsync(due, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException)
+        {
+            _log.Write($"Quellen: Abfrage gescheitert ({e.GetType().Name}).");
+        }
+        finally
+        {
+            _asking.Release();
+        }
+    }
+
+    public void Dispose() => _asking.Dispose();
+
+    /// <summary>Regel 11: legt für ein installiertes Ollama einmal eine Quelle an.</summary>
+    private void Detect(IHost host)
+    {
+        if (_store.HasMark(OllamaMark) || host.Resolve("ollama") is not { } program)
+        {
+            return;
+        }
+
+        // Einmal reicht: nimmt der Nutzer die Quelle aus der Liste, kommt sie nicht beim nächsten Start wieder.
+        _store.SetMark(OllamaMark);
+        var kind = SourceCatalog.Find(OllamaSource.KindId)!;
+        lock (_lock)
+        {
+            if (_sources.Values.Any(e => e.Stored.Kind == kind.Id))
+            {
+                return;
+            }
+
+            var id = ProjectRules.Unique(kind.Id, _sources.Keys);
+            var entry = new Entry(New(id, kind, kind.Name, OllamaSource.DefaultEndpoint, program, ["serve"]));
+            _sources[id] = entry;
+            _store.SaveSource(entry.Stored);
+        }
+
+        _log.Write("Quelle ollama angelegt: Ollama ist installiert.");
+    }
+
+    private static ModelSource New(
+        string id, SourceKind kind, string name, string endpoint, string? program, IReadOnlyList<string> arguments) =>
+        new(id, kind.Id, name, endpoint, program, arguments, kind.Apis, kind.ToolCalls,
+            SourceState.Unknown, null, null, false, [], null);
+
+    private List<Entry> Entries()
+    {
+        lock (_lock)
+        {
+            return [.. _sources.Values];
+        }
+    }
+
+    /// <summary>Fragt die Quellen nebeneinander; immer nur eine Runde zur selben Zeit.</summary>
+    private async Task AskAsync(IReadOnlyList<Entry> entries, CancellationToken cancellationToken)
+    {
+        await _asking.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await AskAllAsync(entries, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _asking.Release();
+        }
+    }
+
+    /// <summary>Nur mit der Sperre <see cref="_asking"/> in der Hand aufrufen.</summary>
+    private Task AskAllAsync(IReadOnlyList<Entry> entries, CancellationToken cancellationToken) =>
+        Task.WhenAll(entries.Select(entry => AskOneAsync(entry, cancellationToken)));
+
+    private async Task AskOneAsync(Entry entry, CancellationToken cancellationToken)
+    {
+        string endpoint;
+        SourceKind kind;
+        lock (_lock)
+        {
+            endpoint = entry.Stored.Endpoint;
+            kind = SourceCatalog.Find(entry.Stored.Kind)!;
+        }
+
+        var answers = new Dictionary<string, SourceAnswer>(StringComparer.Ordinal);
+        foreach (var path in kind.Paths)
+        {
+            var answer = await _probe.GetAsync(endpoint, path, cancellationToken).ConfigureAwait(false);
+            if (answer is null)
+            {
+                if (answers.Count == 0)
+                {
+                    // Der erste Pfad entscheidet: wer dort stumm bleibt, wird nicht weiter gefragt.
+                    break;
+                }
+
+                continue;
+            }
+
+            answers[path] = answer;
+        }
+
+        var reading = kind.Read(answers);
+        var process = entry.Process;
+        var alive = process is not null && _processes.IsAlive(process);
+        var owner = reading.Alive ? null : _processes.PortOwner(SourceRules.Port(endpoint));
+        var gone = process is not null && !alive;
+        if (gone)
+        {
+            _store.DeleteProcess(entry.Stored.Id);
+        }
+
+        var ended = false;
+        Change(entry, () =>
+        {
+            // Inzwischen hat jemand die Adresse geändert: diese Antwort gilt der alten.
+            if (entry.Stored.Endpoint != endpoint)
+            {
+                return;
+            }
+
+            var now = _time.GetUtcNow();
+            var wasStarting = entry.StartingSince is not null;
+            if (gone && ReferenceEquals(entry.Process, process))
+            {
+                entry.Process = null;
+                entry.StartingSince = null;
+            }
+
+            entry.CheckedAt = now;
+            if (reading.Ready)
+            {
+                entry.State = SourceState.Running;
+                entry.Detail = null;
+                entry.Version = reading.Version;
+                entry.Models = reading.Models;
+                entry.StartingSince = null;
+                entry.StartFailed = false;
+            }
+            else if (reading.Alive)
+            {
+                entry.State = reading.Loading ? SourceState.Starting : SourceState.Failed;
+                entry.Detail = reading.Detail;
+                entry.Models = [];
+                entry.StartFailed = false;
+                if (!reading.Loading)
+                {
+                    entry.StartingSince = null;
+                }
+            }
+            else if (wasStarting && gone)
+            {
+                entry.State = SourceState.Failed;
+                entry.Detail = WithTail("Der Prozess hat sich beendet", entry);
+                entry.Models = [];
+                entry.StartFailed = true;
+                ended = true;
+            }
+            else if (entry.StartingSince is { } since)
+            {
+                if (now - since > SourceRules.StartLimit)
+                {
+                    var seconds = ((int)SourceRules.StartLimit.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+                    entry.State = SourceState.Failed;
+                    entry.Detail = WithTail($"antwortet nach {seconds} Sekunden nicht", entry);
+                    entry.StartingSince = null;
+                    entry.StartFailed = true;
+                    ended = true;
+                }
+            }
+            else if (entry.StartFailed)
+            {
+                // Der Grund des gescheiterten Starts bleibt stehen, bis jemand neu startet oder die Quelle antwortet.
+            }
+            else
+            {
+                entry.State = SourceState.Stopped;
+                entry.Detail = owner is null
+                    ? null
+                    : $"antwortet nicht; Port {SourceRules.Port(endpoint).ToString(CultureInfo.InvariantCulture)} hält {owner}";
+                entry.Version = null;
+                entry.Models = [];
+            }
+        });
+
+        if (ended)
+        {
+            _log.Write($"Quelle {entry.Stored.Id}: Start gescheitert.");
+        }
+    }
+
+    /// <summary>Ändert eine Quelle und sagt es weiter, wenn sich für einen Client etwas geändert hat.</summary>
+    private ModelSource Change(Entry entry, Action change)
+    {
+        ModelSource before, after;
+        lock (_lock)
+        {
+            before = Snapshot(entry);
+            change();
+            after = Snapshot(entry);
+        }
+
+        if (!Same(before, after))
+        {
+            OnSourceChanged?.Invoke(after);
+        }
+
+        return after;
+    }
+
+    private ModelSource Publish(Entry entry)
+    {
+        ModelSource snapshot;
+        lock (_lock)
+        {
+            snapshot = Snapshot(entry);
+        }
+
+        OnSourceChanged?.Invoke(snapshot);
+        return snapshot;
+    }
+
+    private static ModelSource Snapshot(Entry entry) => entry.Stored with
+    {
+        State = entry.State,
+        StateDetail = entry.Detail,
+        Version = entry.Version,
+        Managed = entry.Process is not null,
+        Models = entry.Models,
+        CheckedAt = entry.CheckedAt,
+    };
+
+    /// <summary>Gleich für einen Client? Der Zeitpunkt der letzten Abfrage zählt nicht (Mitteilung source.changed).</summary>
+    private static bool Same(ModelSource a, ModelSource b) =>
+        a.Name == b.Name
+        && a.Endpoint == b.Endpoint
+        && a.Program == b.Program
+        && a.Arguments.SequenceEqual(b.Arguments)
+        && a.State == b.State
+        && a.StateDetail == b.StateDetail
+        && a.Version == b.Version
+        && a.Managed == b.Managed
+        && a.Models.SequenceEqual(b.Models);
+
+    private Entry Require(string sourceId)
+    {
+        lock (_lock)
+        {
+            return _sources.TryGetValue(sourceId, out var entry)
+                ? entry
+                : throw new RpcException(ErrorCodes.SourceInvalid, $"Quelle unbekannt: {sourceId}");
+        }
+    }
+
+    private void RequireFreeEndpoint(string endpoint, string? except)
+    {
+        if (_sources.Values.FirstOrDefault(e => e.Stored.Endpoint == endpoint && e.Stored.Id != except) is { } other)
+        {
+            throw Invalid("endpoint", $"Auf {endpoint} steht schon die Quelle {other.Stored.Id}.");
+        }
+    }
+
+    private static string CheckName(string? name)
+    {
+        var trimmed = name?.Trim() ?? string.Empty;
+        return trimmed.Length is > 0 and <= MaxNameLength
+            ? trimmed
+            : throw Invalid("name", $"Der Name braucht 1 bis {MaxNameLength.ToString(CultureInfo.InvariantCulture)} Zeichen.");
+    }
+
+    private static string CheckEndpoint(string? endpoint) =>
+        SourceRules.NormalizeEndpoint(endpoint, out var problem) ?? throw Invalid("endpoint", problem!);
+
+    private static string? CheckProgram(string? program)
+    {
+        if (string.IsNullOrWhiteSpace(program))
+        {
+            return null;
+        }
+
+        var path = program.Trim();
+        if (!Path.IsPathFullyQualified(path))
+        {
+            throw Invalid("program", $"Das Programm braucht seinen vollständigen Pfad: {path}");
+        }
+
+        return File.Exists(path) ? path : throw Invalid("program", $"Programm fehlt: {path}");
+    }
+
+    private static IReadOnlyList<string> CheckArguments(IReadOnlyList<string> arguments)
+    {
+        if (SourceRules.FindSecretArgument(arguments) is { } secret)
+        {
+            throw Invalid("arguments", $"Das Argument {secret} trägt einen Zugang; der Hub speichert keine Zugangsdaten.");
+        }
+
+        return [.. arguments];
+    }
+
+    private static RpcException Invalid(string field, string message) =>
+        new(ErrorCodes.SourceInvalid, message, JsonSerializer.SerializeToElement(new FieldData(field), ProtocolJson.Default.FieldData));
+
+    private static RpcException Control(string reason) =>
+        new(ErrorCodes.SourceControl, reason, JsonSerializer.SerializeToElement(new ReasonData(reason), ProtocolJson.Default.ReasonData));
+
+    private static long Length(string file)
+    {
+        try
+        {
+            return File.Exists(file) ? new FileInfo(file).Length : 0;
+        }
+        catch (IOException)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>Der Grund, gefolgt vom Ende dessen, was die Quelle seit ihrem Start geschrieben hat (Regel 14).</summary>
+    private string WithTail(string reason, Entry entry)
+    {
+        var tail = Tail(LogFile(entry.Stored.Id), entry.LogOffset);
+        return tail.Length == 0 ? reason : $"{reason}: {tail}";
+    }
+
+    private static string Tail(string file, long offset)
+    {
+        const int Limit = 4096;
+        try
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var start = Math.Max(Math.Min(offset, stream.Length), stream.Length - Limit);
+            stream.Seek(start, SeekOrigin.Begin);
+            var buffer = new byte[(int)(stream.Length - start)];
+            stream.ReadExactly(buffer);
+            var lines = Encoding.UTF8.GetString(buffer)
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var text = string.Join(" | ", lines.TakeLast(3));
+            return text.Length <= 300 ? text : text[^300..];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return string.Empty;
+        }
+    }
+
+    private sealed class Entry(ModelSource stored)
+    {
+        public ModelSource Stored { get; set; } = stored;
+
+        public SourceState State { get; set; } = SourceState.Unknown;
+
+        public string? Detail { get; set; }
+
+        public string? Version { get; set; }
+
+        public IReadOnlyList<SourceModel> Models { get; set; } = [];
+
+        public DateTimeOffset? CheckedAt { get; set; }
+
+        /// <summary>Der Prozess, den der Hub gestartet hat; null, wenn die Quelle anders läuft oder gar nicht.</summary>
+        public SourceProcess? Process { get; set; }
+
+        /// <summary>Gesetzt von <c>source.start</c>, bis die Quelle antwortet oder der Start scheitert.</summary>
+        public DateTimeOffset? StartingSince { get; set; }
+
+        /// <summary>Der letzte Start ist gescheitert; sein Grund steht in <see cref="Detail"/>.</summary>
+        public bool StartFailed { get; set; }
+
+        /// <summary>So lang war die Protokolldatei vor dem Start; was danach kommt, gehört zu ihm.</summary>
+        public long LogOffset { get; set; }
+
+        /// <summary>Die Adresse ist neu: was über die alte bekannt war, gilt nicht mehr.</summary>
+        public void Forget()
+        {
+            State = SourceState.Unknown;
+            Detail = null;
+            Version = null;
+            Models = [];
+            CheckedAt = null;
+            StartFailed = false;
+        }
+    }
+}

@@ -1,7 +1,8 @@
 # Vertrag 0004 – Projekte, Worktrees, Profile und Modell-Quellen
 
 Status: **Abgenommen** · 2026-12-09 · E1 bis E5 entschieden, jeweils a) · Nachträge N1 bis N10 aus dem Bau
-von Schritt 17 abgenommen am 2026-12-09 · **zur Abnahme offen:** der Befund B1 bis B7 zur Bindung je CLI (unten)
+von Schritt 17 und Befund B1 bis B7 zur Bindung je CLI abgenommen am 2026-12-09 (B7 in der Fassung a) ·
+Nachträge N11 bis N24 aus dem Bau von Schritt 18 abgenommen am 2026-12-09
 
 Deckt Stufe C des Plans 0002 (Schritte 16 bis 20). Entscheidung dahinter: ADR 0004 (Profile aus CLI mal
 Modell-Quelle). Der Nutzer hat den Vertrag am 2026-12-09 abgenommen, mit den Änderungen an den Verträgen
@@ -73,8 +74,11 @@ Aufgerufen wird das von der Oberfläche und der Befehlszeile über das Dienst-Pr
   "endpoint": "http://127.0.0.1:11434",    // nur http, nur dieser Rechner
   "program": "C:\\…\\ollama.exe",          // null: der Hub kann die Quelle nicht starten
   "arguments": ["serve"],
-  "apis": ["ollama", "openai", "anthropic"],   // was die Quelle spricht; bestimmt, welche CLI sie nutzen kann.
-                                           // Je Art fest hinterlegt und mit der Bindung geprüft (offener Punkt 1)
+  "apis": ["anthropic", "openai-chat", "openai-responses"],   // was die Quelle spricht; bestimmt, welche CLI
+                                           // sie nutzen kann. Je Art fest hinterlegt (B1): ollama und llama-server
+                                           // alle drei, strata nur anthropic und openai-chat
+  "toolCalls": true,                       // false: die Quelle reicht keine Werkzeugaufrufe durch (B7: strata);
+                                           // die Oberfläche sagt es an Quelle, Profil und Sitzung
   "state": "running",                      // running | stopped | starting | failed | unknown
   "stateDetail": null,                     // z. B. „Port 8080 belegt von com.docker.backend"
   "version": "0.40.13",
@@ -205,20 +209,20 @@ public sealed record SourceBinding(
     IReadOnlyList<LaunchFile> Files);
 ```
 
-`LaunchRequest` bekommt dafür `Source` (oder `null`) und `Model`. Geplant ist diese Bindung; **keine Zeile
-davon ist an einer laufenden CLI geprüft**, nur die Schalter stehen in den Hilfetexten der installierten
-Fassungen:
+`LaunchRequest` bekommt dafür `Source` (oder `null`) und `Model`. Die Bindung ist an Hilfetexten,
+Dokumentation und Quelltext geprüft und am 2026-12-09 abgenommen (Befund B1 bis B7 unten); **an einer
+laufenden CLI ist keine Zeile davon geprüft**, das geschieht in der Abnahme (Planschritt 20):
 
-| CLI | braucht | geplanter Weg |
+| CLI | braucht | Weg |
 |---|---|---|
-| Claude Code | `anthropic` | Umgebung `ANTHROPIC_BASE_URL` und Platzhalter-Token, Modell über `--model` |
-| Codex | `ollama` oder `openai` | `--oss --local-provider ollama -m <modell>`; sonst Anbieter über `-c` |
-| OpenCode | `openai` | Anbieter-Eintrag in einer Konfigurationsdatei im Sitzungsordner; vermutlich nur mit `--standalone`, weil der Hintergrunddienst eine gemeinsame Konfiguration hat |
-| AGY | offen | `--model` gibt es; ob ein eigener Endpunkt möglich ist, ist nicht bekannt |
+| Claude Code | `anthropic` | `--model <modell>` und `--settings <datei im Sitzungsordner>`; Umgebung `ANTHROPIC_BASE_URL` (ohne `/v1`), der Platzhalter `ANTHROPIC_AUTH_TOKEN` und die Modell-Variablen für Unteragenten (B2) |
+| Codex | `openai-responses` | Ollama an der Standardadresse: `--no-daemon --oss --local-provider ollama -m <modell>`; sonst ein eigener Anbieter über `-c model_providers.…` mit `base_url` und `wire_api="responses"` (B4) |
+| OpenCode | `openai-chat` | `--standalone` und die Konfiguration in der Umgebung (`OPENCODE_CONFIG_CONTENT`) mit eigenem Anbieter und `enabled_providers` (B5) |
+| AGY | – | keine der drei Quellen; `Bind` liefert nichts, das Profil ist nicht startbar, mit Grund (B6) |
 | `generic` | – | keine Quelle |
 
-Wie bei Stufe B (Planschritt 10) wird die Bindung je CLI vor dem Bau an der Dokumentation der installierten
-Fassung geprüft und hier nachgetragen; das ist eine Vertragsänderung und kommt erneut zur Abnahme.
+Eine Quelle mit `toolCalls: false` (Strata, B7 a) bleibt wählbar: das Profil ist startbar und trägt den
+Hinweis „ohne Werkzeugaufrufe". Für Codex ist Strata nicht startbar, weil `openai-responses` fehlt.
 
 ### Methoden (Client an Dienst)
 
@@ -306,8 +310,18 @@ links wechselt die Ansicht (bisher „Sitzungen" und „Projekte"; „Profile" u
 Schritten dazu). Die Ansicht „Projekte" zeigt links die gemerkten Ordner und rechts die Seite des gewählten
 Projekts: Zweig, Stand und Brokkr-Erkennung, die Handgriffe „Neue Sitzung", „Neue Sitzung im Worktree …",
 „Umbenennen", „Aus der Liste nehmen", die Tabelle der Worktrees und die Sitzungen des Projekts. Verworfen
-ist Variante A (Projekte als Gruppierung im Posteingang). Für Profile und Quellen stehen ihre zwei Varianten
-noch aus.
+ist Variante A (Projekte als Gruppierung im Posteingang).
+
+**Gewählt am 2026-12-09 für die Quellen: Variante B, „Liste und Seite, wie die Projekte".** Die Ansicht
+„Quellen" zeigt links die Quellen mit Zustand, Art und Adresse und rechts die Seite der gewählten Quelle:
+Zustand, Fassung und ob der Hub sie gestartet hat, die Handgriffe „Starten", „Stoppen", „Neu fragen",
+„Bearbeiten", „Entfernen …", darunter in einem Satz, warum ein Handgriff gesperrt ist und wann zuletzt
+gefragt wurde; die Tabelle der Modelle (auf diesem Rechner oder über die Quelle im Netz, geladen, Größe);
+„Nutzbar mit" je CLI nach der Tabelle zur Bindung; „Start durch den Hub" mit Programm und Protokolldatei.
+„+ Quelle" und „Bearbeiten" öffnen einen Dialog für Art, Name, Adresse, Programm und Argumente; lehnt der
+Dienst die Eingabe ab, bleibt der Dialog mit dessen Grund offen. Solange die Ansicht zu sehen ist, holt sie
+den Stand alle 15 Sekunden mit `source.list`. Verworfen ist Variante A (alle Quellen auf einer Seite). Für
+die Profile stehen ihre zwei Varianten noch aus.
 
 ## Änderungen an bestehenden Verträgen
 
@@ -366,12 +380,37 @@ Punkte am 2026-12-09 abgenommen. Wo ein Nachtrag dem Text oben widerspricht, gil
 Befehlszeile dazu: `new --project <id>` ohne `--cwd` startet im Ordner des Projekts; `--worktree` verlangt
 `--project` und schließt `--cwd` aus.
 
-## Befund zur Bindung je CLI – zur Abnahme offen (vor Schritt 19)
+## Nachträge aus dem Bau von Schritt 18 – abgenommen am 2026-12-09
+
+Beim Bau der Modell-Quellen (Dienst und Befehlszeile, 2026-12-09) hat sich gezeigt, was die Regeln 11 bis 17
+offen lassen oder ungenau sagen. So ist es gebaut und mit Tests belegt, und der Nutzer hat alle vierzehn
+Punkte am 2026-12-09 abgenommen. Wo ein Nachtrag dem Text oben widerspricht, gilt der Nachtrag; N13 ändert
+Regel 14.
+
+| Nr. | Stelle | Nachtrag |
+|---|---|---|
+| N11 | Regel 13, `source.list` | Ist der Stand älter als 15 Sekunden, fragt `source.list` die Quellen erst und antwortet dann. So zeigt `tirnanog source ls` auch als einziger Client den Stand von jetzt. |
+| N12 | Regel 13, Takt | Eine Quelle im Zustand `starting` fragt der Dienst alle 2 Sekunden, auch ohne verbundenen Client: sonst bliebe eine gestartete Quelle `starting`, bis wieder jemand hinsieht. |
+| N13 | Regel 14, 120 Sekunden | Die Frist gilt für eine Quelle, die schweigt. Antwortet sie mit „lädt das Modell" (`llama-server`: `/health` mit 503), bleibt sie `starting`, auch länger als 120 Sekunden: ein großes Modell braucht so lange, und sie lebt nachweislich. Endet der gestartete Prozess vorher, ist sie sofort `failed` mit dem Ende der Ausgabe. |
+| N14 | Regel 14, Grund | Das „Ende der Ausgabe" sind die letzten drei nicht leeren Zeilen seit diesem Start, höchstens 300 Zeichen. Der Grund eines gescheiterten Starts bleibt stehen, bis die Quelle antwortet oder neu gestartet wird. |
+| N15 | Regel 13, Zustände | Antwortet auf der Adresse etwas, das nicht wie die Quelle antwortet, ist sie `failed` mit dem Grund (etwa „antwortet nicht wie Ollama"), nicht `running`. Schweigt sie und hält ein fremder Prozess den Port, ist sie `stopped` mit „antwortet nicht; Port N hält X". Vor der ersten Abfrage ist der Zustand `unknown`. Bei `stopped` sind `models` leer und `version` `null`. |
+| N16 | `ModelSource.endpoint` | Die Adresse braucht einen ausdrücklichen Port, hat keinen Pfad, keine Abfrage und keine Zugangsdaten, und jede Adresse gehört höchstens einer Quelle (`-32011`, `data.field` = `endpoint`). `OLLAMA_HOST` liest der Dienst nicht. |
+| N17 | `ModelSource.program`, `arguments` | `program` ist der vollständige Pfad einer vorhandenen Datei (`-32011`, `program`). In `source.update` heißt ein fehlendes `program` „unverändert", ein leeres „entfernt". Ein Argument, das einen Zugang trägt (Name beginnt mit `api-key` oder endet auf `token`, `secret`, `password`, `passwd`, `key`), wird abgelehnt (`-32011`, `arguments`): der Hub speichert keine Zugangsdaten. |
+| N18 | `source.update`, `source.remove` | Solange der Hub eine Quelle gestartet hat, lassen sich Adresse, Programm und Argumente nicht ändern und die Quelle nicht entfernen (`-32012`): erst stoppen. Eine Quelle, die ein Profil benutzt, lässt sich nicht entfernen (`-32011`). |
+| N19 | Regel 11, Ollama | Das gefundene Ollama legt der Dienst genau einmal an (Kennung `ollama`, Argumente `serve`). Entfernt der Nutzer es, kommt es nicht von selbst wieder. |
+| N20 | `source.start` | Ablehnungen mit Grund in `data.reason` (`-32012`): kein Programm eingetragen, Programm fehlt, startet bereits, läuft bereits, Port belegt (mit dem Namen des Halters). Scheitert der Start selbst, ist die Quelle `failed` mit dem Grund. |
+| N21 | Regel 15, Protokoll | Die Datei `quelle-<id>.log` wird fortgeschrieben, nicht ersetzt: frühere Läufe bleiben lesbar. Das Protokoll des Dienstes nennt Kennung und Prozessnummer, nie die Argumente. |
+| N22 | `ModelSource`, `SourceModel` | Neu sind `toolCalls` (aus B1) und `checkedAt`. `sizeBytes` kann `null` sein (`llama-server`, Strata), `loaded` ist bei diesen beiden immer `true`. |
+| N23 | Module | Der Start ohne Fenster und die Frage, wer einen Port hält, liegen in `TirNaNog.Pty` (`DetachedProcess`, `LocalPorts`), weil nur dort native Aufrufe stehen. Im Dienst darf dafür `SourceProcesses` Prozesse erkennen und beenden, und `HttpSourceProbe` ist neben `HttpFeedTransport` die zweite benannte Klasse, die HTTP spricht – nur `GET`, nur die Pfade aus Regel 13, nur dieser Rechner, ohne Weiterleitung. Beides prüfen die Architekturtests. |
+| N24 | Befehlszeile | `tirnanog source ls \| start <quelle> \| stop <quelle>`, je mit `--json`. `ls` markiert mit `*`, was der Hub gestartet hat, und nennt den Grund in Klammern. Anlegen, Ändern und Entfernen gibt es bisher nur im Protokoll; die Oberfläche bekommt sie mit der Ansicht „Quellen". |
+
+## Befund zur Bindung je CLI – abgenommen am 2026-12-09
 
 Geprüft am 2026-12-09 an den Hilfetexten und Zeichenketten der installierten Fassungen (Claude Code 2.1.340,
 codex-cli 0.175.0, OpenCode 2.2.5, agy 1.5.27, Ollama 0.40.13), an der Dokumentation im Netz und am Quelltext
 von Strata. **Es wurde keine CLI mit einem Modell gestartet; an einer laufenden Sitzung ist nichts davon
-geprüft.** Die Tabelle „geplanter Weg" oben ist damit überholt; das hier ersetzt sie, sobald es abgenommen ist.
+geprüft.** Der Nutzer hat alle sieben Punkte am 2026-12-09 abgenommen, B7 in der Fassung a); die Tabelle im
+Abschnitt „Bindung" oben ist danach geschrieben.
 
 | Nr. | Befund | Folge für den Vertrag |
 |---|---|---|
@@ -381,7 +420,7 @@ geprüft.** Die Tabelle „geplanter Weg" oben ist damit überholt; das hier ers
 | B4 | **Codex**: mit Ollama an der Standardadresse `--no-daemon --oss --local-provider ollama -m <modell>`, sonst ein eigener Anbieter über `-c model_providers.…` mit `base_url` und `wire_api="responses"`. `--oss` lädt ein Modell nach, das der Quelle fehlt. `-c` steht im Hilfetext als veraltet. | Ein Profil ist nur startbar, wenn die Quelle das Modell in ihrer Liste führt (kein stilles Nachladen). `base_url` wird immer mitgegeben, weil der Anbieter sonst auf die Adresse von OpenAI zurückfällt. |
 | B5 | **OpenCode**: nur mit `--standalone`; die Konfiguration kommt über die Umgebung (`OPENCODE_CONFIG_CONTENT`) mit einem eigenen Anbieter und `enabled_providers`, damit die Sitzung nicht auf einen bezahlten Anbieter wechseln kann. Ohne `--standalone` griffe nichts, und die Sitzung liefe still mit der Konfiguration des Nutzers. | Der Weg über eine Datei im Sitzungsordner entfällt (eine `opencode.json` im Projekt würde sie überstimmen). Offen: ob die Signale aus Stufe B im Standalone-Betrieb gleich bleiben. |
 | B6 | **AGY** kann nur Endpunkte mit der Gemini-API. Keine der drei Quellen bietet sie. | `Bind` liefert für AGY nichts; ein solches Profil ist nicht startbar, mit Grund. |
-| B7 | **Strata** transportiert heute keine Werkzeugaufrufe (nur Text) und hat kein `/v1/responses`. Eine Agent-CLI könnte damit reden, aber nicht arbeiten. | Zu entscheiden: a) Profile mit Strata sind startbar und tragen den Hinweis „ohne Werkzeugaufrufe"; b) sie sind nicht startbar, bis Strata Werkzeugaufrufe kann. Für Codex gilt in beiden Fällen „nicht startbar". Betrifft die Abnahme in Schritt 20 („Claude Code mit Strata"). |
+| B7 | **Strata** transportiert heute keine Werkzeugaufrufe (nur Text) und hat kein `/v1/responses`. Eine Agent-CLI könnte damit reden, aber nicht arbeiten. | **Entschieden: a)** Profile mit Strata sind startbar und tragen den Hinweis „ohne Werkzeugaufrufe" (`toolCalls: false` an der Quelle). Verworfen: b) nicht startbar, bis Strata Werkzeugaufrufe kann. Für Codex gilt in beiden Fällen „nicht startbar". Betrifft die Abnahme in Schritt 20 („Claude Code mit Strata"). |
 
 Außerdem für die Abnahme wichtig: Ollama führt auf diesem Rechner derzeit nur Modelle im Netz (`:cloud`).
 Eine Sitzung darüber wäre nach E4 `remote`; für eine Probe mit `local` braucht es ein lokal geladenes Modell.

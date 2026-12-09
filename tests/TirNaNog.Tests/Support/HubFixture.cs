@@ -21,13 +21,17 @@ public sealed class HubFixture : IAsyncDisposable
     /// <param name="signals">Der Signal-Adapter, falls der Test ihn vor dem Start des Dienstes einrichten muss.</param>
     /// <param name="feeds">Der Ereignisstrom; ohne ihn hört der Dienst keinem zu.</param>
     /// <param name="recordSignals">Signale aufzeichnen, als wäre TIRNANOG_RECORD_SIGNALS gesetzt.</param>
+    /// <param name="probe">Was die Quellen antworten; ein zweiter Dienst im selben Test teilt sie mit dem ersten.</param>
+    /// <param name="processes">Die Prozesse der Quellen; sie überleben den Dienst wie die wirklichen (E3 a).</param>
     public HubFixture(
         string? dataDir = null,
         FakeHost? host = null,
         string? pipeName = null,
         SignalAdapter? signals = null,
         FakeFeedTransport? feeds = null,
-        bool recordSignals = false)
+        bool recordSignals = false,
+        FakeSourceProbe? probe = null,
+        FakeSourceProcesses? processes = null)
     {
         OwnsDataDir = dataDir is null;
         DataDir = dataDir ?? Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
@@ -40,8 +44,10 @@ public sealed class HubFixture : IAsyncDisposable
         };
         Host = host ?? new FakeHost().Install("claude", "2.1.340 (Claude Code)").Install("powershell", "5.1");
         Signals = signals ?? new SignalAdapter();
+        Probe = probe ?? new FakeSourceProbe();
+        Processes = processes ?? new FakeSourceProcesses(Time);
         IReadOnlyList<IHarnessAdapter> adapters = [.. AdapterCatalog.Create(Host), Signals];
-        Hub = Hub.Open(Options, Ptys, adapters, Time, "0.1.0-test", feeds);
+        Hub = Hub.Open(Options, Ptys, adapters, Time, "0.1.0-test", feeds, new SourceServices(Probe, Processes, Host));
         _running = Task.Run(() => Hub.RunAsync(_stop.Token));
     }
 
@@ -64,6 +70,10 @@ public sealed class HubFixture : IAsyncDisposable
     public ManualTime Time { get; } = new();
 
     public SignalAdapter Signals { get; }
+
+    public FakeSourceProbe Probe { get; }
+
+    public FakeSourceProcesses Processes { get; }
 
     public Hub Hub { get; }
 
@@ -149,6 +159,27 @@ public sealed class NotificationLog
                     && predicate(session))
                 {
                     return session;
+                }
+            }
+
+            await Task.Delay(15, timeout.Token);
+        }
+    }
+
+    /// <summary>Wartet, bis eine source.changed-Mitteilung die Bedingung erfüllt, und liefert sie.</summary>
+    public async Task<ModelSource> WaitForSourceAsync(Func<ModelSource, bool> predicate)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(HubFixture.Limit);
+        while (true)
+        {
+            foreach (var (method, parameters) in All)
+            {
+                if (method == Methods.SourceChanged
+                    && parameters?.Deserialize(ProtocolJson.Default.ModelSource) is { } source
+                    && predicate(source))
+                {
+                    return source;
                 }
             }
 

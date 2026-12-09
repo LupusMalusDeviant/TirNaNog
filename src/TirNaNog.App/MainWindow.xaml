@@ -43,11 +43,15 @@
                 <RadioButton x:Name="ProjectsTab" Style="{StaticResource Rail}" GroupName="View" Content="Projekte"
                              Tag="&#xE8B7;" Checked="OnViewChanged"
                              AutomationProperties.Name="Ansicht Projekte" />
+                <RadioButton x:Name="SourcesTab" Style="{StaticResource Rail}" GroupName="View" Content="Quellen"
+                             Tag="&#xE950;" Checked="OnViewChanged"
+                             AutomationProperties.Name="Ansicht Quellen" />
             </StackPanel>
         </Border>
 
         <Grid>
             <local:ProjectsPane x:Name="ProjectsView" Visibility="Collapsed" />
+            <local:SourcesPane x:Name="SourcesView" Visibility="Collapsed" />
 
         <Grid x:Name="SessionsView">
             <Grid.ColumnDefinitions>

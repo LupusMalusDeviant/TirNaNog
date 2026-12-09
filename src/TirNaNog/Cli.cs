@@ -29,6 +29,7 @@ internal static class Cli
         ("stop <sitzung> [--kill]", "beendet die Sitzung: erst Strg+C, mit --kill sofort"),
         ("signal --event <name>", "meldet ein Ereignis der CLI an den Dienst (für Hooks)"),
         ("project ls | add <ordner> [--name <text>] | rm <projekt>", "zeigt die Projekte, merkt einen Ordner als Projekt oder nimmt eines aus der Liste"),
+        ("source ls | start <quelle> | stop <quelle>", "zeigt die Modell-Quellen, startet eine oder stoppt eine, die der Hub gestartet hat"),
         // <<< brokkr:usage
         ("--version", "Version"),
         ("--help", "diese Hilfe"),
@@ -88,6 +89,8 @@ internal static class Cli
                 return Signal.Run([.. args.Skip(1)], output, error);
             case ["project", ..]:
                 return Project.Run([.. args.Skip(1)], output, error);
+            case ["source", ..]:
+                return Source.Run([.. args.Skip(1)], output, error);
             // <<< brokkr:commands
             default:
                 error.WriteLine($"Unbekannter Aufruf: {string.Join(' ', args)}");
