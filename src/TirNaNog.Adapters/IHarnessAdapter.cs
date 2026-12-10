@@ -58,6 +58,9 @@ public interface IHarnessAdapter
     /// null, wenn sie keinen hat.
     /// </summary>
     IReadOnlyList<string>? ModelArguments(string model);
+
+    /// <summary>Woher die CLI den Stand ihres Abos nennt (Vertrag 0005); null, wenn sie keinen nennt.</summary>
+    UsageSource? Usage { get; }
 }
 
 /// <summary>Eine Modell-Quelle, wie ein Adapter sie zum Binden sieht (Vertrag 0004).</summary>
@@ -84,6 +87,10 @@ public sealed record HarnessInfo(bool Installed, string? Version, string? Path, 
 /// <param name="SignalProgram">Voller Pfad von tirnanog.exe; sein Ordner steht vorn im PATH der Sitzung.</param>
 /// <param name="Source">Die Quelle des Profils; null: die CLI läuft mit ihrem eigenen Abo.</param>
 /// <param name="Model">Das Modell, das das Profil nennt; null: die CLI wählt.</param>
+/// <param name="StatusLine">
+/// true: der Adapter gibt der CLI die Statuszeile des Hubs mit (Vertrag 0005, Regel 3). Der Dienst setzt das
+/// nur für Sitzungen über das Abo und nur, wenn der Nutzer keine eigene Statuszeile hat (V1 a).
+/// </param>
 public sealed record LaunchRequest(
     string SessionId,
     string Token,
@@ -94,7 +101,8 @@ public sealed record LaunchRequest(
     int Rows,
     string SignalProgram,
     SourceInfo? Source = null,
-    string? Model = null)
+    string? Model = null,
+    bool StatusLine = false)
 {
     /// <summary>Der Ordner, in den der Dienst die Dateien dieser Sitzung legt.</summary>
     public string SessionDir => Path.Combine(DataDir, LaunchFile.Folder, SessionId);

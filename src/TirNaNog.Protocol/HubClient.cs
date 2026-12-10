@@ -216,6 +216,18 @@ public sealed class HubClient : IAsyncDisposable
             Methods.SourceRefresh, new SourceRefreshParams(sourceId), ProtocolJson.Default.SourceRefreshParams,
             ProtocolJson.Default.IReadOnlyListModelSource, cancellationToken);
 
+    /// <summary>Der Stand der Abos, wie der Dienst ihn zuletzt gelesen hat (Vertrag 0005).</summary>
+    public Task<IReadOnlyList<UsageReport>> ListUsageAsync(CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.UsageList, new Empty(), ProtocolJson.Default.Empty,
+            ProtocolJson.Default.IReadOnlyListUsageReport, cancellationToken);
+
+    /// <summary>Liest den Stand einer CLI neu, ohne Kennung den aller; eine Statuszeile lässt sich nicht anstoßen.</summary>
+    public Task<IReadOnlyList<UsageReport>> RefreshUsageAsync(string? harnessId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.UsageRefresh, new UsageRefreshParams(harnessId), ProtocolJson.Default.UsageRefreshParams,
+            ProtocolJson.Default.IReadOnlyListUsageReport, cancellationToken);
+
     public Task<ModelSource> StartSourceAsync(string sourceId, CancellationToken cancellationToken) =>
         _connection.CallAsync(
             Methods.SourceStart, new SourceIdParams(sourceId), ProtocolJson.Default.SourceIdParams,

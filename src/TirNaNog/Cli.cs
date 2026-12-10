@@ -31,6 +31,8 @@ internal static class Cli
         ("project ls | add <ordner> [--name <text>] | rm <projekt>", "zeigt die Projekte, merkt einen Ordner als Projekt oder nimmt eines aus der Liste"),
         ("source ls | start <quelle> | stop <quelle>", "zeigt die Modell-Quellen, startet eine oder stoppt eine, die der Hub gestartet hat"),
         ("profile ls", "zeigt die Profile: CLI, worüber sie läuft, Quelle, Modell und ob sie startbar ist"),
+        ("usage [--refresh]", "zeigt je CLI, wie viel vom Abo verbraucht ist; --refresh liest vorher neu"),
+        ("statusline", "Statuszeile für Claude Code in einer Sitzung des Hubs: meldet das Kontingent, schreibt eine Zeile"),
         // <<< brokkr:usage
         ("--version", "Version"),
         ("--help", "diese Hilfe"),
@@ -94,6 +96,11 @@ internal static class Cli
                 return Source.Run([.. args.Skip(1)], output, error);
             case ["profile", ..]:
                 return Profile.Run([.. args.Skip(1)], output, error);
+            case ["usage", ..]:
+                // Ausgeschrieben, weil Usage und Commands in dieser Klasse schon der Hilfetext und seine Zeilen sind.
+                return global::TirNaNog.Commands.Usage.Run([.. args.Skip(1)], output, error);
+            case ["statusline", ..]:
+                return Statusline.Run([.. args.Skip(1)], output, error);
             // <<< brokkr:commands
             default:
                 error.WriteLine($"Unbekannter Aufruf: {string.Join(' ', args)}");

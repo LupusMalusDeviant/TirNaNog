@@ -139,6 +139,34 @@ tirnanog new --profile <id>     # startet eine Sitzung mit dem Profil
   Knöpfe auf der Seite eines Profils. Im Dialog steht eine Variable je Zeile: `NAME=wert` setzt sie, `NAME`
   allein entfernt sie aus der Sitzung. Die Befehlszeile zeigt die Profile nur.
 
+## Verbrauch (Stufe D)
+
+Je Abo, wie viel vom Kontingent verbraucht ist und wann es sich zurücksetzt – so, wie die CLI es selbst
+nennt. Der Hub fragt keinen Anbieter und liest keine Anmeldedatei (Vertrag 0005).
+
+```powershell
+tirnanog usage                  # der Stand, den der Dienst hat: CLI, Tarif, Fenster, verbraucht, zurück ab, Stand
+tirnanog usage --refresh        # liest vorher neu: die Sitzungsdateien von Codex, „agy usage --json"
+```
+
+- **Codex:** aus dem Ende der jüngsten Dateien unter `%CODEX_HOME%\sessions` (sonst `~\.codex\sessions`),
+  nur lesend. Der Stand ist der des letzten Zugs, auch aus einer Sitzung außerhalb des Hubs.
+- **AGY:** aus `agy usage --json`; das ist eine Anfrage der CLI bei ihrem Anbieter, deshalb höchstens
+  einmal in 60 Sekunden. Ein früheres `--refresh` zeigt den letzten Stand.
+- **Claude Code:** nur aus einer Abo-Sitzung des Hubs, nach ihrer ersten Antwort. Der Hub gibt der Sitzung
+  dafür die Statuszeile `tirnanog statusline` mit – außer es steht schon eine eigene in `settings.json`
+  (Benutzerordner oder `.claude` im Ordner der Sitzung); dann bleibt deine, und der Stand ist „unbekannt"
+  mit diesem Grund. `--refresh` kann Claude Code nicht anstoßen.
+- **OpenCode** nennt kein Kontingent.
+- STAND zeigt, von wann die Zahlen sind; nach 15 Minuten steht „alt, von …" davor. Ein abgelaufenes
+  Fenster verschwindet, statt auf null zu springen: der neue Stand kommt mit der nächsten Antwort der CLI.
+- Gespeichert wird je CLI der letzte Stand, kein Verlauf – nur Zahlen, Zeiten, Tarif und Gruppennamen.
+- **In der Oberfläche** steht derselbe Stand oben im Kopf, in jeder Ansicht: ein Feld je CLI, gelb ab
+  80 %, rot ab 95 %, gestrichelt umrandet, wenn der Stand älter als 15 Minuten ist. Ein Klick klappt die
+  Fenster mit Balken, Zeit des Zurücksetzens und Herkunft des Stands auf; „Neu lesen" entspricht
+  `tirnanog usage --refresh` für diese eine CLI. Ist das Fenster schmal, zeigt ein Feld nur das vollste
+  Zeitfenster.
+
 ## Wo was liegt
 
 | Was | Ort |

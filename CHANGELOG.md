@@ -67,6 +67,24 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   abgenommen am 2026-12-09; F1 und F2 mit a) entschieden, F3 bleibt bis Schritt 20 offen.
 - Profile: `-c`, `--config` und `--settings` in den Argumenten werden abgelehnt (Vertrag 0004, N43): die
   Konfiguration für den Start setzt der Hub selbst.
+- Verbrauch je Abo im Dienst und in der Befehlszeile (Stufe D, Schritt 22, ohne Oberfläche): `tirnanog usage
+  [--refresh]` zeigt je CLI jedes Zeitfenster mit Prozent, Zeit des Zurücksetzens und Alter des Stands. Der
+  Dienst liest dafür das Ende der Sitzungsdateien von Codex, startet `agy usage --json` (beim Start einer
+  AGY-Sitzung, alle zehn Minuten, solange eine läuft, und auf Wunsch; nie öfter als einmal in 60 Sekunden)
+  und nimmt von Claude Code an, was eine Abo-Sitzung des Hubs über ihre Statuszeile übergibt (`tirnanog
+  statusline`; nur wenn der Nutzer keine eigene Statuszeile hat). OpenCode steht als „nennt kein
+  Kontingent" da. Kein Anbieter wird vom Hub selbst gefragt, keine Anmeldedatei gelesen, kein Verlauf
+  gehalten. Neu im Protokoll: `usage.list`, `usage.refresh`, `usage.changed`. Die Statuszeile von Claude
+  Code ist an keiner laufenden Sitzung geprüft.
+- Auskunftsbefehle des Dienstes (auch `--version`) laufen ohne die Schlüsselvariablen.
+- Verbrauch je Abo in der Oberfläche (Stufe D, Schritt 22, gewählte Variante A): eine Leiste im Kopf des
+  Fensters mit einem Feld je CLI, in jeder Ansicht sichtbar; gelb ab 80 %, rot ab 95 %, gestrichelt bei
+  einem alten Stand. Ein Klick zeigt die Zeitfenster mit Balken, wann sie sich zurücksetzen, von wann und
+  woher der Stand ist, und „Neu lesen". Der Kopf nennt die Fassung des Dienstes dafür ohne den Stand des
+  Quelltexts.
+- Vertrag 0005: Nachträge N1 bis N18 aus dem Bau von Schritt 22, abgenommen am 2026-12-10.
+- Vertrag 0005 „Verbrauch" für Stufe D: woher der Hub je CLI den Stand des Abos nimmt, ohne selbst einen
+  Anbieter zu fragen. Abgenommen am 2026-12-10, V1 bis V6 entschieden.
 
 ### Geändert
 

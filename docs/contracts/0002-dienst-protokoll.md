@@ -2,7 +2,9 @@
 
 Status: **Abgenommen** · 2026-12-09 · Ergänzung „Aus Stufe A" abgenommen am 2026-12-09 · offener Punkt 2
 entschieden am 2026-12-09 · ergänzt durch Vertrag 0004 (abgenommen am 2026-12-09): weitere Methoden,
-Mitteilungen, Befehle und Fehlercodes, `Profile` mit neuen Feldern, `Session.worktree`
+Mitteilungen, Befehle und Fehlercodes, `Profile` mit neuen Feldern, `Session.worktree` · ergänzt durch
+Vertrag 0005 (abgenommen am 2026-12-10): `usage.list`, `usage.refresh`, `usage.changed`, die Befehle `usage`
+und `statusline`, das Ereignis `statusline` in `signal.report`
 
 ## Zweck
 

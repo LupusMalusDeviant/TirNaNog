@@ -24,7 +24,18 @@ public sealed class ClaudeAdapter(IHost host) : CliAdapter("claude", "Claude Cod
         "PermissionRequest", "Notification", "Stop", "StopFailure",
     ];
 
-    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: false);
+    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: true);
+
+    /// <summary>Der Name, unter dem die Angaben der Statuszeile als Signal ankommen (Vertrag 0005, Regel 3).</summary>
+    public const string StatusLineEvent = "statusline";
+
+    /// <summary>Der Befehl der Statuszeile: ohne Pfad, wie die Hooks.</summary>
+    public const string StatusLineCommand = "tirnanog statusline";
+
+    /// <summary>Verlegt den Ordner mit den Einstellungen von Claude Code.</summary>
+    public const string ConfigVariable = "CLAUDE_CONFIG_DIR";
+
+    public override UsageSource? Usage { get; } = new StatusLine();
 
     /// <summary>
     /// Der feste Platzhalter für die Anmeldung an einer Quelle, die keine prüft (Vertrag 0004, B2). Kein
@@ -103,8 +114,11 @@ public sealed class ClaudeAdapter(IHost host) : CliAdapter("claude", "Claude Cod
         };
     }
 
-    /// <summary>Die Einstellungsdatei: nur der Schlüssel hooks, je Ereignis ein Aufruf von tirnanog signal.</summary>
-    public static string Settings()
+    /// <summary>
+    /// Die Einstellungsdatei: der Schlüssel hooks, je Ereignis ein Aufruf von tirnanog signal, und auf Wunsch
+    /// die Statuszeile des Hubs. Sonst nichts.
+    /// </summary>
+    public static string Settings(bool statusLine = false)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
@@ -127,10 +141,58 @@ public sealed class ClaudeAdapter(IHost host) : CliAdapter("claude", "Claude Cod
             }
 
             writer.WriteEndObject();
+            if (statusLine)
+            {
+                writer.WriteStartObject("statusLine");
+                writer.WriteString("type", "command");
+                writer.WriteString("command", StatusLineCommand);
+                writer.WriteEndObject();
+            }
+
             writer.WriteEndObject();
         }
 
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    /// <summary>
+    /// Die Statuszeile von Claude Code (Vertrag 0005, Befund): <c>rate_limits.five_hour</c> und
+    /// <c>rate_limits.seven_day</c>, je <c>used_percentage</c> (0 bis 100) und <c>resets_at</c> (Unix-Sekunden).
+    /// Die Angabe gibt es nur bei einem Abo und erst nach der ersten Antwort; jedes Fenster kann fehlen.
+    /// </summary>
+    private sealed class StatusLine : StatusLineUsage
+    {
+        public override IReadOnlyList<string> SettingsFiles(string home, string cwd, Func<string, string?> variable)
+        {
+            var config = variable(ConfigVariable) is { Length: > 0 } moved ? moved : Path.Combine(home, ".claude");
+            return
+            [
+                Path.Combine(config, "settings.json"),
+                Path.Combine(cwd, ".claude", "settings.json"),
+                Path.Combine(cwd, ".claude", "settings.local.json"),
+            ];
+        }
+
+        public override bool HasStatusLine(string settings) =>
+            Payload.Parse(settings) is { } root && Payload.Object(root, "statusLine") is not null;
+
+        public override UsageReading? Read(JsonElement? statusLine)
+        {
+            var limits = Payload.Object(statusLine, "rate_limits");
+            var windows = new List<UsageWindow>(2);
+            foreach (var (field, id) in new[] { ("five_hour", UsageRules.FiveHours), ("seven_day", UsageRules.Week) })
+            {
+                var window = Payload.Object(limits, field);
+                if (UsageRules.Window(
+                    id, Payload.Number(window, "used_percentage"), UsageRules.FromUnixSeconds(Payload.Number(window, "resets_at")))
+                    is { } found)
+                {
+                    windows.Add(found);
+                }
+            }
+
+            return windows.Count == 0 ? null : new UsageReading(windows);
+        }
     }
 
     private LaunchSpec Launch(LaunchRequest request, IReadOnlyList<string> session, string? harnessSessionId)
@@ -140,7 +202,7 @@ public sealed class ClaudeAdapter(IHost host) : CliAdapter("claude", "Claude Cod
         {
             // --settings gilt nur für den einen Start und muss deshalb auch beim Fortsetzen wieder mit.
             Arguments = [.. spec.Arguments, "--settings", Path.Combine(request.SessionDir, SettingsFile), .. session],
-            Files = [.. spec.Files, new LaunchFile(SettingsFile, Settings())],
+            Files = [.. spec.Files, new LaunchFile(SettingsFile, Settings(request.StatusLine))],
             HarnessSessionId = harnessSessionId,
         };
     }

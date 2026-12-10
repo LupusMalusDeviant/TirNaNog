@@ -214,4 +214,55 @@
         <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
     </Style>
 
+    <!-- Verbrauch je Abo (Vertrag 0005): ab 80 % „Warn", ab 95 % „Critical". Schrift auf ihrem Grund liegt über
+         6:1; die Füllung eines Balkens auf der Spur über 4,9:1; der Rand der leeren Spur auf jeder Fläche
+         über 3:1, damit man auch einen leeren Balken als Balken erkennt. -->
+    <SolidColorBrush x:Key="Usage.Warn.Text" Color="#FFC266" />
+    <SolidColorBrush x:Key="Usage.Warn.Back" Color="#3A2A0E" />
+    <SolidColorBrush x:Key="Usage.Warn.Border" Color="#5A4316" />
+    <SolidColorBrush x:Key="Usage.Critical.Text" Color="#FF9A92" />
+    <SolidColorBrush x:Key="Usage.Critical.Back" Color="#3A1614" />
+    <SolidColorBrush x:Key="Usage.Critical.Border" Color="#6B2A26" />
+    <SolidColorBrush x:Key="Usage.Track" Color="#2A323C" />
+    <SolidColorBrush x:Key="Usage.TrackEdge" Color="#66727F" />
+    <Color x:Key="ShadowColor">#000000</Color>
+
+    <!-- Ein Feld der Verbrauchsleiste im Kopf. Ein alter Stand (ItemStatus „alt") trägt einen gestrichelten Rand. -->
+    <Style x:Key="Meter" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+        <Setter Property="Padding" Value="10,3" />
+        <Setter Property="Margin" Value="8,0,0,0" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border x:Name="Back" Background="{TemplateBinding Background}" CornerRadius="11" />
+                        <Rectangle x:Name="Edge" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1"
+                                   RadiusX="11" RadiusY="11" SnapsToDevicePixels="True" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="AutomationProperties.ItemStatus" Value="alt">
+                            <Setter TargetName="Edge" Property="StrokeDashArray" Value="3 2" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Back" Property="Opacity" Value="0.8" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Edge" Property="Stroke" Value="{StaticResource AccentBrush}" />
+                            <Setter TargetName="Edge" Property="StrokeThickness" Value="2" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
 </ResourceDictionary>

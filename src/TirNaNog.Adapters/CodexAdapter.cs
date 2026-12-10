@@ -23,7 +23,68 @@ public sealed class CodexAdapter(IHost host) : CliAdapter("codex", "Codex", "cod
     private static readonly string[] WaitingPrefixes =
         ["Approval requested", "Codex wants to", "Plan mode prompt", "Question"];
 
-    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: false);
+    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: true);
+
+    /// <summary>Verlegt den Ordner, in dem Codex seine Daten hält.</summary>
+    public const string HomeVariable = "CODEX_HOME";
+
+    public override UsageSource? Usage { get; } = new Rollouts();
+
+    /// <summary>
+    /// Die Sitzungsdateien von Codex (Vertrag 0005, Regel 4): Zeilen vom Typ <c>event_msg</c> mit
+    /// <c>payload.type = "token_count"</c> tragen <c>rate_limits.primary</c> und <c>.secondary</c>, je
+    /// <c>used_percent</c>, <c>window_minutes</c> und <c>resets_at</c> (Unix-Sekunden). Das Format ist nirgends
+    /// zugesagt; was nicht passt, wird überlesen.
+    /// </summary>
+    private sealed class Rollouts : FileUsage
+    {
+        public override string Pattern => "rollout-*.jsonl";
+
+        public override string Folder(string home, Func<string, string?> variable) =>
+            Path.Combine(variable(HomeVariable) is { Length: > 0 } moved ? moved : Path.Combine(home, ".codex"), "sessions");
+
+        public override UsageReading? Read(string tail)
+        {
+            // Von hinten: die letzte Zeile mit Limits gilt. Beginnt der Ausschnitt mitten in einer Zeile,
+            // ist die erste kein JSON und fällt von selbst weg.
+            var lines = tail.Split('\n');
+            for (var i = lines.Length - 1; i >= 0; i--)
+            {
+                var line = lines[i];
+                if (!line.Contains("\"token_count\"", StringComparison.Ordinal)
+                    || Payload.Parse(line) is not { } entry
+                    || Payload.Text(entry, "type") != "event_msg"
+                    || Payload.Object(entry, "payload") is not { } payload
+                    || Payload.Text(payload, "type") != "token_count"
+                    || Payload.Object(payload, "rate_limits") is not { } limits)
+                {
+                    continue;
+                }
+
+                var windows = new List<UsageWindow>(2);
+                foreach (var field in (string[])["primary", "secondary"])
+                {
+                    var window = Payload.Object(limits, field);
+                    if (Payload.Number(window, "window_minutes") is { } minutes and > 0 and < 1_000_000
+                        && UsageRules.Window(
+                            UsageRules.WindowId((int)minutes),
+                            Payload.Number(window, "used_percent"),
+                            UsageRules.FromUnixSeconds(Payload.Number(window, "resets_at"))) is { } found)
+                    {
+                        windows.Add(found);
+                    }
+                }
+
+                if (windows.Count > 0)
+                {
+                    return new UsageReading(
+                        windows, UsageRules.Name(Payload.Text(limits, "plan_type")), Time(Payload.Text(entry, "timestamp")));
+                }
+            }
+
+            return null;
+        }
+    }
 
     /// <summary>Der Name des Anbieters, den der Hub Codex für eine Quelle mitgibt.</summary>
     public const string ProviderId = "tirnanog";

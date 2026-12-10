@@ -93,6 +93,7 @@
     "docs/contracts/0002-dienst-protokoll.md": "sha256:dbb1ea50bfd2ea246f975c5d208a0029f83a4aeba8520f5329e7492e024f5a29",
     "docs/contracts/0003-harness-adapter.md": "sha256:aec5da4f251fca7bc3533a134cb2eff33c4ba51c96febd0b8ade3debab149b58",
     "docs/contracts/0004-projekte-und-profile.md": "sha256:7892ce12d7daba1196358416ba920c82c530d6ed00a197fdd6b0cbe987c24c0b",
+    "docs/contracts/0005-verbrauch.md": "sha256:3ff25edf0609f4a2f630d48c13c6050447f31588d0080e814ceb0bf0480e3ce1",
     "docs/contracts/README.md": "sha256:2b257506d747fa44e958ba78bb852eeed2ccb05a1a529c462847500bcef672e8",
     "docs/plans/0000-vorlage.md": "sha256:23ec61b443327f2539876a15d89c30d133f517013119d534944190b9df4d4a47",
     "docs/plans/0001-aufbau.md": "sha256:d349c6a17acf416ac635fb886abd206c3e28ce3e490c3a5eea90ec540a624c58",
@@ -119,7 +120,9 @@
     "src/TirNaNog/Commands/Serve.cs": "sha256:277a6011bef00c92bda9313e03a5bf45ed12bc9bdfdbae8305844fe50411e3ec",
     "src/TirNaNog/Commands/Signal.cs": "sha256:87d1ce3730454f5f94beb05ce82ab19025a6f560d2ac545d5fd1abfe1548025e",
     "src/TirNaNog/Commands/Source.cs": "sha256:5919539d75625f7ed626990bf476854da2dfe7027ba6ab6d09b17e8b7d8cd013",
+    "src/TirNaNog/Commands/Statusline.cs": "sha256:f7d200f7c6aa6b4904bc1f1e577673a9c9da5908d4567c30b2d9b20c80fe1333",
     "src/TirNaNog/Commands/Stop.cs": "sha256:dea9b06e61b8c573676a25b32e39dc589f0564f7e55ab1fe3dd830e522048aef",
+    "src/TirNaNog/Commands/Usage.cs": "sha256:6902ca7306782adeab377513adb48566e02bcba5a47055cc78f80096586797e1",
     "src/TirNaNog/Program.cs": "sha256:f92571058fdccb526b30366f9c5d14287d8faff5a0531f787f15cacca44fa38e",
     "src/TirNaNog/TirNaNog.csproj": "sha256:72e4d9dca51c91a3b02f69f157a16ab9ae541fe60886759b584f0b3d4935f9b9",
     "tests/Directory.Build.props": "sha256:5f974e678ef695f85e99864674df49670315ac5f96b2202a1faf5d80c4cda95a",
@@ -158,11 +161,17 @@
     "tests/TirNaNog.Tests/SourceBoardTests.cs": "sha256:fa72764ca018aa7b739d66e80f521b10714219e7662f9bf9a32e8a0d308a724e",
     "tests/TirNaNog.Tests/SourceCommandTests.cs": "sha256:080ee05df5f7b3d6737a8279b685a98885ac4d0ba92af83496aaf567a9f5ae42",
     "tests/TirNaNog.Tests/StateMachineTests.cs": "sha256:2fa9754fd2444f081a3eba91ad1627c7a33e8e9208d49808031259ca706833d1",
+    "tests/TirNaNog.Tests/StatuslineCommandTests.cs": "sha256:8a13936452a55ff78f3a1347dfc1c386ddfffe72d9940cdb873193851c0af153",
     "tests/TirNaNog.Tests/StopCommandTests.cs": "sha256:1c4e38bf4f83a44a882d7e85168a91cff6a42e9b21630705ff22c984d72d1d09",
     "tests/TirNaNog.Tests/StreamSignalsTests.cs": "sha256:7296d7c3230ffa57e38adfd016072b0cc6ac83f1486530492d3755cef23c9b34",
     "tests/TirNaNog.Tests/SubscriptionGuardTests.cs": "sha256:06ad8ab67718550ec6fe2e066791e40ebbae656833647749bf21b944129b532e",
     "tests/TirNaNog.Tests/TirNaNog.Tests.csproj": "sha256:1372f2235ca04536b2713b5677487677c6a6f2a6d08e9898cdda62b3b053f4dd",
-    "tests/TirNaNog.Tests/UlidTests.cs": "sha256:9f4b81d76574c3328193f1b3439448b90f1d6b48b07f87c7739cd76423113cee"
+    "tests/TirNaNog.Tests/UlidTests.cs": "sha256:9f4b81d76574c3328193f1b3439448b90f1d6b48b07f87c7739cd76423113cee",
+    "tests/TirNaNog.Tests/UsageBoardTests.cs": "sha256:2a8ecc478a03d186eda6d91b924b1d67dc71ad57bac373c59fdb0e488e457827",
+    "tests/TirNaNog.Tests/UsageCommandTests.cs": "sha256:6638f431d051f639c8a0956e8efe9e52bd4b5c17fb2aca8c5b36ecb5fbc4070f",
+    "tests/TirNaNog.Tests/UsageRulesTests.cs": "sha256:57bff2d407d78575c9f52f6503f37fadb44ccfdc330054fd05b769d440be1a44",
+    "tests/TirNaNog.Tests/UsageServiceTests.cs": "sha256:c8c6c2f8c0210916926e2534fc42ac2006c9a7db4fa1cd9323f64cc7c731c602",
+    "tests/TirNaNog.Tests/UsageSourcesTests.cs": "sha256:f1c9645f3ce5d6ac5e3979f5fd15c98645833f662ee02105c5228d7db8f4b8dd"
   },
   "teile": [
     {
@@ -404,6 +413,41 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "ProfileBoard"
+    },
+    {
+      "id": "contract",
+      "version": "1.0.0",
+      "name": "Verbrauch"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "name": "Usage"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "name": "Statusline"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "UsageRules"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "UsageSources"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "UsageService"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "UsageBoard"
     }
   ],
   "resolvedCatalog": [

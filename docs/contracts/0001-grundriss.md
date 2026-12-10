@@ -64,6 +64,10 @@ Erweitert durch Vertrag 0004 (abgenommen am 2026-12-09): zu Grenze 3 darf der Di
 und entfernen, wenn der Nutzer sie wählt; zu Grenze 4 darf er Modell-Quellen als Prozesse starten und `git`
 für Auskunft und Worktrees aufrufen. Die genauen Regeln stehen dort.
 
+Erweitert durch Vertrag 0005 (abgenommen am 2026-12-10): zu Grenze 2 darf der Dienst die Sitzungsdateien von
+Codex lesen, nie schreiben; zu Grenze 4 ist `agy usage --json` der Auskunftsbefehl für den Verbrauch. Der
+Dienst fragt dafür keinen Anbieter selbst und liest keine Zugangsdaten.
+
 Eigener Datenordner: `%LOCALAPPDATA%\TirNaNog\` (Datenbank, Protokolle, Sitzungspuffer, Startdateien).
 
 ## Schnittstellen nach außen
@@ -74,7 +78,7 @@ Eigener Datenordner: `%LOCALAPPDATA%\TirNaNog\` (Datenbank, Protokolle, Sitzungs
 | Adapter-Schnittstelle und Zustandsmodell | 0003 |
 | Befehlszeile `tirnanog` | Teil von 0002 (jeder Befehl ist ein Protokollaufruf) |
 | Profile, Projekte, Worktrees, Modell-Quellen | 0004 |
-| Abo- und Limit-Übersicht | eigener Vertrag vor Stufe D |
+| Abo- und Limit-Übersicht | 0005 |
 | Skill- und MCP-Abgleich | eigener Vertrag vor Stufe E |
 | Git-Hooks für Hausregeln | Vertrag in Brokkr, vor Stufe F |
 

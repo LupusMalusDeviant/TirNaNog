@@ -24,7 +24,60 @@ public sealed class AgyAdapter(IHost host) : CliAdapter("agy", "AGY", "agy", hos
     /// <summary>Schaltet die Zustandsmeldungen ein, auch wenn das Terminal die Rückfrage nicht beantwortet.</summary>
     public const string StatusVariable = "AGY_CLI_OSC7501";
 
-    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: false);
+    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: true);
+
+    public override UsageSource? Usage { get; } = new Quota();
+
+    /// <summary>
+    /// <c>agy usage --json</c> (Vertrag 0005, Regel 5): <c>command.data.groups[]</c> mit <c>name</c> und
+    /// <c>buckets[]</c>, je <c>window</c> ("5h", "weekly"), <c>remaining_fraction</c> (0 bis 1) und
+    /// <c>reset_time</c> (ISO; fehlt bei einem unbenutzten Fenster). Der Befehl fragt den Anbieter unter der
+    /// Anmeldung der CLI, ohne Modell.
+    /// </summary>
+    private sealed class Quota : CommandUsage
+    {
+        public override IReadOnlyList<string> Arguments { get; } = ["usage", "--json"];
+
+        public override UsageReading? Read(string output, out string? problem)
+        {
+            // Vor dem JSON kann eine Meldung der CLI stehen.
+            var start = output.IndexOf('{', StringComparison.Ordinal);
+            if (start < 0 || Payload.Parse(output[start..].Trim()) is not { } root)
+            {
+                problem = Trouble(output) ?? "agy usage hat nichts ausgegeben.";
+                return null;
+            }
+
+            if (Payload.Text(root, "status") is { } status && status != "SUCCESS")
+            {
+                problem = Trouble(Payload.Text(root, "response")) ?? $"agy usage meldet {UsageRules.Name(status)}.";
+                return null;
+            }
+
+            var windows = new List<UsageWindow>();
+            foreach (var group in Payload.Items(Payload.Object(Payload.Object(root, "command"), "data"), "groups"))
+            {
+                var name = Payload.Text(group, "name");
+                foreach (var bucket in Payload.Items(group, "buckets"))
+                {
+                    var id = Payload.Text(bucket, "window") switch
+                    {
+                        "5h" => UsageRules.FiveHours,
+                        "weekly" => UsageRules.Week,
+                        var other => other ?? Payload.Text(bucket, "id"),
+                    };
+                    var used = Payload.Number(bucket, "remaining_fraction") is { } remaining ? (1 - remaining) * 100 : (double?)null;
+                    if (UsageRules.Window(id, used, Time(Payload.Text(bucket, "reset_time")), name) is { } found)
+                    {
+                        windows.Add(found);
+                    }
+                }
+            }
+
+            problem = windows.Count == 0 ? "agy usage nennt kein Zeitfenster." : null;
+            return windows.Count == 0 ? null : new UsageReading(windows);
+        }
+    }
 
     /// <summary>
     /// AGY spricht nur Endpunkte mit der Gemini-API; keine Quelle auf diesem Rechner bietet sie (Vertrag 0004,

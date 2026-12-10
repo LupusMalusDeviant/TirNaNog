@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using TirNaNog.Adapters;
+using TirNaNog.Core;
 using TirNaNog.Pty;
 
 namespace TirNaNog.Dienst;
@@ -51,6 +52,13 @@ public sealed class SystemHost : IHost
         foreach (var argument in arguments)
         {
             start.ArgumentList.Add(argument);
+        }
+
+        // Auch ein Auskunftsbefehl bekommt keine Schlüsselvariable: mit ihr spräche die CLI unter einem
+        // API-Schlüssel statt unter ihrer eigenen Anmeldung (Vertrag 0005, Regel 5).
+        foreach (var name in SubscriptionGuard.KeyVariables)
+        {
+            start.Environment.Remove(name);
         }
 
         try

@@ -19,6 +19,9 @@
                 <TextBlock Text="Tír na nÓg" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <TextBlock x:Name="ServiceText" Style="{StaticResource Muted}" Margin="14,0,0,0"
                            VerticalAlignment="Center" Text="verbinde mit dem Dienst …" />
+                <!-- Verbrauch je Abo (gewählte Variante A): in jeder Ansicht sichtbar, Einzelheiten auf Klick. -->
+                <local:UsageStrip x:Name="UsageView" Margin="8,0,12,0" VerticalAlignment="Center"
+                                  HorizontalAlignment="Left" />
             </DockPanel>
         </Border>
 

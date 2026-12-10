@@ -195,7 +195,20 @@ public sealed class FakeHost : IHost
             Queries.Add((path, string.Join(' ', arguments)));
         }
 
-        return Versions.GetValueOrDefault(path);
+        // Erst die Antwort auf genau diesen Aufruf, sonst die auf --version.
+        return Answers.TryGetValue($"{path} {string.Join(' ', arguments)}", out var answer)
+            ? answer
+            : Versions.GetValueOrDefault(path);
+    }
+
+    /// <summary>Was ein Auskunftsbefehl ausgibt, nach Pfad und Argumenten; null: er antwortet nicht.</summary>
+    public Dictionary<string, string?> Answers { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Legt fest, was das installierte Programm auf diese Argumente ausgibt.</summary>
+    public FakeHost Answer(string program, string arguments, string? output)
+    {
+        Answers[$"{Programs[program]} {arguments}"] = output;
+        return this;
     }
 
     public string? GetVariable(string name) => Variables.GetValueOrDefault(name);
@@ -249,6 +262,9 @@ public sealed class SignalAdapter : IHarnessAdapter
             : null;
 
     public IReadOnlyList<string>? ModelArguments(string model) => HasModelSwitch ? ["--modell", model] : null;
+
+    /// <summary>Woher die Signal-CLI ihren Verbrauch nennt; ohne Zutun des Tests nennt sie keinen.</summary>
+    public UsageSource? Usage { get; set; }
 
     /// <summary>Die Anfrage des letzten Starts, wie der Dienst sie gestellt hat.</summary>
     public LaunchRequest? LastRequest { get; private set; }

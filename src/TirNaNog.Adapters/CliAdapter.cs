@@ -64,6 +64,8 @@ public partial class CliAdapter : IHarnessAdapter
 
     public virtual IReadOnlyList<string>? ModelArguments(string model) => null;
 
+    public virtual UsageSource? Usage => null;
+
     public virtual LaunchSpec BuildLaunch(LaunchRequest request)
     {
         var spec = Start(request);

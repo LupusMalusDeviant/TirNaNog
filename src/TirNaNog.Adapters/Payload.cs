@@ -30,6 +30,23 @@ internal static partial class Payload
             ? value
             : null;
 
+    /// <summary>Eine Zahl der obersten Ebene; null, wenn sie fehlt oder keine Zahl ist.</summary>
+    public static double? Number(JsonElement? payload, string name) =>
+        payload is { ValueKind: JsonValueKind.Object } o
+        && o.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.Number
+        && value.TryGetDouble(out var number)
+            ? number
+            : null;
+
+    /// <summary>Eine Liste der obersten Ebene; leer, wenn sie fehlt.</summary>
+    public static IEnumerable<JsonElement> Items(JsonElement? payload, string name) =>
+        payload is { ValueKind: JsonValueKind.Object } o
+        && o.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.Array
+            ? value.EnumerateArray()
+            : [];
+
     /// <summary>true nur, wenn das Feld da ist und wahr.</summary>
     public static bool Flag(JsonElement? payload, string name) =>
         payload is { ValueKind: JsonValueKind.Object } o

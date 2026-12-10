@@ -86,9 +86,19 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 ### Stufe D – Abo- und Limit-Übersicht
 
-21. [braucht Nutzer/Unreal/Hardware] Vertrag „Verbrauch" abnehmen (welche Quelle je CLI, wie oft gelesen).
-22. [Claude-prüfbar] Verbrauch je Abo lesen und anzeigen, nur über Auskunftsbefehle und lokale Dateien.
-23. [braucht Nutzer/Unreal/Hardware] Zahlen gegen die Anzeigen der Anbieter vergleichen.
+21. [erledigt] [braucht Nutzer/Unreal/Hardware] Vertrag „Verbrauch" abnehmen (welche Quelle je CLI, wie oft
+    gelesen). Vertrag 0005 am 2026-12-10 abgenommen, V1 bis V6 nach Vorschlag entschieden. Quellen: Claude
+    Code über die Statuszeile, Codex aus seinen Sitzungsdateien, AGY über `agy usage --json`; OpenCode
+    nennt kein Kontingent. Die Statuszeile von Claude Code ist nur aus der Dokumentation belegt, nicht an
+    einer laufenden Sitzung.
+22. [erledigt] [Claude-prüfbar] Verbrauch je Abo lesen und anzeigen, nur über Auskunftsbefehle und lokale Dateien.
+    Stand 2026-12-10: Dienst und Befehlszeile sind gebaut (`usage.list`, `usage.refresh`, `usage.changed`,
+    `tirnanog usage`, `tirnanog statusline`), ebenso die Anzeige in der Oberfläche (gewählte Variante A:
+    Leiste im Kopf, Einzelheiten auf Klick); `scripts/verify.ps1` mit 1112 von 1112 Tests. Die Nachträge
+    N1 bis N18 in Vertrag 0005 sind am 2026-12-10 abgenommen. Was nur der Nutzer zeigen kann, steht in
+    Schritt 23.
+23. [braucht Nutzer/Unreal/Hardware] Zahlen gegen die Anzeigen der Anbieter vergleichen. Dazu gehört die
+    erste Abo-Sitzung von Claude Code aus dem Hub: erst sie zeigt, ob die Statuszeile ankommt.
 
 ### Stufe E – Skill- und MCP-Abgleich
 

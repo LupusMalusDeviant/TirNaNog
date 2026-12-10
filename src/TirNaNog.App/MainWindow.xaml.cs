@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private readonly List<TerminalPane> _panes = [];
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(15) };
     private readonly ProfileBoard _profiles = new();
+    private readonly UsageBoard _usage = new();
     private IReadOnlyList<Harness> _harnesses = [];
     private HubClient? _client;
     private TerminalPane _active;
@@ -43,6 +44,10 @@ public partial class MainWindow : Window
     private bool _loading;
     private bool _syncingSelection;
     private bool _closed;
+    private int _sinceUsage;
+
+    /// <summary>So oft holt das Fenster den Verbrauch neu: ein Stand wird alt, ein Fenster läuft ab, ohne dass der Dienst es meldet.</summary>
+    private const int UsageEveryTicks = 4;
 
     public MainWindow()
     {
@@ -52,6 +57,8 @@ public partial class MainWindow : Window
         InboxList.ItemsSource = view;
         _active = AddPane();
         _clock.Tick += (_, _) => UpdateContext();
+        _clock.Tick += async (_, _) => await OnUsageClockAsync();
+        UsageView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
         ProjectsView.SessionRequested += async (_, target) => await NewSessionInProjectAsync(target);
         ProjectsView.SessionChosen += (_, sessionId) => ShowSession(sessionId);
         ProjectsView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
@@ -118,12 +125,15 @@ public partial class MainWindow : Window
         }
 
         var client = _client;
-        ServiceText.Text = $"Dienst {client.Hub.Version} · Prozess {client.Hub.Pid}";
+        // Die Fassung trägt hinter dem „+" den Stand des Quelltexts; der steht im Hinweis, nicht im Kopf.
+        ServiceText.Text = $"Dienst {client.Hub.Version.Split('+')[0]} · Prozess {client.Hub.Pid}";
+        ServiceText.ToolTip = $"Dienst {client.Hub.Version}";
         client.Closed.Register(() => Dispatcher.InvokeAsync(() => OnConnectionLost(client)));
         NewButton.IsEnabled = true;
         ProjectsView.Bind(client);
         SourcesView.Bind(client);
         ProfilesView.Bind(client);
+        UsageView.Bind(client);
         HideNotice();
         try
         {
@@ -179,10 +189,14 @@ public partial class MainWindow : Window
     {
         _client = null;
         ServiceText.Text = "nicht verbunden";
+        ServiceText.ToolTip = null;
         NewButton.IsEnabled = false;
         ProjectsView.Bind(null);
         SourcesView.Bind(null);
         ProfilesView.Bind(null);
+        UsageView.Bind(null);
+        _usage.Clear();
+        ShowUsage();
         ShowNotice(text, canReconnect: true);
     }
 
@@ -210,6 +224,7 @@ public partial class MainWindow : Window
             {
                 _board.Replace(await client.ListSessionsAsync(includeEnded: true, CancellationToken.None));
                 _projects.Replace(await client.ListProjectsAsync(CancellationToken.None));
+                _usage.Replace(await client.ListUsageAsync(CancellationToken.None));
                 if (_incoming.IsEmpty)
                 {
                     break;
@@ -272,6 +287,9 @@ public partial class MainWindow : Window
                 case Methods.ProfileRemoved when parameters.Deserialize(ProtocolJson.Default.ProfileRemovedNotice) is { } deleted:
                     _profiles.Remove(deleted.ProfileId);
                     break;
+                case Methods.UsageChanged when parameters.Deserialize(ProtocolJson.Default.UsageReport) is { } usage:
+                    _usage.Apply(usage);
+                    break;
                 case Methods.HubNotice when parameters.Deserialize(ProtocolJson.Default.HubNotice) is { } notice:
                     ShowNotice(notice.Text, canReconnect: false);
                     break;
@@ -330,6 +348,41 @@ public partial class MainWindow : Window
         ProjectsView.Show(_projects, sessions, _profiles.All());
         SourcesView.Show(_sources);
         ProfilesView.Show(_profiles, _sources, _harnesses, sessions, _projects);
+        ShowUsage();
+    }
+
+    // ---- Verbrauch --------------------------------------------------------------------------------
+
+    /// <summary>Bringt die Verbrauchsleiste im Kopf auf den Stand. Wie viel sie zeigt, richtet sie selbst nach ihrem Platz.</summary>
+    private void ShowUsage() => UsageView.Show(_usage, id => _harnesses.FirstOrDefault(h => h.Id == id)?.Name);
+
+    /// <summary>
+    /// Der Dienst meldet nur, wenn er neu gelesen hat. Dass ein Stand alt wird oder ein Zeitfenster abläuft,
+    /// geschieht mit der Zeit; deshalb holt das Fenster die Liste einmal in der Minute. Gelesen wird dabei nichts.
+    /// </summary>
+    private async Task OnUsageClockAsync()
+    {
+        if (_client is not { } client || _loading || ++_sinceUsage < UsageEveryTicks)
+        {
+            ShowUsage();
+            return;
+        }
+
+        _sinceUsage = 0;
+        try
+        {
+            var reports = await client.ListUsageAsync(CancellationToken.None);
+            if (ReferenceEquals(client, _client))
+            {
+                _usage.Replace(reports);
+            }
+        }
+        catch (Exception e) when (e is IOException or RpcException)
+        {
+            // Die Verbindung ist weg oder der Dienst sagt nein; der Stand bleibt, wie er war.
+        }
+
+        ShowUsage();
     }
 
     // ---- Ansichten --------------------------------------------------------------------------------

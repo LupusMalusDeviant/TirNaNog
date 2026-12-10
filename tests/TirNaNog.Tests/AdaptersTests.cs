@@ -202,8 +202,9 @@ public sealed class AdaptersTests
     {
         foreach (var id in SessionIds.Keys)
         {
+            // Ein Kontingent nennt jede bis auf OpenCode (Vertrag 0005, Regel 10).
             Adapter(new FakeHost(), id).Capabilities
-                .ShouldBe(new HarnessCapabilities(Signals: true, Resume: true, Usage: false), $"Adapter {id}");
+                .ShouldBe(new HarnessCapabilities(Signals: true, Resume: true, Usage: id != "opencode"), $"Adapter {id}");
         }
     }
 

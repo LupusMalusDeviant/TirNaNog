@@ -21,7 +21,7 @@ public sealed class ClaudeAdapterTests
     [Fact]
     public void It_reports_signals_and_can_resume()
     {
-        Adapter.Capabilities.ShouldBe(new HarnessCapabilities(Signals: true, Resume: true, Usage: false));
+        Adapter.Capabilities.ShouldBe(new HarnessCapabilities(Signals: true, Resume: true, Usage: true));
     }
 
     [Fact]

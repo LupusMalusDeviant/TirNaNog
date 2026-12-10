@@ -54,7 +54,7 @@ internal static class Signal
     }
 
     /// <summary>Die Angaben des Hooks von der Standardeingabe, wenn sie JSON sind; sonst nichts.</summary>
-    private static JsonElement? ReadPayload(CliHost host, CancellationToken cancellationToken)
+    internal static JsonElement? ReadPayload(CliHost host, CancellationToken cancellationToken)
     {
         if (!host.InputRedirected)
         {

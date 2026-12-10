@@ -167,6 +167,17 @@ public sealed class ArchitectureTests
     }
 
     [Fact]
+    public void The_only_command_asked_for_a_quota_is_the_one_the_contract_names()
+    {
+        // Vertrag 0005, Regel 1: fest benannte Auskunftsbefehle ohne Modell. Ein zweiter müsste erst in den
+        // Vertrag und dann hierher.
+        AdapterCatalog.Create(new Support.FakeHost())
+            .Where(a => a.Usage is CommandUsage)
+            .Select(a => $"{a.Id} {string.Join(' ', ((CommandUsage)a.Usage!).Arguments)}")
+            .ShouldBe(["agy usage --json"]);
+    }
+
+    [Fact]
     public void Git_runs_only_the_calls_the_contract_names()
     {
         // Vertrag 0004, Regeln 3 und 7 bis 9: der Dienst liest den Stand und legt Worktrees an oder entfernt

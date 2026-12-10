@@ -290,7 +290,8 @@ public sealed class SignalWaysTests
         var session = await hub.CreateAsync(client, "claude-abo");
 
         var settings = Path.Combine(SessionDir(hub, session), ClaudeAdapter.SettingsFile);
-        File.ReadAllText(settings).ShouldBe(ClaudeAdapter.Settings());
+        // Eine Sitzung über das Abo bekommt dazu die Statuszeile des Hubs (Vertrag 0005, Regel 3).
+        File.ReadAllText(settings).ShouldBe(ClaudeAdapter.Settings(statusLine: true));
         var arguments = hub.Ptys.Last.Start.Arguments;
         arguments.Take(3).ShouldBe(["--settings", settings, "--session-id"]);
         session.HarnessSessionId.ShouldBe(arguments[3]);

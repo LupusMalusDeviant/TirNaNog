@@ -38,6 +38,7 @@ public sealed class HubServer : IAsyncDisposable
     private readonly ProjectManager _projects;
     private readonly SourceManager _sources;
     private readonly ProfileManager _profiles;
+    private readonly UsageManager _usage;
     private readonly HubLog _log;
     private readonly string _version;
     private readonly DateTimeOffset _startedAt;
@@ -52,6 +53,7 @@ public sealed class HubServer : IAsyncDisposable
         ProjectManager projects,
         SourceManager sources,
         ProfileManager profiles,
+        UsageManager usage,
         HubLog log,
         string version,
         TimeProvider time,
@@ -63,6 +65,7 @@ public sealed class HubServer : IAsyncDisposable
         _projects = projects;
         _sources = sources;
         _profiles = profiles;
+        _usage = usage;
         _log = log;
         _version = version;
         _startedAt = time.GetUtcNow();
@@ -94,6 +97,8 @@ public sealed class HubServer : IAsyncDisposable
         _sessions.OnSessionRemoved = id => Broadcast(
             Methods.SessionRemoved,
             RpcConnection.ToElement(new SessionRemovedNotice(id), ProtocolJson.Default.SessionRemovedNotice));
+        _usage.OnUsageChanged = report =>
+            Broadcast(Methods.UsageChanged, RpcConnection.ToElement(report, ProtocolJson.Default.UsageReport));
         _sessions.OnNotice = notice =>
             Broadcast(Methods.HubNotice, RpcConnection.ToElement(notice, ProtocolJson.Default.HubNotice));
     }
@@ -195,6 +200,7 @@ public sealed class HubServer : IAsyncDisposable
                 var connected = _clients.Keys.Any(c => c.Greeted);
                 _ = _projects.Tick(connected);
                 _ = _sources.Tick(connected);
+                _ = _usage.Tick(_sessions.List(includeEnded: false));
             }
         }
         catch (OperationCanceledException)
@@ -414,6 +420,22 @@ public sealed class HubServer : IAsyncDisposable
 
             case Methods.SourceStop:
                 return Result(_sources.Stop(SourceId(parameters)), ProtocolJson.Default.ModelSource);
+
+            case Methods.UsageList:
+                // Auch der erste Aufruf nach dem Start sieht, was in den Dateien der CLIs steht.
+                await _usage.StartAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+                return Result(_usage.List(), ProtocolJson.Default.IReadOnlyListUsageReport);
+
+            case Methods.UsageRefresh:
+                {
+                    // Ohne Parameter: alle CLIs.
+                    var harnessId = parameters is null
+                        ? null
+                        : RpcConnection.ReadParams(parameters, ProtocolJson.Default.UsageRefreshParams).HarnessId;
+                    return Result(
+                        await _usage.RefreshAsync(harnessId, cancellationToken).ConfigureAwait(false),
+                        ProtocolJson.Default.IReadOnlyListUsageReport);
+                }
 
             case Methods.SessionAttach:
                 {

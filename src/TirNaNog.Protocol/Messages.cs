@@ -49,6 +49,10 @@ public static class Methods
     public const string SourceStart = "source.start";
     public const string SourceStop = "source.stop";
 
+    // Vertrag 0005
+    public const string UsageList = "usage.list";
+    public const string UsageRefresh = "usage.refresh";
+
     public const string SessionChanged = "session.changed";
     public const string SessionRemoved = "session.removed";
     public const string HubNotice = "hub.notice";
@@ -58,6 +62,7 @@ public static class Methods
     public const string SourceRemoved = "source.removed";
     public const string ProfileChanged = "profile.changed";
     public const string ProfileRemoved = "profile.removed";
+    public const string UsageChanged = "usage.changed";
 }
 
 /// <summary>Fehlercodes aus Vertrag 0002.</summary>
@@ -209,6 +214,9 @@ public sealed record ProfileRemovedNotice(string ProfileId);
 /// <summary>Fehlerdaten zu -32010: das Feld, das nicht taugt (null: das Profil als Ganzes), und warum.</summary>
 public sealed record ProfileErrorData(string? Field, string Reason);
 
+/// <param name="HarnessId">Fehlt: alle CLIs neu lesen.</param>
+public sealed record UsageRefreshParams(string? HarnessId = null);
+
 public sealed record SessionAttachParams(string SessionId, int Cols, int Rows);
 
 public sealed record SessionAttachResult(string DataPipe, int ReplayBytes);
@@ -318,4 +326,7 @@ public sealed record RpcError(int Code, string Message)
 [JsonSerializable(typeof(ProfileUpdateParams))]
 [JsonSerializable(typeof(ProfileRemovedNotice))]
 [JsonSerializable(typeof(ProfileErrorData))]
+[JsonSerializable(typeof(UsageReport))]
+[JsonSerializable(typeof(IReadOnlyList<UsageReport>))]
+[JsonSerializable(typeof(UsageRefreshParams))]
 public sealed partial class ProtocolJson : JsonSerializerContext;

@@ -2,7 +2,9 @@
 
 Status: **Abgenommen** · 2026-12-09 · Änderung für Stufe B und Bau-Punkte B8 abgenommen am 2026-12-09 ·
 geändert durch Vertrag 0004 (abgenommen am 2026-12-09): `Billing` mit `remote`, Schlüsselvariablen fallen
-bei jedem Profil weg, ein Modell kommt nur aus dem Profil, `IHarnessAdapter.Bind`
+bei jedem Profil weg, ein Modell kommt nur aus dem Profil, `IHarnessAdapter.Bind` · geändert durch Vertrag
+0005 (abgenommen am 2026-12-10): die Einstellungsdatei für Claude Code enthält neben `hooks` auch
+`statusLine` (nur wenn der Nutzer keine eigene hat), die Adapter deuten ihre Verbrauchsquelle
 
 ## Zweck
 

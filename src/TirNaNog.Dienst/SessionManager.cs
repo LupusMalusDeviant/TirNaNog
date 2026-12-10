@@ -114,6 +114,9 @@ public sealed class SessionManager : IAsyncDisposable
     /// <summary>Die Profile (Vertrag 0004); null: der Dienst kennt nur die eingebauten.</summary>
     public ProfileManager? Profiles { get; set; }
 
+    /// <summary>Der Stand der Abos; ohne ihn bekommt keine Sitzung die Statuszeile des Hubs (Vertrag 0005).</summary>
+    public UsageManager? Usage { get; set; }
+
     /// <summary>Die Adapter mit dem, was über ihre CLI bekannt ist; höchstens eine Minute alt.</summary>
     public IReadOnlyList<(IHarnessAdapter Adapter, HarnessInfo Info)> Harnesses() => Detect();
 
@@ -472,7 +475,20 @@ public sealed class SessionManager : IAsyncDisposable
             return;
         }
 
-        ApplySignal(live, new Signal(parameters.Event, parameters.Payload), SignalWay.Hook);
+        var signal = new Signal(parameters.Event, parameters.Payload);
+        if (live.Adapter.Usage is StatusLineUsage && parameters.Event == ClaudeAdapter.StatusLineEvent)
+        {
+            // Die Statuszeile sagt nichts über den Zustand der Sitzung; sie nennt nur das Kontingent.
+            lock (live.Gate)
+            {
+                Record(live, signal, SignalWay.Hook, _time.GetUtcNow());
+            }
+
+            Usage?.ReportStatusLine(live.Adapter, live.Profile.Billing, parameters.Payload);
+            return;
+        }
+
+        ApplySignal(live, signal, SignalWay.Hook);
     }
 
     /// <summary>
@@ -668,8 +684,12 @@ public sealed class SessionManager : IAsyncDisposable
         var now = _time.GetUtcNow();
         id ??= Ulid.New(now);
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        // Die Statuszeile des Hubs nur für Sitzungen über das Abo: nur dort nennt die CLI ein Kontingent.
+        var statusLine = source is null
+            && profile.Billing == Billing.Subscription
+            && (Usage?.WantsStatusLine(adapter, cwd) ?? false);
         var request = new LaunchRequest(
-            id, token, cwd, profile, _options.DataDir, cols, rows, _options.SignalProgram, source, profile.Model);
+            id, token, cwd, profile, _options.DataDir, cols, rows, _options.SignalProgram, source, profile.Model, statusLine);
         LaunchSpec spec;
         try
         {
