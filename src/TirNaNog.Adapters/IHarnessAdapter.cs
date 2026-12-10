@@ -61,6 +61,12 @@ public interface IHarnessAdapter
 
     /// <summary>Woher die CLI den Stand ihres Abos nennt (Vertrag 0005); null, wenn sie keinen nennt.</summary>
     UsageSource? Usage { get; }
+
+    /// <summary>Woraus die CLI die Skills des Nutzers liest (Vertrag 0006, Befund).</summary>
+    SkillReads Skills { get; }
+
+    /// <summary>Wie die CLI ihre MCP-Einträge führt (Vertrag 0006, Regeln 16 bis 21); null, wenn sie kein MCP kennt.</summary>
+    McpBinding? Mcp { get; }
 }
 
 /// <summary>Eine Modell-Quelle, wie ein Adapter sie zum Binden sieht (Vertrag 0004).</summary>
@@ -191,8 +197,9 @@ public interface IHost
     string? Resolve(string program);
 
     /// <summary>
-    /// Führt einen Auskunftsbefehl aus und liefert seine Ausgabe; null bei Fehler oder Zeitüberschreitung.
-    /// Nur für Befehle ohne Modell-Aufruf (ADR 0001).
+    /// Führt einen Befehl ohne Terminal aus und liefert seine Ausgabe; null bei Fehler oder Zeitüberschreitung.
+    /// Nur für Befehle ohne Modell-Aufruf (ADR 0001): Auskunft, und nach Freigabe die <c>mcp</c>-Befehle einer
+    /// CLI (Vertrag 0006, Regel 19).
     /// </summary>
     string? Query(string path, IReadOnlyList<string> arguments, TimeSpan timeout);
 

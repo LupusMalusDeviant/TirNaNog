@@ -24,7 +24,12 @@ public sealed class AgyAdapter(IHost host) : CliAdapter("agy", "AGY", "agy", hos
     /// <summary>Schaltet die Zustandsmeldungen ein, auch wenn das Terminal die Rückfrage nicht beantwortet.</summary>
     public const string StatusVariable = "AGY_CLI_OSC7501";
 
-    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: true);
+    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: true, Skills: true, Mcp: true);
+
+    /// <summary>AGY liest ~/.agents/skills; gleichnamige Skills unter ~/.gemini/config gewinnen.</summary>
+    public override SkillReads Skills => SkillReads.Target;
+
+    public override McpBinding? Mcp { get; } = new AgyMcp();
 
     public override UsageSource? Usage { get; } = new Quota();
 

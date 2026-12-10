@@ -4,7 +4,10 @@ Status: **Abgenommen** · 2026-12-09 · Ergänzung „Aus Stufe A" abgenommen am
 entschieden am 2026-12-09 · ergänzt durch Vertrag 0004 (abgenommen am 2026-12-09): weitere Methoden,
 Mitteilungen, Befehle und Fehlercodes, `Profile` mit neuen Feldern, `Session.worktree` · ergänzt durch
 Vertrag 0005 (abgenommen am 2026-12-10): `usage.list`, `usage.refresh`, `usage.changed`, die Befehle `usage`
-und `statusline`, das Ereignis `statusline` in `signal.report`
+und `statusline`, das Ereignis `statusline` in `signal.report` · ergänzt durch Vertrag 0006 (abgenommen am
+2026-12-10): `skills.status`, `skills.apply`, `skills.exclude`, `skills.changed`, `mcp.get`, `mcp.check`,
+`mcp.set`, `mcp.apply`, `mcp.remove`, `mcp.changed`, die Befehle `skills` und `mcp`, die Fehler `-32013`
+bis `-32015`, `capabilities` mit `skills` und `mcp`
 
 ## Zweck
 

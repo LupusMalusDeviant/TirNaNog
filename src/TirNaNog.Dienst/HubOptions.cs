@@ -8,6 +8,12 @@ public sealed record HubOptions(string DataDir, string PipeName)
     /// <summary>Schaltet das Aufzeichnen der Signale ein (Vertrag 0003, B5): nur der Wert "1".</summary>
     public const string RecordVariable = "TIRNANOG_RECORD_SIGNALS";
 
+    /// <summary>Legt die Quelle des Skill-Abgleichs um (Vertrag 0006); für Tests und den Probedienst.</summary>
+    public const string SkillSourceVariable = "TIRNANOG_SKILLS_SOURCE";
+
+    /// <summary>Legt das Ziel des Skill-Abgleichs um (Vertrag 0006); für Tests und den Probedienst.</summary>
+    public const string SkillTargetVariable = "TIRNANOG_SKILLS_TARGET";
+
     /// <summary>
     /// Voller Pfad des Programms, das die Hooks der CLIs aufrufen: der Dienst selbst, denn er ist
     /// tirnanog.exe. Sein Ordner kommt vorn in den PATH jeder Sitzung (Vertrag 0003, Regel 6).
@@ -23,8 +29,17 @@ public sealed record HubOptions(string DataDir, string PipeName)
     /// </summary>
     public bool RecordSignals { get; init; } = Environment.GetEnvironmentVariable(RecordVariable) == "1";
 
+    /// <summary>Die führende Quelle der Skills; null: der Ordner <c>skills</c> von Claude Code.</summary>
+    public string? SkillSource { get; init; } = Set(SkillSourceVariable);
+
+    /// <summary>Wohin der Abgleich Skills legt; null: <c>.agents\skills</c> im Benutzerordner.</summary>
+    public string? SkillTarget { get; init; } = Set(SkillTargetVariable);
+
     /// <summary>%LOCALAPPDATA%\TirNaNog und die Pipe des angemeldeten Nutzers (Vertrag 0001 und 0002).</summary>
     public static HubOptions Default() => new(DataPaths.Root(), PipeNames.Control());
+
+    private static string? Set(string variable) =>
+        Environment.GetEnvironmentVariable(variable) is { Length: > 0 } value ? value : null;
 }
 
 /// <summary>

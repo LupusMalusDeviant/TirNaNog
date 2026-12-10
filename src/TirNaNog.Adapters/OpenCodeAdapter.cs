@@ -27,7 +27,12 @@ public sealed class OpenCodeAdapter(IHost host) : CliAdapter("opencode", "OpenCo
     private static readonly SearchValues<char> Base62 =
         SearchValues.Create("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
 
-    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: false);
+    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: false, Skills: true, Mcp: true);
+
+    /// <summary>OpenCode liest die Quelle selbst und dazu ~/.agents/skills.</summary>
+    public override SkillReads Skills => SkillReads.Both;
+
+    public override McpBinding? Mcp { get; } = new OpenCodeMcp();
 
     public override EventFeed Feed { get; } = new ServiceFeed();
 

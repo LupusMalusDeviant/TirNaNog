@@ -23,7 +23,7 @@ public sealed class OpenCodeAdapterTests
     [Fact]
     public void It_reports_signals_and_can_resume()
     {
-        Adapter.Capabilities.ShouldBe(new HarnessCapabilities(Signals: true, Resume: true, Usage: false));
+        Adapter.Capabilities.ShouldBe(new HarnessCapabilities(Signals: true, Resume: true, Usage: false, Skills: true, Mcp: true));
     }
 
     [Fact]

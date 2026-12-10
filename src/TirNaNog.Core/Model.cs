@@ -34,7 +34,7 @@ public sealed record Session(
     string? Model = null);
 
 /// <summary>Was ein Harness kann; die Oberfläche richtet sich danach.</summary>
-public sealed record HarnessCapabilities(bool Signals, bool Resume, bool Usage);
+public sealed record HarnessCapabilities(bool Signals, bool Resume, bool Usage, bool Skills = false, bool Mcp = false);
 
 /// <summary>Eine Agent-CLI auf diesem Rechner (Vertrag 0002, Datentyp Harness).</summary>
 public sealed record Harness(

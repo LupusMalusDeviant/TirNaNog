@@ -7,7 +7,7 @@ namespace TirNaNog.Commands;
 internal sealed class Arguments
 {
     private readonly HashSet<string> _switches = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _values = new(StringComparer.Ordinal);
     private readonly List<string> _rest = [];
 
     private Arguments()
@@ -18,7 +18,11 @@ internal sealed class Arguments
 
     public bool Has(string name) => _switches.Contains(name);
 
-    public string? Value(string name) => _values.GetValueOrDefault(name);
+    /// <summary>Der Wert einer Option; mehrfach genannt: der letzte.</summary>
+    public string? Value(string name) => _values.GetValueOrDefault(name)?[^1];
+
+    /// <summary>Alle Werte einer Option, die mehrfach stehen darf (<c>--only a --only b</c>).</summary>
+    public IReadOnlyList<string> Values(string name) => _values.GetValueOrDefault(name) ?? [];
 
     /// <summary>Zerlegt die Argumente; bei einem Fehler ist das Ergebnis null und <paramref name="problem"/> sagt, warum.</summary>
     public static Arguments? Parse(
@@ -47,7 +51,12 @@ internal sealed class Arguments
                     return null;
                 }
 
-                parsed._values[arg] = args[++i];
+                if (!parsed._values.TryGetValue(arg, out var given))
+                {
+                    parsed._values[arg] = given = [];
+                }
+
+                given.Add(args[++i]);
             }
             else if (arg.StartsWith("--", StringComparison.Ordinal))
             {

@@ -4,7 +4,9 @@ Status: **Abgenommen** · 2026-12-09 · Änderung für Stufe B und Bau-Punkte B8
 geändert durch Vertrag 0004 (abgenommen am 2026-12-09): `Billing` mit `remote`, Schlüsselvariablen fallen
 bei jedem Profil weg, ein Modell kommt nur aus dem Profil, `IHarnessAdapter.Bind` · geändert durch Vertrag
 0005 (abgenommen am 2026-12-10): die Einstellungsdatei für Claude Code enthält neben `hooks` auch
-`statusLine` (nur wenn der Nutzer keine eigene hat), die Adapter deuten ihre Verbrauchsquelle
+`statusLine` (nur wenn der Nutzer keine eigene hat), die Adapter deuten ihre Verbrauchsquelle · geändert
+durch Vertrag 0006 (abgenommen am 2026-12-10): der Adapter nennt, woraus seine CLI Skills liest, und seine
+MCP-Bindung (Befehlszeilen und Deutung der Leseausgabe); er schreibt weiter nichts und startet nichts
 
 ## Zweck
 
@@ -61,6 +63,8 @@ public interface IHarnessAdapter
     string Id { get; }
 
     /// Ist die CLI installiert, wo, in welcher Fassung? Darf nur Auskunftsbefehle ausführen.
+    /// (Die `mcp`-Befehle einer CLI führt nicht der Adapter aus, sondern nach Freigabe der Dienst über
+    /// `IHost`; der Adapter nennt nur ihre Befehlszeilen – Vertrag 0006, Nachtrag N25, abgenommen am 2026-12-10.)
     HarnessInfo Detect();
 
     /// Programm, Argumente, Umgebung für eine neue interaktive Sitzung.

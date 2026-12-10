@@ -63,6 +63,7 @@ public partial class MainWindow : Window
         ProjectsView.SessionChosen += (_, sessionId) => ShowSession(sessionId);
         ProjectsView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
         SourcesView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
+        SyncView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
         SourcesView.Show(_sources);
         ProfilesView.SessionRequested += async (_, profileId) => await NewSessionAsync(profileId);
         ProfilesView.SessionChosen += (_, sessionId) => ShowSession(sessionId);
@@ -132,6 +133,7 @@ public partial class MainWindow : Window
         NewButton.IsEnabled = true;
         ProjectsView.Bind(client);
         SourcesView.Bind(client);
+        SyncView.Bind(client);
         ProfilesView.Bind(client);
         UsageView.Bind(client);
         HideNotice();
@@ -142,6 +144,7 @@ public partial class MainWindow : Window
             // Die CLIs nach ihrer Fassung zu fragen dauert; die Liste steht schon vorher.
             _profiles.Replace(await client.ListProfilesAsync(CancellationToken.None));
             _harnesses = await client.ListHarnessesAsync(CancellationToken.None);
+            SyncView.Names(_harnesses.ToDictionary(harness => harness.Id, harness => harness.Name));
 
             // Die Zeilen nennen das Profil beim Namen; der ist erst jetzt bekannt.
             Refresh();
@@ -193,6 +196,7 @@ public partial class MainWindow : Window
         NewButton.IsEnabled = false;
         ProjectsView.Bind(null);
         SourcesView.Bind(null);
+        SyncView.Bind(null);
         ProfilesView.Bind(null);
         UsageView.Bind(null);
         _usage.Clear();
@@ -286,6 +290,12 @@ public partial class MainWindow : Window
                     break;
                 case Methods.ProfileRemoved when parameters.Deserialize(ProtocolJson.Default.ProfileRemovedNotice) is { } deleted:
                     _profiles.Remove(deleted.ProfileId);
+                    break;
+                case Methods.SkillsChanged when parameters.Deserialize(ProtocolJson.Default.SkillReport) is { } skills:
+                    SyncView.Apply(skills);
+                    break;
+                case Methods.McpChanged when parameters.Deserialize(ProtocolJson.Default.McpReport) is { } mcp:
+                    SyncView.ApplyMcp(mcp);
                     break;
                 case Methods.UsageChanged when parameters.Deserialize(ProtocolJson.Default.UsageReport) is { } usage:
                     _usage.Apply(usage);
@@ -391,7 +401,8 @@ public partial class MainWindow : Window
     private void OnViewChanged(object sender, RoutedEventArgs e)
     {
         // Das erste „Checked" kommt, während das Fenster noch aufgebaut wird.
-        if (ProjectsView is null || SourcesView is null || ProfilesView is null || SessionsView is null || SplitButton is null)
+        if (ProjectsView is null || SourcesView is null || ProfilesView is null || SyncView is null || SessionsView is null
+            || SplitButton is null)
         {
             return;
         }
@@ -399,7 +410,8 @@ public partial class MainWindow : Window
         var projects = ProjectsTab.IsChecked == true;
         var sources = SourcesTab.IsChecked == true;
         var profiles = ProfilesTab.IsChecked == true;
-        var sessions = !projects && !sources && !profiles;
+        var sync = SyncTab.IsChecked == true;
+        var sessions = !projects && !sources && !profiles && !sync;
         ProjectsView.Visibility = projects ? Visibility.Visible : Visibility.Collapsed;
 
         // Sichtbar holt auch diese Ansicht ihren Stand selbst (Vertrag 0004, N35).
@@ -407,6 +419,9 @@ public partial class MainWindow : Window
 
         // Sichtbar holt die Ansicht den Stand der Quellen selbst (Vertrag 0004, N11).
         SourcesView.Visibility = sources ? Visibility.Visible : Visibility.Collapsed;
+
+        // Sichtbar liest der Dienst Quelle und Ziel der Skills einmal; danach nur auf „Neu lesen" (Vertrag 0006, Regel 6).
+        SyncView.Visibility = sync ? Visibility.Visible : Visibility.Collapsed;
         SessionsView.Visibility = sessions ? Visibility.Visible : Visibility.Collapsed;
         SplitButton.Visibility = sessions ? Visibility.Visible : Visibility.Collapsed;
         if (sessions)

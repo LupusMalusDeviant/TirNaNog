@@ -40,6 +40,8 @@ public sealed class HubFixture : IAsyncDisposable
             // Nichts aus der Umgebung des Rechners, auf dem die Tests laufen.
             SignalProgram = Path.Combine(DataDir, "bin", "tirnanog.exe"),
             HomeDir = Path.Combine(DataDir, "home"),
+            SkillSource = Path.Combine(DataDir, "home", ".claude", "skills"),
+            SkillTarget = Path.Combine(DataDir, "home", ".agents", "skills"),
             RecordSignals = recordSignals,
         };
         Host = host ?? new FakeHost().Install("claude", "2.1.340 (Claude Code)").Install("powershell", "5.1");

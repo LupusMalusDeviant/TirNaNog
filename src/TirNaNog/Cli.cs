@@ -33,6 +33,12 @@ internal static class Cli
         ("profile ls", "zeigt die Profile: CLI, worüber sie läuft, Quelle, Modell und ob sie startbar ist"),
         ("usage [--refresh]", "zeigt je CLI, wie viel vom Abo verbraucht ist; --refresh liest vorher neu"),
         ("statusline", "Statuszeile für Claude Code in einer Sitzung des Hubs: meldet das Kontingent, schreibt eine Zeile"),
+        ("skills [sync [--only <name>]… [--force <name>]… [--yes] | exclude <name> | include <name>]",
+            "zeigt, wie die Skills zwischen Claude Code und dem Ordner der anderen CLIs stehen; sync schreibt nach Rückfrage, "
+            + "exclude nimmt einen Skill aus"),
+        ("mcp [--check | set <url> [--name <name>] [--token-var <VAR>] | apply <cli> [--replace] [--yes] | remove <cli> [--yes]]",
+            "zeigt, wie der MCP-Eintrag in den CLIs steht (--check fragt sie neu); set legt ihn fest, apply und remove führen "
+            + "nach Rückfrage den mcp-Befehl der CLI aus"),
         // <<< brokkr:usage
         ("--version", "Version"),
         ("--help", "diese Hilfe"),
@@ -101,6 +107,10 @@ internal static class Cli
                 return global::TirNaNog.Commands.Usage.Run([.. args.Skip(1)], output, error);
             case ["statusline", ..]:
                 return Statusline.Run([.. args.Skip(1)], output, error);
+            case ["skills", ..]:
+                return Skills.Run([.. args.Skip(1)], output, error);
+            case ["mcp", ..]:
+                return Mcp.Run([.. args.Skip(1)], output, error);
             // <<< brokkr:commands
             default:
                 error.WriteLine($"Unbekannter Aufruf: {string.Join(' ', args)}");

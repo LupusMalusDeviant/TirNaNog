@@ -228,6 +228,50 @@ public sealed class HubClient : IAsyncDisposable
             Methods.UsageRefresh, new UsageRefreshParams(harnessId), ProtocolJson.Default.UsageRefreshParams,
             ProtocolJson.Default.IReadOnlyListUsageReport, cancellationToken);
 
+    /// <summary>Wie die Skills zwischen Quelle und Ziel stehen (Vertrag 0006); der Dienst liest dafür beide Seiten neu.</summary>
+    public Task<SkillReport> SkillsStatusAsync(CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SkillsStatus, new Empty(), ProtocolJson.Default.Empty, ProtocolJson.Default.SkillReport, cancellationToken);
+
+    /// <summary>Schreibt, was der Bericht mit dieser Prüfsumme gezeigt hat; passt sie nicht mehr, geschieht nichts.</summary>
+    public Task<SkillReport> ApplySkillsAsync(
+        string planId, IReadOnlyList<string>? only, IReadOnlyList<string>? force, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SkillsApply, new SkillsApplyParams(planId, only, force), ProtocolJson.Default.SkillsApplyParams,
+            ProtocolJson.Default.SkillReport, cancellationToken);
+
+    public Task<SkillReport> ExcludeSkillAsync(string name, bool excluded, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SkillsExclude, new SkillsExcludeParams(name, excluded), ProtocolJson.Default.SkillsExcludeParams,
+            ProtocolJson.Default.SkillReport, cancellationToken);
+
+    /// <summary>Der MCP-Eintrag und sein zuletzt gelesener Stand je CLI (Vertrag 0006); fragt keine CLI.</summary>
+    public Task<McpReport> McpAsync(CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.McpGet, new Empty(), ProtocolJson.Default.Empty, ProtocolJson.Default.McpReport, cancellationToken);
+
+    /// <summary>Fragt die CLIs neu, alle oder eine.</summary>
+    public Task<McpReport> CheckMcpAsync(string? harnessId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.McpCheck, new McpCheckParams(harnessId), ProtocolJson.Default.McpCheckParams,
+            ProtocolJson.Default.McpReport, cancellationToken);
+
+    /// <summary>Legt den Eintrag fest; fasst keine CLI an.</summary>
+    public Task<McpReport> SetMcpAsync(McpTarget target, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.McpSet, target, ProtocolJson.Default.McpTarget, ProtocolJson.Default.McpReport, cancellationToken);
+
+    /// <summary>Die Freigabe für eine CLI: der Dienst führt die Befehlszeile aus, die der Bericht gezeigt hat.</summary>
+    public Task<McpReport> ApplyMcpAsync(string harnessId, bool replace, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.McpApply, new McpApplyParams(harnessId, replace ? true : null), ProtocolJson.Default.McpApplyParams,
+            ProtocolJson.Default.McpReport, cancellationToken);
+
+    public Task<McpReport> RemoveMcpAsync(string harnessId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.McpRemove, new McpRemoveParams(harnessId), ProtocolJson.Default.McpRemoveParams,
+            ProtocolJson.Default.McpReport, cancellationToken);
+
     public Task<ModelSource> StartSourceAsync(string sourceId, CancellationToken cancellationToken) =>
         _connection.CallAsync(
             Methods.SourceStart, new SourceIdParams(sourceId), ProtocolJson.Default.SourceIdParams,

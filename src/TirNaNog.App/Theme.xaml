@@ -208,6 +208,48 @@
         </Setter>
     </Style>
 
+    <!-- Filter über einer Tabelle: einer von mehreren, mit seiner Zahl. -->
+    <Style x:Key="FilterChip" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Margin" Value="0,0,6,4" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Frame" Background="Transparent" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="12" Padding="11,3">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="{StaticResource HoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="{StaticResource SelectedBrush}" />
+                            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Eine Tabellenzeile mit eigenen Knöpfen: mit Tab erreicht man nur die gewählte Zeile und danach ihre Knöpfe. -->
+    <Style x:Key="SkillRow" TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+        <Style.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="IsTabStop" Value="True" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Profile, die nicht starten können, stehen mit ihrem Grund da, lassen sich aber nicht wählen. -->
     <Style x:Key="ProfileRow" TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
         <Setter Property="IsEnabled" Value="{Binding Startable}" />

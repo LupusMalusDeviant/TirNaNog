@@ -23,7 +23,12 @@ public sealed class CodexAdapter(IHost host) : CliAdapter("codex", "Codex", "cod
     private static readonly string[] WaitingPrefixes =
         ["Approval requested", "Codex wants to", "Plan mode prompt", "Question"];
 
-    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: true);
+    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: true, Skills: true, Mcp: true);
+
+    /// <summary>Codex liest ~/.agents/skills (und seinen eigenen Ordner unter CODEX_HOME).</summary>
+    public override SkillReads Skills => SkillReads.Target;
+
+    public override McpBinding? Mcp { get; } = new CodexMcp();
 
     /// <summary>Verlegt den Ordner, in dem Codex seine Daten hält.</summary>
     public const string HomeVariable = "CODEX_HOME";

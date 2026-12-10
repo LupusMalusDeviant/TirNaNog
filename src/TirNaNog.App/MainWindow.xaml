@@ -52,6 +52,9 @@
                 <RadioButton x:Name="SourcesTab" Style="{StaticResource Rail}" GroupName="View" Content="Quellen"
                              Tag="&#xE950;" Checked="OnViewChanged"
                              AutomationProperties.Name="Ansicht Quellen" />
+                <RadioButton x:Name="SyncTab" Style="{StaticResource Rail}" GroupName="View" Content="Abgleich"
+                             Tag="&#xE895;" Checked="OnViewChanged"
+                             AutomationProperties.Name="Ansicht Abgleich" />
             </StackPanel>
         </Border>
 
@@ -59,6 +62,7 @@
             <local:ProjectsPane x:Name="ProjectsView" Visibility="Collapsed" />
             <local:ProfilesPane x:Name="ProfilesView" Visibility="Collapsed" />
             <local:SourcesPane x:Name="SourcesView" Visibility="Collapsed" />
+            <local:SyncPane x:Name="SyncView" Visibility="Collapsed" />
 
         <Grid x:Name="SessionsView">
             <Grid.ColumnDefinitions>

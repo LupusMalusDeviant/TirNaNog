@@ -24,7 +24,12 @@ public sealed class ClaudeAdapter(IHost host) : CliAdapter("claude", "Claude Cod
         "PermissionRequest", "Notification", "Stop", "StopFailure",
     ];
 
-    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: true);
+    public override HarnessCapabilities Capabilities { get; } = new(Signals: true, Resume: true, Usage: true, Skills: true, Mcp: true);
+
+    /// <summary>Die führende Quelle: ~/.claude/skills.</summary>
+    public override SkillReads Skills => SkillReads.Source;
+
+    public override McpBinding? Mcp { get; } = new ClaudeMcp();
 
     /// <summary>Der Name, unter dem die Angaben der Statuszeile als Signal ankommen (Vertrag 0005, Regel 3).</summary>
     public const string StatusLineEvent = "statusline";

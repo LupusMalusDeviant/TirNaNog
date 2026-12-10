@@ -204,8 +204,19 @@ public sealed class AdaptersTests
         {
             // Ein Kontingent nennt jede bis auf OpenCode (Vertrag 0005, Regel 10).
             Adapter(new FakeHost(), id).Capabilities
-                .ShouldBe(new HarnessCapabilities(Signals: true, Resume: true, Usage: id != "opencode"), $"Adapter {id}");
+                .ShouldBe(new HarnessCapabilities(Signals: true, Resume: true, Usage: id != "opencode", Skills: true, Mcp: true), $"Adapter {id}");
         }
+    }
+
+    [Fact]
+    public void Each_cli_says_where_it_reads_skills_from()
+    {
+        // Vertrag 0006, Befund: Claude Code ist die Quelle, OpenCode liest sie mit, die anderen lesen das Ziel.
+        Adapter(new FakeHost(), "claude").Skills.ShouldBe(SkillReads.Source);
+        Adapter(new FakeHost(), "codex").Skills.ShouldBe(SkillReads.Target);
+        Adapter(new FakeHost(), "agy").Skills.ShouldBe(SkillReads.Target);
+        Adapter(new FakeHost(), "opencode").Skills.ShouldBe(SkillReads.Both);
+        Adapter(new FakeHost(), "generic").Skills.ShouldBe(SkillReads.None);
     }
 
     [Fact]

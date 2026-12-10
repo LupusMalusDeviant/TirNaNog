@@ -11,6 +11,7 @@ public sealed class Hub : IAsyncDisposable
     private readonly SqliteSourceStore _sourceStore;
     private readonly SqliteProfileStore _profileStore;
     private readonly SqliteUsageStore _usageStore;
+    private readonly SqliteSyncStore _syncStore;
     private HttpFeedTransport? _feeds;
     private HttpSourceProbe? _probe;
 
@@ -20,11 +21,14 @@ public sealed class Hub : IAsyncDisposable
         SqliteSourceStore sourceStore,
         SqliteProfileStore profileStore,
         SqliteUsageStore usageStore,
+        SqliteSyncStore syncStore,
         SessionManager sessions,
         ProjectManager projects,
         SourceManager sources,
         ProfileManager profiles,
         UsageManager usage,
+        SkillSync skills,
+        McpSync mcp,
         HubServer server)
     {
         _store = store;
@@ -32,11 +36,14 @@ public sealed class Hub : IAsyncDisposable
         _sourceStore = sourceStore;
         _profileStore = profileStore;
         _usageStore = usageStore;
+        _syncStore = syncStore;
         Sessions = sessions;
         Projects = projects;
         Sources = sources;
         Profiles = profiles;
         Usage = usage;
+        Skills = skills;
+        Mcp = mcp;
         Server = server;
     }
 
@@ -49,6 +56,10 @@ public sealed class Hub : IAsyncDisposable
     public ProfileManager Profiles { get; }
 
     public UsageManager Usage { get; }
+
+    public SkillSync Skills { get; }
+
+    public McpSync Mcp { get; }
 
     public HubServer Server { get; }
 
@@ -74,6 +85,7 @@ public sealed class Hub : IAsyncDisposable
         SqliteSourceStore? sourceStore = null;
         SqliteProfileStore? profileStore = null;
         SqliteUsageStore? usageStore = null;
+        SqliteSyncStore? syncStore = null;
         SourceManager? sources = null;
         try
         {
@@ -98,22 +110,29 @@ public sealed class Hub : IAsyncDisposable
             usageStore = new SqliteUsageStore(options.DataDir);
             var usage = new UsageManager(usageStore, sessions.Harnesses, options, sourceServices?.Host, time, log);
             sessions.Usage = usage;
+            syncStore = new SqliteSyncStore(options.DataDir);
+            var skills = new SkillSync(syncStore, sessions.Harnesses, options, time, log);
+            var mcp = new McpSync(syncStore, sessions.Harnesses, sourceServices?.Host, log);
             return new Hub(
                 store,
                 projectStore,
                 sourceStore,
                 profileStore,
                 usageStore,
+                syncStore,
                 sessions,
                 projects,
                 sources,
                 profiles,
                 usage,
-                new HubServer(options, sessions, projects, sources, profiles, usage, log, version, time, listener));
+                skills,
+                mcp,
+                new HubServer(options, sessions, projects, sources, profiles, usage, skills, mcp, log, version, time, listener));
         }
         catch
         {
             sources?.Dispose();
+            syncStore?.Dispose();
             usageStore?.Dispose();
             profileStore?.Dispose();
             sourceStore?.Dispose();
@@ -167,6 +186,7 @@ public sealed class Hub : IAsyncDisposable
         await Server.DisposeAsync().ConfigureAwait(false);
         await Sessions.DisposeAsync().ConfigureAwait(false);
         Sources.Dispose();
+        _syncStore.Dispose();
         _usageStore.Dispose();
         _profileStore.Dispose();
         _sourceStore.Dispose();

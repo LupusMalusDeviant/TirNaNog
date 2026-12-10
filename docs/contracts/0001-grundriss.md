@@ -1,7 +1,8 @@
 # Vertrag 0001 – Grundriss von TirNaNog
 
 Status: **Abgenommen** · 2026-12-09 · offene Punkte 1 und 3 entschieden am 2026-12-09 · Grenzen 3 und 4
-erweitert durch Vertrag 0004 (abgenommen am 2026-12-09)
+erweitert durch Vertrag 0004 (abgenommen am 2026-12-09) · Grenze 4 erweitert durch Vertrag 0006 (abgenommen
+am 2026-12-10)
 
 Das Projekt beginnt mit diesem Vertrag, nicht mit Code. Er legt fest, was TirNaNog tut und wo die Grenzen
 seiner Module liegen. Jede spätere Schnittstelle bekommt einen eigenen Vertrag (`brokkr add contract <Name>`).
@@ -68,6 +69,10 @@ Erweitert durch Vertrag 0005 (abgenommen am 2026-12-10): zu Grenze 2 darf der Di
 Codex lesen, nie schreiben; zu Grenze 4 ist `agy usage --json` der Auskunftsbefehl für den Verbrauch. Der
 Dienst fragt dafür keinen Anbieter selbst und liest keine Zugangsdaten.
 
+Erweitert durch Vertrag 0006 (abgenommen am 2026-12-10): das Abgleich-Modul aus Grenze 3 schreibt Skills
+nur unter den Zielordner `~/.agents/skills`; zu Grenze 4 führt es nach Freigabe die `mcp`-Befehle der CLIs
+aus (eintragen, entfernen) und auf Wunsch deren Lesebefehle. Einen Token fasst es dabei nie an.
+
 Eigener Datenordner: `%LOCALAPPDATA%\TirNaNog\` (Datenbank, Protokolle, Sitzungspuffer, Startdateien).
 
 ## Schnittstellen nach außen
@@ -79,7 +84,7 @@ Eigener Datenordner: `%LOCALAPPDATA%\TirNaNog\` (Datenbank, Protokolle, Sitzungs
 | Befehlszeile `tirnanog` | Teil von 0002 (jeder Befehl ist ein Protokollaufruf) |
 | Profile, Projekte, Worktrees, Modell-Quellen | 0004 |
 | Abo- und Limit-Übersicht | 0005 |
-| Skill- und MCP-Abgleich | eigener Vertrag vor Stufe E |
+| Skill- und MCP-Abgleich | 0006 |
 | Git-Hooks für Hausregeln | Vertrag in Brokkr, vor Stufe F |
 
 ## Fehler und Grenzen

@@ -195,11 +195,19 @@ public sealed class FakeHost : IHost
             Queries.Add((path, string.Join(' ', arguments)));
         }
 
+        OnQuery?.Invoke(path, string.Join(' ', arguments));
+
         // Erst die Antwort auf genau diesen Aufruf, sonst die auf --version.
         return Answers.TryGetValue($"{path} {string.Join(' ', arguments)}", out var answer)
             ? answer
             : Versions.GetValueOrDefault(path);
     }
+
+    /// <summary>
+    /// Gerufen bei jedem Befehl, bevor er antwortet: so kann ein Test nachstellen, dass ein Befehl den Rechner
+    /// ändert (nach „mcp add" zeigt „mcp list" den Eintrag).
+    /// </summary>
+    public Action<string, string>? OnQuery { get; set; }
 
     /// <summary>Was ein Auskunftsbefehl ausgibt, nach Pfad und Argumenten; null: er antwortet nicht.</summary>
     public Dictionary<string, string?> Answers { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -265,6 +273,11 @@ public sealed class SignalAdapter : IHarnessAdapter
 
     /// <summary>Woher die Signal-CLI ihren Verbrauch nennt; ohne Zutun des Tests nennt sie keinen.</summary>
     public UsageSource? Usage { get; set; }
+
+    /// <summary>Woraus die Signal-CLI Skills liest; ohne Zutun des Tests kennt sie keine.</summary>
+    public SkillReads Skills { get; set; }
+
+    public McpBinding? Mcp { get; set; }
 
     /// <summary>Die Anfrage des letzten Starts, wie der Dienst sie gestellt hat.</summary>
     public LaunchRequest? LastRequest { get; private set; }

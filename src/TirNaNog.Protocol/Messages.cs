@@ -53,6 +53,16 @@ public static class Methods
     public const string UsageList = "usage.list";
     public const string UsageRefresh = "usage.refresh";
 
+    // Vertrag 0006
+    public const string SkillsStatus = "skills.status";
+    public const string SkillsApply = "skills.apply";
+    public const string SkillsExclude = "skills.exclude";
+    public const string McpGet = "mcp.get";
+    public const string McpCheck = "mcp.check";
+    public const string McpSet = "mcp.set";
+    public const string McpApply = "mcp.apply";
+    public const string McpRemove = "mcp.remove";
+
     public const string SessionChanged = "session.changed";
     public const string SessionRemoved = "session.removed";
     public const string HubNotice = "hub.notice";
@@ -63,6 +73,8 @@ public static class Methods
     public const string ProfileChanged = "profile.changed";
     public const string ProfileRemoved = "profile.removed";
     public const string UsageChanged = "usage.changed";
+    public const string SkillsChanged = "skills.changed";
+    public const string McpChanged = "mcp.changed";
 }
 
 /// <summary>Fehlercodes aus Vertrag 0002.</summary>
@@ -94,6 +106,16 @@ public static class ErrorCodes
 
     /// <summary>Quelle lässt sich nicht starten oder stoppen (data.reason).</summary>
     public const int SourceControl = -32012;
+
+    // Vertrag 0006
+    /// <summary>Quelle oder Ziel haben sich seit dem gezeigten Bericht geändert; nichts wurde geschrieben.</summary>
+    public const int PlanStale = -32013;
+
+    /// <summary>Eine Angabe zum Abgleich taugt nicht (data.field, data.reason).</summary>
+    public const int SyncInvalid = -32014;
+
+    /// <summary>Der Abgleich ließ sich nicht ausführen.</summary>
+    public const int SyncFailed = -32015;
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<StopMode>))]
@@ -217,6 +239,24 @@ public sealed record ProfileErrorData(string? Field, string Reason);
 /// <param name="HarnessId">Fehlt: alle CLIs neu lesen.</param>
 public sealed record UsageRefreshParams(string? HarnessId = null);
 
+/// <param name="PlanId">Die Prüfsumme des Berichts, den der Nutzer gesehen hat; sie ist die Freigabe.</param>
+/// <param name="Only">Nur diese Skills; fehlt: alle des Plans.</param>
+/// <param name="Force">Im Ziel von Hand geänderte Skills, die überschrieben oder entfernt werden dürfen.</param>
+public sealed record SkillsApplyParams(string PlanId, IReadOnlyList<string>? Only = null, IReadOnlyList<string>? Force = null);
+
+public sealed record SkillsExcludeParams(string Name, bool Excluded);
+
+/// <param name="HarnessId">Nur diese CLI neu fragen; fehlt: alle.</param>
+public sealed record McpCheckParams(string? HarnessId = null);
+
+/// <param name="Replace">Ein Eintrag gleichen Namens mit anderer Adresse darf ersetzt werden.</param>
+public sealed record McpApplyParams(string HarnessId, bool? Replace = null);
+
+public sealed record McpRemoveParams(string HarnessId);
+
+/// <summary>Fehlerdaten zu -32014: das Feld, das nicht taugt, und warum.</summary>
+public sealed record SyncErrorData(string? Field, string Reason);
+
 public sealed record SessionAttachParams(string SessionId, int Cols, int Rows);
 
 public sealed record SessionAttachResult(string DataPipe, int ReplayBytes);
@@ -329,4 +369,15 @@ public sealed record RpcError(int Code, string Message)
 [JsonSerializable(typeof(UsageReport))]
 [JsonSerializable(typeof(IReadOnlyList<UsageReport>))]
 [JsonSerializable(typeof(UsageRefreshParams))]
+[JsonSerializable(typeof(SkillReport))]
+[JsonSerializable(typeof(SkillManifest))]
+[JsonSerializable(typeof(SkillsApplyParams))]
+[JsonSerializable(typeof(SkillsExcludeParams))]
+[JsonSerializable(typeof(SyncErrorData))]
+[JsonSerializable(typeof(McpReport))]
+[JsonSerializable(typeof(McpTarget))]
+[JsonSerializable(typeof(IReadOnlyList<McpSeen>))]
+[JsonSerializable(typeof(McpCheckParams))]
+[JsonSerializable(typeof(McpApplyParams))]
+[JsonSerializable(typeof(McpRemoveParams))]
 public sealed partial class ProtocolJson : JsonSerializerContext;

@@ -1,0 +1,546 @@
+# Vertrag 0006 – Abgleich
+
+Status: **Abgenommen** · 2026-12-10 · A1 bis A6 entschieden, jeweils a) · Nachträge N1 bis N14 aus dem Bau
+von Schritt 25 abgenommen am 2026-12-10 · Ansicht „Abgleich": Variante A gewählt und gebaut · Nachträge N15
+bis N18 aus dem Bau der Ansicht abgenommen am 2026-12-10 · Nachträge N19 bis N27 aus dem Bau von Schritt 26
+(MCP) abgenommen am 2026-12-10 · MCP-Teil der Ansicht: Variante A gewählt (unter den Skills) und gebaut ·
+Nachträge N28 und N29 aus dem Bau des MCP-Teils der Ansicht abgenommen am 2026-12-10
+
+Deckt Stufe E des Plans 0002 (Schritte 24 bis 27). Grundlage: ADR 0005 (ein MCP-Eintrag für Bifröst, Skills
+als abgeglichene Dateien, führend ist `~/.claude/skills`) und Vertrag 0001, Grenze 3 (dauerhafte Änderungen
+außerhalb des eigenen Datenordners macht nur das Abgleich-Modul, und nur nach Anzeige und Freigabe). Der
+Nutzer hat den Vertrag am 2026-12-10 abgenommen, mit den Änderungen an den Verträgen 0001 bis 0003 und den
+Entscheidungen A1 bis A6 (unten).
+
+## Zweck
+
+Jede CLI soll dieselben Skills und dieselben MCP-Werkzeuge sehen, ohne dass man sie an vier Stellen pflegt.
+Der Hub zeigt dafür, was zwischen der führenden Quelle und den anderen CLIs abweicht, und schreibt **erst
+nach Freigabe**: Skills als Kopien in einen Zielordner, den MCP-Eintrag über den eigenen `mcp`-Befehl der
+jeweiligen CLI. Aufrufer sind Oberfläche und Befehlszeile über das Protokoll.
+
+Nicht Teil dieses Vertrags: Skills umschreiben oder übersetzen, ein Abgleich zurück nach `~/.claude/skills`,
+Skills oder MCP-Einträge je Projekt, Plugins und Marktplätze der CLIs, die MCP-Server hinter Bifröst (die
+pflegt Bifröst) und Regeldateien wie `AGENTS.md` oder `CLAUDE.md` (Stufe F).
+
+## Befund: was jede CLI liest und annimmt
+
+Geprüft am 2026-12-10 auf diesem Rechner, nur mit `--help`, der Dokumentation, dem Änderungsprotokoll von
+AGY und lokalen Dateien. Keine CLI lief dafür mit einem Modell, und kein Eintrag wurde geändert.
+
+### Skills
+
+| CLI | Fassung | Liest Skills des Nutzers aus | Wie belegt |
+|---|---|---|---|
+| Claude Code | 2.1.340 | `~/.claude/skills/<name>/SKILL.md` | hier liegen die Skills; führende Quelle (ADR 0005) |
+| Codex | 0.175.0 | `$CODEX_HOME/skills` (sonst `~/.codex/skills`) und `~/.agents/skills` | Dokumentation („Agent Skills": `$HOME/.agents/skills`); beide Orte stehen im Programm. Welcher bei gleichem Namen gewinnt, ist nicht geprüft. |
+| AGY | 1.5.28 | `~/.agents/skills`; dazu `~/.gemini/config` (gewinnt bei gleichem Namen) | Änderungsprotokoll (`agy changelog`) |
+| OpenCode | 2.2.5 | `~/.config/opencode/skills`, `~/.claude/skills` **und** `~/.agents/skills` | Dokumentation (opencode.ai, „Agent Skills"); nicht an der laufenden CLI geprüft |
+| PowerShell | – | – | – |
+
+- Alle vier benutzen dasselbe Format: ein Ordner je Skill mit `SKILL.md`, im Kopf `name` und `description`.
+- Unter `~/.claude/skills` liegen 27 Skills, zusammen 136 Dateien und rund 1 MiB; der größte hat 17
+  Dateien und 440 KiB. Dazu ein Ordner ohne `SKILL.md`, den die Desktop-App von Claude anlegt – kein Skill.
+- Bei allen 27 heißt `name` wie der Ordner. Keiner enthält einen Verweis (Symlink, Junction).
+- 21 der 27 nennen etwas, das es nur in Claude Code gibt: 13 das Werkzeug `AskUserQuestion`, 6 Skill- oder
+  Agent-Werkzeuge, 14 einen Pfad unter `~/.claude` (der bleibt gültig, solange die Quelle dort liegt), 13
+  Einstellungen oder Hooks von Claude Code, 5 einen Schrägstrich-Befehl, 2 Werkzeugnamen der Form
+  `mcp__server__werkzeug`. 2 haben Kopf-Schlüssel, die nur Claude Code kennt (`allowed-tools`,
+  `argument-hint`).
+- `~/.agents/skills` gibt es hier noch nicht. In `~/.codex/skills` liegt ein Skill, der nicht aus der
+  Quelle stammt; er bleibt, wie er ist.
+- **OpenCode liest die Quelle schon selbst.** Liegt derselbe Skill zusätzlich in `~/.agents/skills`, sieht
+  OpenCode ihn zweimal. Was es dann tut, ist nicht geprüft (siehe A1).
+
+### MCP
+
+| CLI | Eintragen | Stand lesen | Entfernen | Token |
+|---|---|---|---|---|
+| Claude Code | `claude mcp add --transport http --scope user <name> <url> [-H "K: V"]` | `claude mcp get <name>` (verbindet sich dabei mit genau diesem Server) | `claude mcp remove` | nur wörtlich in `--header`; ob `${VAR}` dort ersetzt wird, ist nicht geprüft |
+| Codex | `codex mcp add <name> --url <url> [--bearer-token-env-var <VAR>]` | `codex mcp get <name> --json` | `codex mcp remove` | über den **Namen** einer Umgebungsvariable; im Eintrag steht kein Token |
+| OpenCode | `opencode mcp add --global <name> --url <url> [--header k=v]` | `opencode mcp list` (zeigt den Status, verbindet sich also; ob dabei der Hintergrunddienst startet, ist nicht geprüft) | **kein Befehl** | wörtlich in `--header`; ob `{env:VAR}` dort ersetzt wird, ist nicht geprüft |
+| AGY | `agy mcp add [--header "K: V"] <name> <url>` (legt an oder ändert) | `agy mcp list` (Format nicht geprüft) | `agy mcp remove` | nur wörtlich in `--header` |
+
+- Heute eingetragen: in Claude Code ein http-Eintrag für Bifröst (Name `mcpmcp`, Pfad `/mcp`, eine
+  Kopfzeile `Authorization` mit wörtlichem Wert) und vier weitere Server; in Codex fünf Server, keiner davon
+  Bifröst; in AGY einer (abgeschaltet); in OpenCode keiner.
+- Die Ausgabe der Lesebefehle kann Kopfzeilen und Umgebungen enthalten, also Zugangsdaten.
+- Stand nach dem Bau von Schritt 26 (was die Tabelle offen ließ, ist an umgelegten Konfigurationen geprüft):
+  Nachtrag N19.
+
+## Schnittstelle
+
+### Datentypen
+
+Alle Namen im JSON in camelCase, Aufzählungen als Text.
+
+```text
+SkillState   = "missing"    in der Quelle, nicht im Ziel
+             | "same"       im Ziel, vom Hub gelegt, gleich der Quelle
+             | "changed"    im Ziel, vom Hub gelegt, die Quelle ist seither anders
+             | "touched"    im Ziel, vom Hub gelegt, aber dort von Hand geändert
+             | "foreign"    im Ziel liegt ein Ordner dieses Namens, den der Hub nicht gelegt hat
+             | "orphan"     vom Hub gelegt, in der Quelle nicht mehr da
+             | "excluded"   vom Nutzer ausgenommen
+             | "invalid"    taugt nicht (Grund in problem)
+SkillAction  = "copy" | "update" | "remove" | "none" | "conflict"
+
+SkillEntry   { name, state, action, files: int, bytes: long, hints: string[], problem?: string,
+               excluded: bool }                                  (excluded: Nachtrag N16)
+SkillReader  { harnessId, reads: "source" | "target" | "both" | "none" }
+SkillReport  { source: string, target: string, planId: string, entries: SkillEntry[],
+               readers: SkillReader[], problem?: string }
+
+McpTarget    { name: string, url: string, tokenVariable?: string }
+McpState     = "present" | "differs" | "absent" | "unknown" | "unsupported"
+McpEntry     { harnessId, state, command?: string[], manual?: string, others: string[], problem?: string }
+McpReport    { target?: McpTarget, entries: McpEntry[] }
+```
+
+- `hints` nennt, woran ein Skill hängt, das es nur in Claude Code gibt: `claude-tools`, `claude-frontmatter`,
+  `claude-paths`, `claude-settings`, `slash-commands`, `mcp-tool-names`. Gefunden durch Textsuche in
+  `SKILL.md` nach einer festen Liste; ein Modell fragt der Hub dafür nicht.
+- `planId` ist eine Prüfsumme über alles, was ein `skills.apply` jetzt schreiben würde.
+- `McpEntry.command` ist die Befehlszeile, die der Hub für diese CLI ausführen würde; `manual` steht da,
+  wenn der Nutzer sie selbst ausführen muss (Regel 16). `others` nennt die Namen weiterer MCP-Einträge
+  dieser CLI – nur Namen.
+
+### Regeln für Skills
+
+1. **Quelle** ist `~/.claude/skills` (mit `CLAUDE_CONFIG_DIR` der Ordner `skills` darin). Ein Skill ist ein
+   Ordner direkt darunter mit einer Datei `SKILL.md`. Alles andere – Dateien, Ordner ohne `SKILL.md` – ist
+   kein Skill und wird nicht genannt. Der Hub schreibt nie in die Quelle.
+2. **Ziel** ist `~/.agents/skills` (A1 a). Der Hub legt ihn an, wenn es ihn nicht gibt, aber erst mit dem ersten
+   freigegebenen Schreiben.
+3. **Verzeichnis der gelegten Skills:** `<Ziel>/.tirnanog-skills.json` mit je Skill Name, Prüfsumme des
+   gelegten Inhalts, Zahl der Dateien und Zeitpunkt. Der Hub fasst im Ziel nur an, was darin steht. Ist die
+   Datei nicht lesbar, gilt alles im Ziel als `foreign`, und der Bericht nennt das in `problem`.
+4. **Prüfsumme** eines Skills: SHA-256 über die sortierten Pfade seiner Dateien und deren Inhalt.
+   Zeitstempel und Rechte zählen nicht.
+5. **Zustand und Aktion:** `missing` → `copy`; `changed` → `update`; `orphan` → `remove`; `same` und
+   `excluded` → `none`; `touched`, `foreign` und `invalid` → `conflict`. Ein ausgenommener Skill, den der Hub
+   früher gelegt hat, ist `orphan`.
+6. **Nichts geschieht von selbst.** Der Dienst liest Quelle und Ziel nur auf `skills.status` und
+   `skills.apply` – kein Zeitgeber, kein Beobachten von Ordnern, kein Abgleich beim Start einer Sitzung.
+7. **Freigabe** ist der Aufruf `skills.apply` mit der `planId` aus dem Bericht, den der Nutzer gesehen hat.
+   Passt sie nicht mehr zu Quelle und Ziel, schreibt der Dienst nichts und meldet `-32013`.
+8. **Konflikte schreibt der Dienst nie mit.** Ein `touched`-Skill wird nur überschrieben, wenn sein Name in
+   `force` steht (A3). Einen `foreign`-Ordner überschreibt oder löscht der Hub nie; ein `invalid`-Skill wird
+   nie gelegt.
+9. **Schreiben in einem Stück:** der Skill wird in einen Ordner `.tirnanog-neu-<name>` im Ziel kopiert und
+   dann an seinen Platz geschoben; der alte Stand weicht erst danach. Bricht es ab, bleibt der alte Stand,
+   und der Rest des Plans läuft weiter; der Bericht nennt den Skill mit `problem`. Das Verzeichnis wird nach
+   jedem Skill geschrieben.
+10. **Kopiert werden Bytes**, unverändert. Der Hub liest von einem Skill nur `SKILL.md` als Text (Kopf und
+    Hinweise) und schreibt keinen Inhalt in sein Protokoll.
+11. **`invalid`** ist ein Skill, dessen Ordnername nicht aus Kleinbuchstaben, Ziffern, `-`, `_` und `.`
+    besteht (höchstens 64 Zeichen, nicht mit `.` beginnend), dessen `SKILL.md` keinen Kopf mit `name` und
+    `description` hat oder größer als 1 MiB ist, der mehr als 2000 Dateien oder 50 MiB hat, oder der einen
+    Verweis (Symlink, Junction) enthält – Verweisen folgt der Hub nicht.
+12. **Hinweise sperren nicht** (A2). Sie stehen im Bericht; kopiert wird der Skill trotzdem.
+13. **Ausnehmen:** der Nutzer kann einzelne Skills ausnehmen (`skills.exclude`). Die Liste liegt in der
+    Datenbank des Hubs.
+
+### Regeln für MCP
+
+14. **Ein Eintrag.** `McpTarget` nennt Name und Adresse des Gateways (A4) und, wenn es einen Token braucht,
+    den **Namen** der Umgebungsvariable, in der er steht (A5). Den Token selbst kennt, speichert und
+    protokolliert der Hub nie.
+15. **Adresse:** `http` oder `https`, ohne Benutzerangabe, ohne Abfrage (`?…`) und ohne Fragment – dort
+    könnte ein Token stecken. **Name:** Kleinbuchstaben, Ziffern, `-`, `_`; höchstens 32 Zeichen.
+    **Variable:** Großbuchstaben, Ziffern, `_`; keine der Schlüsselvariablen des Abo-Schutzes.
+16. **Der Hub führt einen Eintragsbefehl nur aus, wenn darin kein Geheimnis steht.** Kann eine CLI den Token
+    über den Namen einer Variable nehmen (Codex: `--bearer-token-env-var`), führt der Hub den Befehl nach
+    Freigabe aus. Nimmt sie ihn nur wörtlich, steht in `manual` der fertige Befehl mit dem Platzhalter
+    `<TOKEN>`; ausführen muss ihn der Nutzer. Braucht das Gateway keinen Token, führt der Hub ihn bei jeder
+    CLI aus.
+17. **Zustand:** `present` – es gibt einen Eintrag dieses Namens mit dieser Adresse; `differs` – der Name
+    ist vergeben, die Adresse eine andere; `absent`; `unknown` – der Lesebefehl ist gescheitert oder seine
+    Ausgabe nicht zu deuten (Grund in `problem`); `unsupported` – die CLI kennt kein MCP (die Shell).
+18. **Lesen nur auf Wunsch:** `mcp.get` zeigt den gespeicherten Stand, `mcp.check` fragt die CLIs neu. Kein
+    Zeitgeber. Lässt sich der Stand einer CLI nur mit Nebenwirkung lesen (zu prüfen bei OpenCode: startet
+    `mcp list` dessen Hintergrunddienst?), liest der Hub ihn dort nicht und sagt das in `problem`.
+19. **Freigabe** ist der Aufruf `mcp.apply` für genau eine CLI. Der Dienst führt genau die Befehlszeile aus,
+    die der Bericht als `command` gezeigt hat, mit einer Frist von 15 Sekunden, ohne Terminal und ohne die
+    Schlüsselvariablen des Abo-Schutzes. Bei `differs` ändert er nichts, außer `replace` ist gesetzt.
+20. **Fremde Einträge bleiben.** Der Hub entfernt oder ändert keinen MCP-Eintrag außer dem eigenen (A6).
+    `mcp.remove` entfernt den eigenen über den Befehl der CLI; wo es keinen gibt (OpenCode), nennt `manual`
+    die Datei.
+21. **Von der Ausgabe eines Lesebefehls** behält der Dienst nur Namen, Adresse (ohne Abfrage) und ob der
+    Eintrag an ist. Die Ausgabe selbst steht in keinem Protokoll und keiner Antwort.
+
+### Methoden (Client an Dienst)
+
+| Methode | Parameter | Ergebnis |
+|---|---|---|
+| `skills.status` | – | `SkillReport`: liest Quelle und Ziel und vergleicht |
+| `skills.apply` | `{ planId: string, only?: string[], force?: string[] }` | `SkillReport` nach dem Schreiben. `only` beschränkt auf diese Skills; `force` nennt `touched`-Skills, die überschrieben werden dürfen. |
+| `skills.exclude` | `{ name: string, excluded: bool }` | `SkillReport` |
+| `mcp.get` | – | `McpReport`, der zuletzt gelesene Stand |
+| `mcp.check` | `{ harnessId?: string }` | `McpReport` nach neuem Lesen |
+| `mcp.set` | `McpTarget` | `McpReport`; speichert nur, fasst keine CLI an |
+| `mcp.apply` | `{ harnessId: string, replace?: bool }` | `McpReport` nach dem Eintragsbefehl und neuem Lesen |
+| `mcp.remove` | `{ harnessId: string }` | `McpReport` |
+
+Neue Fehler: `-32013` Plan veraltet (Quelle oder Ziel haben sich seit dem Bericht geändert), `-32014`
+Abgleich-Angabe ungültig (mit Feld und Grund, wie `-32010`), `-32015` Abgleich gescheitert (Schreiben oder
+Befehl; der Grund ohne Ausgabe der CLI, wenn darin Zugangsdaten stehen könnten).
+
+### Mitteilungen (Dienst an Client)
+
+| Mitteilung | Inhalt | Wann |
+|---|---|---|
+| `skills.changed` | `SkillReport` | nach `skills.apply` und `skills.exclude` |
+| `mcp.changed` | `McpReport` | nach `mcp.set`, `mcp.apply`, `mcp.remove` und wenn `mcp.check` etwas anderes liest |
+
+### Befehlszeile
+
+| Befehl | Wirkung |
+|---|---|
+| `tirnanog skills [--json]` | `skills.status`; Spalten SKILL, STAND, AKTION, DATEIEN, HINWEISE, darunter welche CLI woraus liest |
+| `tirnanog skills sync [--only <name>]… [--force <name>]… [--yes]` | zeigt den Plan, fragt „Schreiben? [j/N]", dann `skills.apply`. Ohne Terminal und ohne `--yes` schreibt es nicht. |
+| `tirnanog skills exclude <name>` · `include <name>` | `skills.exclude` |
+| `tirnanog mcp [--check] [--json]` | `mcp.get` oder `mcp.check`; je CLI Stand, Befehl und was von Hand zu tun ist |
+| `tirnanog mcp set <url> [--name <name>] [--token-var <VAR>]` | `mcp.set` |
+| `tirnanog mcp apply <cli> [--replace] [--yes]` · `remove <cli> [--yes]` | zeigt die Befehlszeile, fragt, dann `mcp.apply` oder `mcp.remove` |
+
+### Module
+
+| Modul | Neu |
+|---|---|
+| `TirNaNog.Core` | die Datentypen; `SkillRules` (Name, Kopf, Hinweise, Zustand und Aktion aus drei Prüfsummen) und `McpRules` (Adresse, Name, Variable) – ohne Ein- und Ausgabe |
+| `TirNaNog.Adapters` | je Adapter, woraus die CLI Skills liest, und ihre MCP-Bindung: Befehlszeilen zum Eintragen, Lesen und Entfernen und die Deutung der Leseausgabe – Text hinein, Zustand heraus |
+| `TirNaNog.Dienst` | `SkillSync` (liest Quelle und Ziel, schreibt das Ziel und das Verzeichnis), `McpSync` (führt die `mcp`-Befehle über `IHost` aus), `SyncStore` (Ausnahmen, `McpTarget`, letzter MCP-Stand) |
+| `TirNaNog.Protocol`, `TirNaNog` | Methoden, Mitteilungen, Fehler, die Befehle |
+| `TirNaNog.App` | Ansicht „Abgleich"; reiner Client |
+
+Quelle und Ziel lassen sich für Tests und einen Probedienst umlegen (`TIRNANOG_SKILLS_SOURCE`,
+`TIRNANOG_SKILLS_TARGET`); getestet wird nur gegen Wegwerf-Ordner. Die MCP-Bindungen werden gegen
+aufgezeichnete Ausgaben der Lesebefehle getestet (ohne Zugangsdaten) und beim Bau einmal je CLI gegen eine
+umgelegte Konfiguration geprüft, wo die CLI das zulässt (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`).
+
+Architekturtests: außerhalb des Datenordners schreibt nur `SkillSync`, und nur unter das Ziel; die einzigen
+Befehle, die eine CLI ändern, sind die hier genannten `mcp add` und `mcp remove`.
+
+### Oberfläche
+
+Eine eigene Ansicht „Abgleich" in der Leiste links, mit den Skills (Zustand, Hinweise, Plan, Freigabe) und
+dem MCP-Eintrag je CLI. Fest steht: vor jedem Schreiben sieht man, was geschrieben wird, und ein Befehl, den
+der Nutzer selbst ausführen muss, lässt sich kopieren.
+
+Gewählt und für die Skills gebaut ist **Variante A** (2026-12-10): eine Tabelle, Filter darüber, Plan-Leiste
+darunter.
+
+- **Kopf:** Quelle und Ziel mit vollem Pfad, darunter, welche CLI woraus liest; ein Problem des Berichts
+  (Quelle fehlt, Verzeichnis der gelegten Skills unlesbar) steht dort in der Fehlerfarbe. Knopf „Neu lesen".
+- **Filter:** „Alle", „Zu schreiben", „Konflikte", „Ausgenommen", jeder mit seiner Zahl.
+- **Tabelle:** je Skill Name, Stand als farbige Marke, Aktion, Hinweise in Worten (bei „taugt nicht" der
+  Grund). Die gewählte Zeile zeigt ihre Knöpfe: „Überschreiben …" bei „im Ziel geändert", „Ausnehmen" oder
+  „Wieder aufnehmen". Mit Tab erreicht man die gewählte Zeile und danach ihre Knöpfe, mit den Pfeiltasten
+  die anderen Zeilen.
+- **Plan-Leiste:** was ein Schreiben täte („Plan: 1 kopieren, 1 erneuern · 2 Konflikte bleiben liegen") und
+  der Knopf „Schreiben …", der erst nach einer Rückfrage schreibt.
+
+Der MCP-Teil steht nach der gewählten **Variante A** (2026-12-10) unter den Skills auf derselben Seite:
+
+- **Kopf:** „MCP-Eintrag", darunter der festgelegte Eintrag in einer Zeile (Name, Adresse, Name der
+  Variable mit dem Token – nie ihr Wert) und die Zählung der Stände. Knopf „Neu lesen": fragt die CLIs.
+- **Zeilen:** je CLI Name, Stand als farbige Marke, die Namen ihrer anderen Einträge, Hinweis.
+- **Gewählte Zeile:** die Befehlszeile in fester Schrift und was sich damit tun lässt – „Eintragen …"
+  oder „Ersetzen …" (der Hub führt sie nach Rückfrage aus), „Kopieren" (Befehl zum Selbstausführen mit
+  `<TOKEN>`), bei einem stehenden Eintrag „Entfernen …".
+
+Einzelheiten in den Nachträgen N28 und N29. Alle Farben stehen im Thema; die Ansicht hat keine eigenen.
+
+## Änderungen an bestehenden Verträgen
+
+Mit diesem Vertrag am 2026-12-10 abgenommen und dort eingetragen:
+
+- **0001:** In der Tabelle der Schnittstellen steht für den Abgleich dieser Vertrag. Grenze 4 bekommt den
+  Zusatz: das Abgleich-Modul führt nach Freigabe die `mcp`-Befehle der CLIs aus (eintragen, entfernen) und
+  auf Wunsch deren Lesebefehle.
+- **0002:** die Methoden, Mitteilungen und Fehler von oben. `HarnessCapabilities` bekommt `skills` und
+  `mcp`.
+- **0003:** der Adapter nennt, woraus seine CLI Skills liest, und seine MCP-Bindung. Er schreibt weiter
+  nichts und startet nichts.
+
+## Fehler und Grenzen
+
+- **Der Hub prüft nicht, ob ein Skill in einer anderen CLI auslöst.** Er legt Dateien dorthin, wo die CLI
+  laut Befund liest. Ob derselbe Skill in zwei CLIs auslöst, zeigt Planschritt 27.
+- **Hinweise sind Textsuche**, kein Urteil: ein Skill ohne Hinweis kann trotzdem nur in Claude Code taugen
+  und umgekehrt.
+- **Skripte in Skills** laufen in der anderen CLI mit deren Werkzeugen und Rechten. Der Hub prüft sie nicht.
+- **Zugangsdaten in einem Skill** werden mitkopiert wie jede andere Datei; der Hub sucht nicht danach.
+- **Die Variable für den Token** muss in der Umgebung stehen, aus der der Dienst gestartet wurde; setzt der
+  Nutzer sie später, braucht der Dienst einen Neustart, damit seine Sitzungen sie erben.
+- **Fällt Bifröst aus,** fehlen allen CLIs die MCP-Werkzeuge gleichzeitig (ADR 0005). Der Hub prüft das
+  Gateway nicht selbst.
+- **Ändert eine CLI ihren Skill-Ordner oder ihren `mcp`-Befehl,** stimmt der Befund nicht mehr; der Zustand
+  wird dann `unknown` statt falsch.
+
+## Offene Punkte
+
+**Entschieden mit der Abnahme am 2026-12-10: A1 bis A6 jeweils a)** – der Vorschlag. Die anderen Fassungen
+sind verworfen und stehen nur noch zum Nachlesen da. Zu A4 hat der Nutzer bestätigt: die Adresse des
+Gateways ist die des heutigen Eintrags `mcpmcp` in Claude Code. Sie steht nicht in diesem Vertrag; gesetzt
+wird sie mit `tirnanog mcp set`.
+
+- **A1 – Zielordner der Skills.** Codex, AGY und OpenCode lesen alle `~/.agents/skills`.
+  a) Ein gemeinsames Ziel `~/.agents/skills`: eine Kopie für drei CLIs. OpenCode sieht die Skills dann
+     doppelt (es liest auch die Quelle); was es damit macht, prüft der Bau an OpenCode selbst, bevor zum
+     ersten Mal geschrieben wird – stört es, kommt das als Nachtrag zurück.
+  b) Je CLI ein eigener Ordner (`~/.codex/skills`, für AGY ein Ordner unter `~/.gemini/config`; OpenCode
+     braucht keinen): keine Doppelten in OpenCode, dafür zwei Kopien und zwei Verzeichnisse.
+  Vorschlag: a).
+- **A2 – Skills mit Hinweis.** 21 von 27 nennen etwas aus Claude Code.
+  a) Alle kopieren, Hinweise zeigen. Wer einen Skill nicht will, nimmt ihn aus.
+  b) Skills mit Hinweis sind ausgenommen, bis der Nutzer sie einzeln zulässt.
+  Vorschlag: a) – bei b) käme anfangs kaum ein Skill an, und die meisten Hinweise (Pfad unter `~/.claude`)
+  stören nicht.
+- **A3 – Im Ziel von Hand geändert (`touched`).**
+  a) Konflikt: wird nur überschrieben, wenn der Nutzer genau diesen Skill freigibt (`force`).
+  b) Die Quelle gewinnt immer.
+  Vorschlag: a).
+- **A4 – Name und Adresse des Eintrags.** Die Adresse nennt der Nutzer (Planschritt 24). Zum Namen:
+  a) `mcpmcp`, wie der Eintrag in Claude Code heute heißt: dort ist nichts zu tun, und die Werkzeuge heißen
+     in allen CLIs gleich.
+  b) Ein neuer Name (`bifrost`); Claude Code bekäme dann einen zweiten Eintrag, bis der alte von Hand
+     entfernt ist.
+  Vorschlag: a).
+- **A5 – Der Token.** Der Eintrag in Claude Code trägt ihn wörtlich. Der Hub liest ihn dort nicht aus.
+  a) Eine Umgebungsvariable, die der Nutzer einmal in Windows setzt (Name frei, etwa `BIFROST_TOKEN`). Der
+     Hub nennt den CLIs nur den Namen, wo sie das können (sicher: Codex; für Claude Code und OpenCode prüft
+     es der Bau), und zeigt sonst den Befehl mit Platzhalter zum Selbstausführen (AGY).
+  b) Immer nur den Befehl zeigen; der Nutzer führt ihn für jede CLI selbst aus.
+  c) Der Nutzer gibt den Token im Hub ein, der reicht ihn auf der Befehlszeile weiter, ohne ihn zu
+     speichern – er stünde dann in der Befehlszeile eines Prozesses und in der Konfiguration der CLI.
+  Vorschlag: a). c) widerspricht dem Grundsatz, dass der Hub keine Zugangsdaten anfasst.
+- **A6 – Andere MCP-Einträge der CLIs** (Codex fünf, AGY einer, Claude Code vier).
+  a) Bleiben; der Hub nennt nur ihre Namen neben dem eigenen Eintrag.
+  b) Der Hub bietet an, sie einzeln zu entfernen, weil sie laut ADR 0005 hinter Bifröst gehören.
+  Vorschlag: a).
+
+Beim Bau zu prüfen, bevor zum ersten Mal echt geschrieben wird (kommt als Nachtrag zurück): was OpenCode
+mit einem doppelten Skill macht; ob `opencode mcp list` den Hintergrunddienst startet; das Format von
+`agy mcp list`, `codex mcp get --json` und `claude mcp get`; ob Claude Code und OpenCode eine Variable in
+einer Kopfzeile ersetzen.
+
+## Nachträge aus dem Bau von Schritt 25 – abgenommen am 2026-12-10
+
+Beim Bau des Skill-Abgleichs in Dienst und Befehlszeile am 2026-12-10 aufgefallen. Der Nutzer hat alle
+vierzehn Punkte am 2026-12-10 abgenommen. Wo ein Nachtrag dem Text oben widerspricht, gilt der Nachtrag.
+
+- **N1 – Schrägstrich-Befehle nur nach Namen.** Der Hinweis `slash-commands` kommt nur, wenn hinter dem
+  Schrägstrich der Name eines Skills der Quelle oder eines Befehls von Claude Code steht (feste Liste, etwa
+  `/compact`, `/hooks`, `/permissions`). Die reine Textsuche traf an den echten Skills Pfade von
+  Webseiten (`/login`, `/mcp`) und Schalter fremder Programme (`signtool … /sha1`). An den 27 Skills
+  bleiben sechs mit diesem Hinweis.
+- **N2 – „settings.json" nur für sich.** Der Hinweis `claude-settings` kommt bei `settings.json` und
+  `settings.local.json` nur, wenn der Name für sich steht, und bei `.claude/settings`, `.claude/hooks`,
+  `.claude/commands`, `.claude/agents`. `appsettings.json` und `.vscode/settings.json` zählen nicht.
+- **N3 – Fehlt die Quelle, geschieht nichts.** Gibt es den Quellordner nicht, hat der Bericht keine Einträge
+  und nennt das in `problem`; `skills.apply` lehnt mit `-32015` ab. Sonst gälte alles Gelegte als „nicht
+  mehr gewollt", und ein nicht eingehängtes Laufwerk räumte das Ziel leer.
+- **N4 – Unlesbares Verzeichnis sperrt das Schreiben.** Zu Regel 3: solange `.tirnanog-skills.json` nicht
+  lesbar ist, lehnt `skills.apply` mit `-32015` ab, statt die fehlenden Skills zu legen und das
+  Verzeichnis dabei neu zu schreiben. Die Datei richtet oder löscht der Nutzer.
+- **N5 – Was die Prüfsumme des Plans deckt.** `planId` sind 16 Hex-Zeichen über jeden Eintrag des
+  Berichts: Name, Aktion, Prüfsumme in der Quelle, Prüfsumme im Ziel. Sie verfällt also bei jeder Änderung
+  auf einer der beiden Seiten, auch an einem Skill, den `only` gar nicht nennt. Das Ausnehmen eines Skills
+  ändert sie ebenfalls.
+- **N6 – `force` und `only` genau.** Ein Name, den der Bericht nicht kennt, und ein `force` auf etwas,
+  das nicht `touched` ist, lehnt der Dienst mit `-32014` ab (`data.field`: `only` oder `force`) und
+  schreibt nichts. Ein freigegebener `touched`-Skill wird aus der Quelle überschrieben; ist er dort nicht
+  mehr gewollt, wird er entfernt.
+- **N7 – Ordner im Ziel ohne Namensvetter.** Was im Ziel liegt, ohne dass die Quelle einen Skill dieses
+  Namens hat und ohne dass der Hub es gelegt hat, steht nicht im Bericht und wird nie angefasst. `foreign`
+  heißt: gleicher Name wie ein Skill der Quelle, aber nicht vom Hub gelegt – auch bei gleichem Inhalt.
+- **N8 – Ein gelegter Skill, der nicht mehr taugt.** Wird ein Skill in der Quelle `invalid`, bleibt seine
+  Kopie im Ziel liegen, wie sie ist: nicht erneuert, nicht entfernt.
+- **N9 – Unlesbares im Ziel gilt als geändert.** Lässt sich ein gelegter Ordner im Ziel nicht ganz lesen
+  oder enthält er einen Verweis, gilt er als `touched`.
+- **N10 – Schreiben in einem Stück, genauer.** Die Kopie unter `.tirnanog-neu-<name>` wird vor dem Tausch
+  mit der Prüfsumme der Quelle verglichen; weicht sie ab (die Quelle änderte sich beim Kopieren), wird nicht
+  getauscht. Der alte Stand weicht nach `.tirnanog-alt-<name>`, bis der neue an seinem Platz liegt, und
+  kommt zurück, wenn das scheitert. Liegengebliebene Arbeitsordner eines abgebrochenen Laufs räumt der
+  nächste Lauf für diesen Skill weg. Ein begonnenes `skills.apply` läuft zu Ende, auch wenn der Client geht.
+- **N11 – Form des Verzeichnisses.** `{ "version": 1, "skills": { "<name>": { "hash", "files", "laidAt" } } }`.
+  Eine andere Fassung gilt als unlesbar.
+- **N12 – `readers` nennt nur installierte CLIs.** Die Shell steht nicht darin. `capabilities.skills` ist
+  bei den vier CLIs wahr; `capabilities.mcp` kommt mit Schritt 26.
+- **N13 – Befehlszeile.** `skills sync --json` verlangt `--yes` (gefragt wird dann nicht) und gibt nur den
+  Bericht nach dem Schreiben aus. Ohne Terminal und ohne `--yes` endet `skills sync` mit Exit-Code 1,
+  nachdem es den Plan gezeigt hat. Als Ja gelten `j`, `ja`, `y`, `yes`. Die Fehler aus N6 meldet die
+  Befehlszeile schon vor der Rückfrage. `skills exclude` und `include` nennen, was aus dem Skill wird.
+- **N14 – Vor dem ersten echten Schreiben weiter offen.** Was OpenCode mit einem Skill macht, den es in der
+  Quelle und im Ziel findet, ließ sich ohne Modell nicht klären: `opencode debug` kennt keinen Befehl, der
+  die Skills nennt. Das gehört zu Schritt 27. Bis dahin ist nur in Wegwerf-Ordner geschrieben worden;
+  `~/.agents/skills` gibt es auf diesem Rechner weiterhin nicht.
+
+### Nachweis zu Schritt 25
+
+- Am Probedienst (`TIRNANOG_SKILLS_TARGET` auf einen Wegwerf-Ordner, Quelle die echten Skills, nur lesend):
+  27 Skills erkannt, 136 Dateien; `skills sync` ohne Terminal und ohne `--yes` schrieb nichts (Exit 1);
+  mit `--yes` 27 kopiert, Datei für Datei gleich der Quelle; Namen, Größen und Zeiten der Quelle davor und
+  danach gleich. Danach: von Hand geänderter Skill blieb liegen und wurde erst mit `--force` überschrieben,
+  ein fremder Ordner blieb, ein ausgenommener Skill wurde entfernt.
+- Nicht geprüft: N14; ein Abgleich in das echte `~/.agents/skills` (das ist die Freigabe des Nutzers).
+
+## Nachträge aus dem Bau der Ansicht „Abgleich" – abgenommen am 2026-12-10
+
+- **N15 – wann die Ansicht liest:** `skills.status` ruft sie, wenn sie sichtbar wird und auf „Neu lesen".
+  Dazwischen übernimmt sie nur die Mitteilung `skills.changed`. Sie hat keinen Takt und keinen Wächter
+  (Regel 6); wer Quelle oder Ziel von Hand ändert, während sie offen ist, sieht das erst nach „Neu lesen" –
+  oder beim Schreiben, das dann mit `-32013` nichts tut. Die Ansicht liest dann neu und sagt, dass nichts
+  geschrieben wurde.
+- **N16 – `SkillEntry.excluded`:** neu im Eintrag, wahr, wenn der Name auf der Ausnahmeliste steht – auch
+  solange der Skill noch im Ziel liegt und deshalb als `orphan` oder `touched` dasteht. Ohne das Feld
+  konnte die Ansicht einen eben ausgenommenen, schon gelegten Skill nicht zurückholen, weil „nicht mehr
+  gewollt" auch heißen kann, dass es ihn in der Quelle nicht mehr gibt. Die Ansicht schreibt bei so einem
+  Skill „ausgenommen, liegt noch im Ziel" vor die Hinweise und zählt ihn im Filter „Ausgenommen" mit. Die
+  Tabelle der Befehlszeile bleibt, wie sie ist; in `--json` steht das Feld.
+- **N17 – Freigabe in der Ansicht:** „Schreiben …" fragt mit dem Ziel und jedem Skill, nach Aktion sortiert
+  („Kopieren: …", „Erneuern: …", „Entfernen: …"); Konflikte stehen nicht darin, weil sie liegen bleiben.
+  Die Vorgabe der Rückfrage ist „Abbrechen". Erst auf „OK" geht `skills.apply` mit der `planId` genau
+  des gezeigten Berichts hinaus, ohne `only` und ohne `force`. „Überschreiben …" an einer Zeile „im Ziel
+  geändert" fragt eigens, sagt, dass die Änderung von Hand verloren geht, und sendet `only` und `force`
+  mit genau diesem einen Namen. Hat der Bericht ein Problem, ist „Schreiben …" gesperrt.
+- **N18 – was sich je Zeile tun lässt:** „Ausnehmen" bei `missing`, `same` und `changed`, „Wieder
+  aufnehmen" bei allem, was ausgenommen ist (N16). Nichts bei `foreign` und `invalid` (die fasst der Hub
+  ohnehin nie an) und bei einem `orphan`, den es in der Quelle nicht mehr gibt. „Ausnehmen" fragt nicht
+  nach: es ändert nur die Liste im Datenordner; aus dem Ziel entfernt erst das nächste freigegebene
+  Schreiben.
+
+### Nachweis zur Ansicht
+
+- Am Probedienst (Quelle: eine Kopie der 27 echten Skills in einem Wegwerf-Ordner, Ziel: ein zweiter
+  Wegwerf-Ordner, darin jeder Stand einmal): Fensterbilder bei 1320 × 820 und 940 × 700, Namen und Auswahl
+  über UI Automation gelesen. „Schreiben …" nannte in der Rückfrage die drei Skills des Plans; nach „OK"
+  stand im Protokoll „1 kopiert, 1 erneuert, 1 entfernt", der fremde Ordner blieb unberührt. „Überschreiben …"
+  mit sofortigem „Abbrechen": 17 Sekunden beobachtet, die Datei blieb von Hand geändert, keine Zeile
+  `skills.apply`. „Ausnehmen" und „Wieder aufnehmen" wechselten Stand und Zahl der Filter.
+- Vorbehalt: auf dem Entwicklungsrechner wurden offene Rückfragen – auch eine fremde Probe-Rückfrage mit
+  Vorgabe „Abbrechen" – nach 2,6 bis 7,6 Sekunden ohne mein Zutun mit „OK" beantwortet. Wer oder was dort
+  antwortet, ist nicht geklärt. „Eine offene Rückfrage bleibt stehen, bis der Nutzer antwortet" ist deshalb
+  hier nicht nachgewiesen.
+- Nicht geprüft: die Tab-Reihenfolge mit der Tastatur von Hand, eine Bildschirmlese-Software, ein Abgleich
+  in das echte `~/.agents/skills`.
+
+## Nachträge aus dem Bau von Schritt 26 (MCP) – abgenommen am 2026-12-10
+
+Gebaut am 2026-12-10 in Kern, Adaptern, Dienst und Befehlszeile. Wo der Bau vom Text oben abweicht oder ihn
+genauer fasst, steht es hier.
+
+- **N19 – Befund, geprüft an umgelegten Konfigurationen** (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, XDG-Ordner
+  für OpenCode; die echten Konfigurationen blieben unberührt, Prüfsummen vorher und nachher gleich):
+  - **Claude Code:** `mcp get <name>` nennt `Type:` und `URL:` und, im Klartext, die Kopfzeilen. Fehlt
+    der Name, lautet die Meldung `No MCP server named "<name>". Configured servers: a, b` – ohne sich zu
+    verbinden. Der Hub fragt deshalb zweimal: nach dem Eintrag und nach einem Namen, den es nicht gibt
+    (`tirnanog-kein-eintrag`); aus der zweiten Meldung kommen die Namen der anderen Einträge. `mcp add` auf
+    einen vergebenen Namen lehnt ab. **`${VAR}` in einer Kopfzeile ersetzt Claude Code beim Verbinden**
+    (an einem lokalen Horcher geprüft); in seiner Konfiguration steht dann der Name der Variable, nicht der
+    Token. Der Hub führt den Befehl für Claude Code deshalb selbst aus:
+    `claude mcp add --transport http --scope user <name> <url> --header "Authorization: Bearer ${VAR}"`.
+    Entfernen: `claude mcp remove <name> --scope user`.
+  - **Codex:** gelesen wird mit `codex mcp list --json` statt `mcp get <name> --json` – ein Aufruf
+    liefert den Eintrag und die Namen der anderen (`name`, `enabled`, `transport.url`), ohne Verbindung.
+    `mcp add` ersetzt einen Eintrag gleichen Namens ohne Rückfrage.
+  - **AGY:** `agy mcp list` gibt eine Tabelle `NAME  TYPE  STATUS  COMMAND/URL` aus, ohne Kopfzeilen.
+    `mcp add` und `mcp remove` hat der Bau **nicht** ausgeführt: AGY hat keine umlegbare Konfiguration, es
+    träfe die echte. Der Text einer leeren Liste ist nicht bekannt; was sich nicht deuten lässt, wird
+    `unknown`.
+  - **OpenCode 2.2.5:** `mcp add --global` schreibt den Eintrag, aber `mcp list --standalone` zeigt ihn
+    danach nicht an; ohne `--standalone` liefe der Befehl über den Hintergrunddienst von OpenCode. Der Hub
+    liest OpenCode deshalb nicht (Regel 18): der Stand ist dort immer `unknown`, mit diesem Grund. Ob
+    OpenCode `{env:VAR}` in einer Kopfzeile ersetzt, ließ sich so nicht prüfen; mit Token bleibt es beim
+    Befehl zum Selbstausführen.
+- **N20 – wer was ausführt.** Ohne Token führt der Hub den Eintragsbefehl bei allen vier CLIs aus. Mit Token:
+  bei Claude Code und Codex der Hub (die CLI bekommt nur den Namen der Variable), bei AGY und OpenCode der
+  Nutzer (`manual` mit `<TOKEN>`). `mcp.apply` für eine CLI mit `manual` scheitert mit `-32014` (Feld
+  `harnessId`) und führt nichts aus.
+- **N21 – `mcp.apply` liest zuerst neu.** Steht der Eintrag (`present`), läuft kein Befehl. Bei `differs`
+  **und bei `unknown`** ändert der Dienst nichts ohne `replace` (`-32014`, Feld `replace`) – bei `unknown`
+  könnte ein Eintrag gleichen Namens da sein, den der Befehl ersetzt. Ersetzen heißt in Claude Code: erst
+  `mcp remove`, dann `mcp add`; in den anderen ersetzt `mcp add` selbst. Nach dem Befehl liest der Dienst
+  noch einmal: steht der Eintrag nicht da, ist das `-32015`. Wo er nicht lesen kann (OpenCode), bleibt der
+  Stand `unknown`, und die Befehlszeile sagt „Ausgeführt. Der Stand ist nicht lesbar".
+- **N22 – `mcp.remove`** liest zuerst neu und entfernt nur bei `present`. `absent`: nichts zu tun.
+  `differs` (der Name gehört einem anderen Eintrag) und `unknown` lehnt es ab (`-32014`). Für OpenCode
+  nennt nicht `manual`, sondern die Fehlermeldung von `mcp.remove` die Datei (`mcp.servers.<name>` in
+  `~/.config/opencode/opencode.json`); `manual` bleibt die Zeile zum Eintragen.
+- **N23 – `problem` auch bei lesbarem Stand:** „Der Eintrag ist in <CLI> abgeschaltet" (Stand bleibt
+  `present`) und, solange der Eintrag fehlt oder abweicht, „Die Variable <VAR> steht nicht in der Umgebung
+  des Dienstes" – geprüft wird nur, ob sie gesetzt ist; ihr Wert wird weder behalten noch gezeigt. Vor dem
+  ersten Lesen: `unknown` mit „Noch nicht gelesen"; ohne festgelegten Eintrag: `unknown` mit dem Hinweis
+  auf `tirnanog mcp set`, und `mcp.check`, `mcp.apply`, `mcp.remove` scheitern mit `-32014` (Feld
+  `target`).
+- **N24 – Ablage.** `SyncStore` hält den Eintrag (Name, Adresse, Name der Variable) und je CLI, was zuletzt
+  gelesen wurde: Namen, Adressen ohne Abfrage, an oder aus. Ändert `mcp.set` Name oder Adresse, ist das
+  Gelesene vergessen; eine andere Variable lässt es stehen. Im Protokoll des Dienstes steht je Aufruf nur
+  die Kennung der CLI und der Stand.
+- **N25 – Vertrag 0003.** `IHarnessAdapter.Mcp` ist die Bindung (Programm, Lesebefehle, Deutung,
+  Eintrags- und Entfernbefehl); die Shell hat keine. `capabilities.mcp` ist bei den vier CLIs wahr.
+  `IHost.Query` führt jetzt außer Auskunftsbefehlen nach Freigabe auch `mcp add` und `mcp remove` aus –
+  weiter ohne Terminal, ohne Schlüsselvariablen, mit Frist. Ein Architekturtest hält fest, dass jede
+  Bindung zum Ändern nur `mcp add` und `mcp remove` und zum Lesen nur `mcp get` und `mcp list` nennt.
+- **N26 – Befehlszeile.** `mcp set <url>` ohne `--name` nimmt `mcpmcp` und ersetzt den ganzen Eintrag
+  (ohne `--token-var` also: kein Token). `mcp apply` und `mcp remove` lesen die CLI zuerst neu, zeigen
+  Stand und Befehlszeile und fragen „Ausführen? [j/N]" / „Entfernen? [j/N]"; ohne Terminal und ohne
+  `--yes` geschieht nichts (Exit 1), mit `--json` ist `--yes` Pflicht. Ein Befehl zum Selbstausführen wird
+  gezeigt und nicht ausgeführt (Exit 1). `--replace` gilt für `differs` und `unknown`.
+- **N27 – Oberfläche.** Gebaut ist das Modell des MCP-Teils (`McpBoard`: je CLI Stand, andere Einträge,
+  Hinweis, Befehlszeile, „Eintragen …" / „Ersetzen …" / „Entfernen …", Befehl zum Kopieren, Rückfragen
+  mit der genauen Befehlszeile). Vor „Eintragen …" liest die Ansicht die CLI neu, wie die Befehlszeile.
+  **Offen ist die Anordnung** in der Ansicht „Abgleich" – zwei Varianten liegen dem Nutzer vor; gebaut wird
+  die gewählte. Festgelegt wird der Eintrag vorerst nur in der Befehlszeile (`tirnanog mcp set`).
+
+### Nachweis zu Schritt 26
+
+- Tests: `McpRulesTests`, `McpBindingTests` (gegen Ausgaben der CLIs vom 2026-12-10, ohne Zugangsdaten),
+  `McpSyncTests` und `McpCommandTests` (über die echte Pipe, die CLIs nachgestellt), `McpBoardTests`,
+  zwei Architekturtests.
+- Am Probedienst mit den echten CLIs und umgelegten Konfigurationen, über `tirnanog mcp …`: festlegen,
+  lesen (Claude Code und Codex `fehlt`, daneben die Namen der anderen Einträge), eintragen in Codex und
+  Claude Code (`eingetragen`), andere Adresse (`anders eingetragen`; ohne `--replace` abgelehnt, mit ihm
+  ersetzt), entfernen (fremde Adresse abgelehnt, eigener Eintrag entfernt, andere Einträge geblieben),
+  OpenCode ohne Token mit `--replace` eingetragen (die Wegwerf-Konfiguration nennt den Eintrag). AGY: nur
+  gelesen. Der Probewert der Variable steht weder im Protokoll noch in der Datenbank des Dienstes.
+- Nicht geprüft: `agy mcp add` und `agy mcp remove`; der Text von `agy mcp list` ohne Einträge; die Meldung
+  von Claude Code, wenn gar kein Server eingetragen ist (angenommen: ohne „Configured servers"); ob OpenCode
+  `{env:VAR}` ersetzt; ein Eintrag in eine **echte** Konfiguration – der erste `mcp apply` ist die Freigabe
+  des Nutzers; ob die Werkzeuge von Bifröst danach in jeder CLI ankommen.
+
+## Nachträge aus dem Bau des MCP-Teils der Ansicht – abgenommen am 2026-12-10
+
+Gebaut am 2026-12-10 nach der gewählten Variante A.
+
+- **N28 – Ablauf im MCP-Teil.** Geht die Ansicht auf, holt sie mit `mcp.get` den zuletzt gelesenen Stand;
+  das fragt keine CLI (Regel 18). Die CLIs fragen nur „Neu lesen" im MCP-Teil (`mcp.check` für alle) und
+  der Schritt vor einer Rückfrage: „Eintragen …" und „Ersetzen …" lesen zuerst die eine CLI neu
+  (`mcp.check` mit `harnessId`), die Rückfrage zeigt Stand und Befehlszeile von eben. Steht der Eintrag
+  inzwischen, gibt es keine Rückfrage, nur den Hinweis. „Entfernen …" fragt mit dem gezeigten Stand; der
+  Dienst liest vor dem Entfernen ohnehin neu (N23). Scheitert ein Aufruf, zeigt das Fenster die Meldung
+  und die Ansicht holt den Stand des Dienstes noch einmal. Solange ein Aufruf läuft, ruhen die Knöpfe.
+  Ohne festgelegten Eintrag ist „Neu lesen" gesperrt und sagt, womit man ihn festlegt. Die Mitteilung
+  `mcp.changed` bringt die Ansicht auf den Stand, auch wenn die Befehlszeile etwas geändert hat.
+  „Kopieren" legt die Befehlszeile mit `<TOKEN>` in die Zwischenablage. Die Namen der CLIs kommen aus
+  `harness.list`.
+- **N29 – Mindesthöhe.** Die Ansicht „Abgleich" ist mindestens 640 Punkte hoch; ist das Fenster niedriger
+  (es geht bis 540), rollt die ganze Ansicht, statt dass der MCP-Teil die Tabelle der Skills verdrängt.
+  Das betrifft auch den Teil für die Skills.
+
+### Nachweis zum MCP-Teil der Ansicht
+
+- Am Probedienst mit umgelegten Konfigurationen, bedient über UI Automation, Fenster 1320×900, 1320×820,
+  940×700 und 940×540: Stand beim Öffnen (`unbekannt`, „Noch nicht gelesen"), „Neu lesen" (Claude Code,
+  Codex und AGY `fehlt` mit den Namen der anderen Einträge, OpenCode `unbekannt`), „Eintragen …" für
+  Codex mit „Abbrechen" (nur gelesen, nichts ausgeführt) und mit „OK" (`eingetragen`), „Entfernen …" für
+  Codex (`fehlt`, die Wegwerf-Konfiguration nennt den Eintrag nicht mehr), AGY und OpenCode mit Token als
+  Befehl zum Selbstausführen mit „Kopieren". Die echten Konfigurationen von Codex und OpenCode sind
+  unverändert (Änderungszeit), die von Claude Code enthält die Probe-Adresse nicht.
+- Nicht geprüft: „Kopieren" (hätte die Zwischenablage des Nutzers überschrieben); „Ersetzen …" und ein
+  gescheiterter Befehl über die Ansicht (beides über die Befehlszeile und in den Tests des Dienstes
+  geprüft); die Reihenfolge mit Tab von Hand und ein Bildschirmleser; dass eine Rückfrage offen bleibt, bis
+  der Nutzer antwortet (die Rückfrage zu „Entfernen …" war zu, bevor mein Werkzeug sie fand – ausgeführt
+  wurde am Probedienst).

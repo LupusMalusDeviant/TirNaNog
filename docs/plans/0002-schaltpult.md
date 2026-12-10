@@ -102,10 +102,27 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 ### Stufe E – Skill- und MCP-Abgleich
 
-24. [braucht Nutzer/Unreal/Hardware] Vertrag „Abgleich" abnehmen; Bifröst-Endpunkt und Zielordner je CLI nennen.
+24. [erledigt] [braucht Nutzer/Unreal/Hardware] Vertrag „Abgleich" abnehmen; Bifröst-Endpunkt und Zielordner
+    je CLI nennen. Vertrag 0006 am 2026-12-10 abgenommen, A1 bis A6 nach Vorschlag entschieden: ein
+    gemeinsamer Zielordner `~/.agents/skills` für Codex, AGY und OpenCode; der Eintrag heißt `mcpmcp` und
+    zeigt auf die Adresse des heutigen Eintrags in Claude Code; der Token kommt über den Namen einer
+    Umgebungsvariable oder der Nutzer führt den Befehl selbst aus.
 25. [Claude-prüfbar] Skill-Abgleich von `~/.claude/skills` in die anderen CLIs: Abweichungen anzeigen,
     nach Freigabe schreiben, eigenes Verzeichnis der gelegten Skills führen. Tests gegen Wegwerf-Ordner.
+    [Dienst und Befehlszeile erledigt am 2026-12-10: `skills.status`, `skills.apply`, `skills.exclude`,
+    `tirnanog skills`; am Probedienst mit den echten Skills gegen ein Wegwerf-Ziel geprüft. Die Nachträge
+    N1 bis N14 in Vertrag 0006 sind am 2026-12-10 abgenommen; für die Ansicht „Abgleich" ist Variante A
+    gewählt (eine Tabelle, Plan-Leiste unten) und am 2026-12-10 gebaut und am Probedienst geprüft; dazu
+    die Nachträge N15 bis N18, abgenommen am 2026-12-10. Offen: der erste Abgleich in das echte Ziel – der ist
+    die Freigabe des Nutzers.]
 26. [Claude-prüfbar] Bifröst-Eintrag je CLI über deren eigenen `mcp`-Befehl, nach Freigabe.
+    [Kern, Adapter, Dienst und Befehlszeile gebaut am 2026-12-10: `mcp.get`, `mcp.check`, `mcp.set`,
+    `mcp.apply`, `mcp.remove`, `tirnanog mcp`; am Probedienst mit den echten CLIs gegen umgelegte
+    Konfigurationen geprüft (AGY nur gelesen). Die Nachträge N19 bis N27 in Vertrag 0006 sind am
+    2026-12-10 abgenommen; der MCP-Teil der Ansicht „Abgleich" ist nach der gewählten Variante A (unter
+    den Skills) am 2026-12-10 gebaut und am Probedienst geprüft; die Nachträge N28 und N29 dazu sind am
+    2026-12-10 abgenommen. Beim Nutzer: die Adresse festlegen (`tirnanog mcp set`), die Variable für den Token in Windows
+    setzen und der erste `mcp apply` in eine echte Konfiguration.]
 27. [braucht Nutzer/Unreal/Hardware] Abnahme: derselbe Skill löst in zwei verschiedenen CLIs aus.
 
 ### Stufe F – Hausregeln für alle CLIs

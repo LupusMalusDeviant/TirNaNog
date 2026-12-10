@@ -83,6 +83,34 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   woher der Stand ist, und „Neu lesen". Der Kopf nennt die Fassung des Dienstes dafür ohne den Stand des
   Quelltexts.
 - Vertrag 0005: Nachträge N1 bis N18 aus dem Bau von Schritt 22, abgenommen am 2026-12-10.
+- Vertrag 0006 „Abgleich" für Stufe E, abgenommen am 2026-12-10: Skills von `~/.claude/skills` als Kopien in
+  einen Zielordner, den die anderen CLIs lesen, und ein MCP-Eintrag für Bifröst je CLI über deren eigenen
+  `mcp`-Befehl – beides erst nach Anzeige und Freigabe, ohne dass der Hub einen Token anfasst.
+- Skill-Abgleich in Dienst und Befehlszeile (Stufe E, Schritt 25): `tirnanog skills` zeigt je Skill aus
+  `~/.claude/skills`, wie er im Ordner der anderen CLIs steht und woran er hängt, das es nur in Claude Code
+  gibt; `tirnanog skills sync` schreibt nach Rückfrage genau den gezeigten Plan, `skills exclude` nimmt
+  einen Skill aus. Der Hub fasst im Ziel nur an, was er selbst gelegt hat, und schreibt nie in die Quelle.
+  Protokoll: `skills.status`, `skills.apply`, `skills.exclude`, Mitteilung `skills.changed`, Fehler
+  `-32013` bis `-32015`.
+- Ansicht „Abgleich" in der Oberfläche (Schritt 25): eine Tabelle der Skills mit Stand, Aktion und
+  Hinweisen, Filter mit Zahlen darüber, darunter der Plan und „Schreiben …" mit Rückfrage. Je Zeile
+  „Überschreiben …", „Ausnehmen" und „Wieder aufnehmen". Ein Eintrag sagt jetzt mit `excluded`, ob sein
+  Skill ausgenommen ist, auch solange er noch im Ziel liegt.
+- MCP-Eintrag je CLI in Dienst und Befehlszeile (Stufe E, Schritt 26): `tirnanog mcp set <url>` legt den
+  einen Eintrag fest (Name, Adresse, Name der Variable mit dem Token), `tirnanog mcp --check` fragt Claude
+  Code, Codex und AGY, wie er dort steht, und nennt die Namen ihrer anderen Einträge; `mcp apply <cli>`
+  und `mcp remove <cli>` führen nach Rückfrage genau die gezeigte Befehlszeile der CLI aus. Den Token
+  kennt der Hub nie: Claude Code und Codex bekommen den Namen der Variable, für AGY und OpenCode zeigt
+  der Hub den Befehl mit `<TOKEN>` zum Selbstausführen. OpenCode liest der Hub nicht (sein `mcp list`
+  zeigt eigene Einträge nicht an). Protokoll: `mcp.get`, `mcp.check`, `mcp.set`, `mcp.apply`,
+  `mcp.remove`, Mitteilung `mcp.changed`; `capabilities.mcp`. An echten Konfigurationen noch nicht
+  ausgeführt.
+- MCP-Eintrag in der Ansicht „Abgleich" (Schritt 26, gewählte Variante A): unter den Skills je CLI Stand,
+  andere Einträge und Hinweis; die gewählte Zeile zeigt die Befehlszeile mit „Eintragen …", „Ersetzen …"
+  oder „Entfernen …" (jeweils mit Rückfrage) und „Kopieren" für Befehle zum Selbstausführen. „Neu lesen"
+  fragt die CLIs. Die Ansicht rollt als Ganzes, wenn das Fenster niedriger als 640 Punkte ist.
+- Vertrag 0006: Nachträge N19 bis N27 aus dem Bau von Schritt 26 sowie N28 und N29 aus dem Bau
+  des MCP-Teils der Ansicht, alle abgenommen am 2026-12-10.
 - Vertrag 0005 „Verbrauch" für Stufe D: woher der Hub je CLI den Stand des Abos nimmt, ohne selbst einen
   Anbieter zu fragen. Abgenommen am 2026-12-10, V1 bis V6 entschieden.
 

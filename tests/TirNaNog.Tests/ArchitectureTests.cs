@@ -178,6 +178,71 @@ public sealed class ArchitectureTests
     }
 
     [Fact]
+    public void The_skill_sync_has_three_ways_in_and_no_timer()
+    {
+        // Vertrag 0006, Regeln 6 und 7: gelesen wird nur auf skills.status, geschrieben nur auf skills.apply
+        // mit der Prüfsumme des gezeigten Plans. Ein vierter Weg (ein Takt, ein Wächter über dem Ordner,
+        // ein Schreiben ohne Prüfsumme) müsste erst in den Vertrag und dann hierher. Dass Apply nur unter das
+        // Ziel schreibt, prüft SkillSyncTests am Dateisystem.
+        typeof(SkillSync).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName)
+            .Select(m => m.Name).Order()
+            .ShouldBe(["Apply", "Exclude", "Status"]);
+        typeof(SkillSync).GetMethod(nameof(SkillSync.Apply))!.GetParameters()[0].Name.ShouldBe("planId");
+        Holds(Types.InAssembly(DienstAssembly)
+            .That().HaveName(nameof(SkillSync))
+            .ShouldNot().HaveDependencyOnAny(
+                "System.Threading.Timer", "System.Threading.PeriodicTimer", "System.IO.FileSystemWatcher", "System.Diagnostics.Process"));
+    }
+
+    [Fact]
+    public void The_mcp_sync_has_five_ways_in_and_no_timer()
+    {
+        // Vertrag 0006, Regeln 18 bis 20: gelesen wird nur auf mcp.check (und unmittelbar vor und nach einem
+        // freigegebenen Befehl), geändert nur auf mcp.apply und mcp.remove für genau eine CLI. Ein Takt oder
+        // ein eigener Prozess müsste erst in den Vertrag und dann hierher; die Befehle laufen über IHost.
+        typeof(McpSync).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName)
+            .Select(m => m.Name).Order()
+            .ShouldBe(["Apply", "Check", "Get", "Remove", "Set"]);
+        typeof(McpSync).GetMethod(nameof(McpSync.Apply))!.GetParameters().Select(p => p.Name).ShouldBe(["harnessId", "replace"]);
+        typeof(McpSync).GetMethod(nameof(McpSync.Remove))!.GetParameters().Select(p => p.Name).ShouldBe(["harnessId"]);
+        Holds(Types.InAssembly(DienstAssembly)
+            .That().HaveName(nameof(McpSync))
+            .ShouldNot().HaveDependencyOnAny(
+                "System.Threading.Timer", "System.Threading.PeriodicTimer", "System.IO.FileSystemWatcher", "System.Diagnostics.Process",
+                "System.IO.File", "System.IO.Directory"));
+    }
+
+    [Fact]
+    public void The_only_commands_that_change_a_cli_are_its_own_mcp_add_and_mcp_remove()
+    {
+        // Vertrag 0006, Regeln 19 und 20: jede Bindung – auch eine, die später dazukommt – nennt zum Ändern nur
+        // „mcp add" und „mcp remove" und zum Lesen nur „mcp get" und „mcp list". Die Konfigurationsdatei einer
+        // CLI fasst der Hub nie an; dass die Adapter keine Dateien schreiben, steht weiter oben.
+        var bindings = AdaptersAssembly.GetTypes()
+            .Where(type => type.IsSubclassOf(typeof(McpBinding)) && !type.IsAbstract)
+            .Select(type => (McpBinding)Activator.CreateInstance(type)!)
+            .ToList();
+        bindings.Select(binding => binding.Program).Order().ShouldBe(["agy", "claude", "codex", "opencode"]);
+
+        foreach (var binding in bindings)
+        {
+            foreach (var target in new[] { new McpTarget("mcpmcp", "https://gateway.example/mcp"), new McpTarget("mcpmcp", "https://gateway.example/mcp", "GATEWAY_VAR") })
+            {
+                binding.Add(target).Arguments.Take(2).ShouldBe(["mcp", "add"], binding.Program);
+            }
+
+            (binding.Remove("mcpmcp") ?? ["mcp", "remove"]).Take(2).ShouldBe(["mcp", "remove"], binding.Program);
+            foreach (var read in binding.ReadCommands("mcpmcp"))
+            {
+                read[0].ShouldBe("mcp", binding.Program);
+                read[1].ShouldBeOneOf("get", "list");
+            }
+        }
+    }
+
+    [Fact]
     public void Git_runs_only_the_calls_the_contract_names()
     {
         // Vertrag 0004, Regeln 3 und 7 bis 9: der Dienst liest den Stand und legt Worktrees an oder entfernt

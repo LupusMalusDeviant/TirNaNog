@@ -167,6 +167,68 @@ tirnanog usage --refresh        # liest vorher neu: die Sitzungsdateien von Code
   `tirnanog usage --refresh` für diese eine CLI. Ist das Fenster schmal, zeigt ein Feld nur das vollste
   Zeitfenster.
 
+## Skills abgleichen (Stufe E)
+
+Führend sind die Skills von Claude Code unter `~\.claude\skills`. Der Hub legt Kopien nach
+`~\.agents\skills`, wo Codex, AGY und OpenCode lesen – nur auf deinen Befehl, nie von selbst (Vertrag 0006).
+
+```powershell
+tirnanog skills                         # je Skill: Stand, Aktion, Dateien, Hinweise; darunter, wer woraus liest
+tirnanog skills sync                    # zeigt den Plan, fragt „Schreiben? [j/N]" und schreibt bei Ja
+tirnanog skills sync --only sign-binary # nur diesen Skill; --only darf mehrfach stehen
+tirnanog skills sync --force brokkr     # einen im Ziel von Hand geänderten Skill überschreiben
+tirnanog skills exclude whiskers-mcp    # nicht abgleichen; war er schon gelegt, entfernt ihn der nächste sync
+tirnanog skills include whiskers-mcp
+```
+
+- **STAND:** „fehlt im Ziel", „gleich", „Quelle geändert" werden abgeglichen. „im Ziel geändert" bleibt
+  liegen, bis `--force` den Skill nennt. „fremder Ordner im Ziel" (gleicher Name, nicht vom Hub gelegt)
+  und „taugt nicht" fasst der Hub nie an; der Grund steht in der letzten Spalte.
+- **HINWEISE** sagen, woran ein Skill hängt, das es nur in Claude Code gibt (dessen Werkzeuge, Pfade unter
+  `~\.claude`, Schrägstrich-Befehle). Kopiert wird er trotzdem, unverändert; ob er in der anderen CLI
+  trägt, zeigt erst der Versuch.
+- Was der Hub gelegt hat, steht in `~\.agents\skills\.tirnanog-skills.json`. Ist die Datei kaputt, schreibt
+  der Hub nichts mehr, bis sie gerichtet oder gelöscht ist; nach dem Löschen gilt alles dort als fremd.
+- Ohne Terminal (Skript, Leitung) schreibt `skills sync` nur mit `--yes`.
+- In der Oberfläche steht dasselbe unter „Abgleich" in der Leiste links: die Tabelle der Skills, Filter
+  darüber, unten der Plan und „Schreiben …". Die Ansicht liest, wenn sie aufgeht und auf „Neu lesen"; die
+  Knöpfe einer Zeile („Überschreiben …", „Ausnehmen", „Wieder aufnehmen") zeigt die gewählte Zeile.
+
+## MCP-Eintrag je CLI (Stufe E)
+
+Jede CLI bekommt denselben einen Eintrag: das Gateway Bifröst. Der Hub führt dafür den eigenen `mcp`-Befehl
+der CLI aus – nur auf deinen Befehl und nur die Zeile, die er vorher zeigt (Vertrag 0006). Den Token kennt
+er nie; er nennt den CLIs nur den Namen einer Umgebungsvariable.
+
+```powershell
+tirnanog mcp set <url> --token-var BIFROST_TOKEN   # legt nur fest; Name ohne --name: mcpmcp
+tirnanog mcp --check                               # fragt die CLIs: Stand, andere Einträge, Befehle
+tirnanog mcp apply codex                           # zeigt die Befehlszeile, fragt „Ausführen? [j/N]"
+tirnanog mcp apply claude --replace                # einen Eintrag gleichen Namens mit anderer Adresse ersetzen
+tirnanog mcp remove codex                          # entfernt nur den eigenen Eintrag
+```
+
+- **Vorher:** die Variable mit dem Token in Windows setzen (Benutzervariable) und den Dienst neu starten
+  (`tirnanog serve --stop`), damit er und seine Sitzungen sie erben. `tirnanog mcp` sagt, wenn sie in der
+  Umgebung des Dienstes fehlt; ihren Wert zeigt es nie.
+- **STAND:** „eingetragen", „fehlt", „anders eingetragen" (der Name ist vergeben, die Adresse eine andere:
+  nur mit `--replace`), „unbekannt" (nicht lesbar, Grund in der letzten Spalte), „kennt kein MCP" (die
+  Shell). `tirnanog mcp` ohne `--check` zeigt den zuletzt gelesenen Stand und fragt keine CLI.
+- **Claude Code und Codex** trägt der Hub selbst ein. **AGY und OpenCode** nehmen einen Token nur wörtlich:
+  dort steht unter der Tabelle der fertige Befehl mit `<TOKEN>` zum Selbstausführen. Ohne Token trägt der
+  Hub bei allen vier ein.
+- **OpenCode** liest der Hub nicht (sein `mcp list` zeigt eigene Einträge nicht an): der Stand bleibt
+  „unbekannt", eintragen geht nur mit `--replace`, und entfernen muss man von Hand
+  (`mcp.servers.<name>` in `~\.config\opencode\opencode.json`).
+- Andere MCP-Einträge der CLIs fasst der Hub nicht an; er nennt nur ihre Namen.
+- **In der Oberfläche** steht dasselbe in der Ansicht „Abgleich" unter den Skills: „Neu lesen" im Teil
+  „MCP-Eintrag" entspricht `mcp --check`; die gewählte Zeile zeigt die Befehlszeile und „Eintragen …",
+  „Ersetzen …" oder „Entfernen …" (jeweils mit Rückfrage) oder „Kopieren" für den Befehl zum
+  Selbstausführen. Festgelegt wird der Eintrag nur in der Befehlszeile (`mcp set`).
+- Ohne Terminal (Skript, Leitung) führen `mcp apply` und `mcp remove` nur mit `--yes` etwas aus.
+- Zum Ausprobieren ohne den echten Ordner: `$env:TIRNANOG_SKILLS_TARGET` (und `TIRNANOG_SKILLS_SOURCE`)
+  auf einen Wegwerf-Ordner setzen, zusammen mit dem zweiten Dienst unten.
+
 ## Wo was liegt
 
 | Was | Ort |
@@ -176,6 +238,7 @@ tirnanog usage --refresh        # liest vorher neu: die Sitzungsdateien von Code
 | Ausgabe einer vom Hub gestarteten Quelle (wird fortgeschrieben) | `%LOCALAPPDATA%\TirNaNog\logs\quelle-<id>.log` |
 | Profilordner von WebView2 | `%LOCALAPPDATA%\TirNaNog\webview\` |
 | Startdateien und Aufzeichnung je Sitzung | `%LOCALAPPDATA%\TirNaNog\sessions\<Sitzung>\` |
+| Vom Hub gelegte Skills und ihr Verzeichnis (das Einzige außerhalb des Datenordners) | `~\.agents\skills\`, `.tirnanog-skills.json` darin |
 
 ## Ein zweiter Dienst zum Ausprobieren
 

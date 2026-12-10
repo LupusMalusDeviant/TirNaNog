@@ -39,6 +39,8 @@ public sealed class HubServer : IAsyncDisposable
     private readonly SourceManager _sources;
     private readonly ProfileManager _profiles;
     private readonly UsageManager _usage;
+    private readonly SkillSync _skills;
+    private readonly McpSync _mcp;
     private readonly HubLog _log;
     private readonly string _version;
     private readonly DateTimeOffset _startedAt;
@@ -54,6 +56,8 @@ public sealed class HubServer : IAsyncDisposable
         SourceManager sources,
         ProfileManager profiles,
         UsageManager usage,
+        SkillSync skills,
+        McpSync mcp,
         HubLog log,
         string version,
         TimeProvider time,
@@ -66,6 +70,8 @@ public sealed class HubServer : IAsyncDisposable
         _sources = sources;
         _profiles = profiles;
         _usage = usage;
+        _skills = skills;
+        _mcp = mcp;
         _log = log;
         _version = version;
         _startedAt = time.GetUtcNow();
@@ -99,6 +105,10 @@ public sealed class HubServer : IAsyncDisposable
             RpcConnection.ToElement(new SessionRemovedNotice(id), ProtocolJson.Default.SessionRemovedNotice));
         _usage.OnUsageChanged = report =>
             Broadcast(Methods.UsageChanged, RpcConnection.ToElement(report, ProtocolJson.Default.UsageReport));
+        _skills.OnChanged = report =>
+            Broadcast(Methods.SkillsChanged, RpcConnection.ToElement(report, ProtocolJson.Default.SkillReport));
+        _mcp.OnChanged = report =>
+            Broadcast(Methods.McpChanged, RpcConnection.ToElement(report, ProtocolJson.Default.McpReport));
         _sessions.OnNotice = notice =>
             Broadcast(Methods.HubNotice, RpcConnection.ToElement(notice, ProtocolJson.Default.HubNotice));
     }
@@ -435,6 +445,76 @@ public sealed class HubServer : IAsyncDisposable
                     return Result(
                         await _usage.RefreshAsync(harnessId, cancellationToken).ConfigureAwait(false),
                         ProtocolJson.Default.IReadOnlyListUsageReport);
+                }
+
+            // Der Abgleich liest und schreibt Dateien; das hält den Steuerkanal nicht auf.
+            case Methods.SkillsStatus:
+                return Result(
+                    await Task.Run(_skills.Status, cancellationToken).ConfigureAwait(false), ProtocolJson.Default.SkillReport);
+
+            case Methods.SkillsApply:
+                {
+                    var apply = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SkillsApplyParams);
+                    Require(apply.PlanId, "planId");
+
+                    // Ohne das Abbruchzeichen: ein begonnenes Schreiben läuft zu Ende, auch wenn der Client geht.
+                    return Result(
+                        await Task.Run(() => _skills.Apply(apply.PlanId, apply.Only, apply.Force), CancellationToken.None)
+                            .ConfigureAwait(false),
+                        ProtocolJson.Default.SkillReport);
+                }
+
+            case Methods.SkillsExclude:
+                {
+                    var exclude = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SkillsExcludeParams);
+                    Require(exclude.Name, "name");
+                    return Result(
+                        await Task.Run(() => _skills.Exclude(exclude.Name, exclude.Excluded), cancellationToken).ConfigureAwait(false),
+                        ProtocolJson.Default.SkillReport);
+                }
+
+            case Methods.McpGet:
+                return Result(_mcp.Get(), ProtocolJson.Default.McpReport);
+
+            // Die Befehle der CLIs dürfen bis zu ihrer Frist brauchen; das hält den Steuerkanal nicht auf.
+            case Methods.McpCheck:
+                {
+                    // Ohne Parameter: alle CLIs.
+                    var harnessId = parameters is null
+                        ? null
+                        : RpcConnection.ReadParams(parameters, ProtocolJson.Default.McpCheckParams).HarnessId;
+                    return Result(
+                        await Task.Run(() => _mcp.Check(harnessId), cancellationToken).ConfigureAwait(false),
+                        ProtocolJson.Default.McpReport);
+                }
+
+            case Methods.McpSet:
+                {
+                    var target = RpcConnection.ReadParams(parameters, ProtocolJson.Default.McpTarget);
+                    Require(target.Name, "name");
+                    Require(target.Url, "url");
+                    return Result(_mcp.Set(target), ProtocolJson.Default.McpReport);
+                }
+
+            case Methods.McpApply:
+                {
+                    var apply = RpcConnection.ReadParams(parameters, ProtocolJson.Default.McpApplyParams);
+                    Require(apply.HarnessId, "harnessId");
+
+                    // Ohne das Abbruchzeichen: ein begonnener Befehl läuft zu Ende, auch wenn der Client geht.
+                    return Result(
+                        await Task.Run(() => _mcp.Apply(apply.HarnessId, apply.Replace == true), CancellationToken.None)
+                            .ConfigureAwait(false),
+                        ProtocolJson.Default.McpReport);
+                }
+
+            case Methods.McpRemove:
+                {
+                    var remove = RpcConnection.ReadParams(parameters, ProtocolJson.Default.McpRemoveParams);
+                    Require(remove.HarnessId, "harnessId");
+                    return Result(
+                        await Task.Run(() => _mcp.Remove(remove.HarnessId), CancellationToken.None).ConfigureAwait(false),
+                        ProtocolJson.Default.McpReport);
                 }
 
             case Methods.SessionAttach:

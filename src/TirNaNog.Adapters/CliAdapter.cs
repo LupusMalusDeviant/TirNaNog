@@ -66,6 +66,10 @@ public partial class CliAdapter : IHarnessAdapter
 
     public virtual UsageSource? Usage => null;
 
+    public virtual SkillReads Skills => SkillReads.None;
+
+    public virtual McpBinding? Mcp => null;
+
     public virtual LaunchSpec BuildLaunch(LaunchRequest request)
     {
         var spec = Start(request);
