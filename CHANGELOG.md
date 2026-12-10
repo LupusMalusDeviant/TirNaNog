@@ -111,6 +111,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   fragt die CLIs. Die Ansicht rollt als Ganzes, wenn das Fenster niedriger als 640 Punkte ist.
 - Vertrag 0006: Nachträge N19 bis N27 aus dem Bau von Schritt 26 sowie N28 und N29 aus dem Bau
   des MCP-Teils der Ansicht, alle abgenommen am 2026-12-10.
+- Stufe E, Schritt 27 abgenommen am 2026-12-10: der Skill `brokkr` liegt nach dem ersten echten Abgleich in
+  `~/.agents/skills`; Codex hat ihn von dort geladen, Claude Code hat ihn für dieselbe Aufgabe gewählt.
+  Ergebnisse, die offenen Punkte (OpenCode, AGY) und ein Befund zu `tirnanog send` bei Codex stehen in
+  Plan 0002.
 - Vertrag 0005 „Verbrauch" für Stufe D: woher der Hub je CLI den Stand des Abos nimmt, ohne selbst einen
   Anbieter zu fragen. Abgenommen am 2026-12-10, V1 bis V6 entschieden.
 

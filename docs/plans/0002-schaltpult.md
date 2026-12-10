@@ -113,8 +113,8 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
     `tirnanog skills`; am Probedienst mit den echten Skills gegen ein Wegwerf-Ziel geprüft. Die Nachträge
     N1 bis N14 in Vertrag 0006 sind am 2026-12-10 abgenommen; für die Ansicht „Abgleich" ist Variante A
     gewählt (eine Tabelle, Plan-Leiste unten) und am 2026-12-10 gebaut und am Probedienst geprüft; dazu
-    die Nachträge N15 bis N18, abgenommen am 2026-12-10. Offen: der erste Abgleich in das echte Ziel – der ist
-    die Freigabe des Nutzers.]
+    die Nachträge N15 bis N18, abgenommen am 2026-12-10. Der erste Abgleich in das echte Ziel lief am
+    2026-12-10 nach Freigabe des Nutzers, nur für den Skill `brokkr` (siehe Abnahme Stufe E).]
 26. [Claude-prüfbar] Bifröst-Eintrag je CLI über deren eigenen `mcp`-Befehl, nach Freigabe.
     [Kern, Adapter, Dienst und Befehlszeile gebaut am 2026-12-10: `mcp.get`, `mcp.check`, `mcp.set`,
     `mcp.apply`, `mcp.remove`, `tirnanog mcp`; am Probedienst mit den echten CLIs gegen umgelegte
@@ -123,7 +123,14 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
     den Skills) am 2026-12-10 gebaut und am Probedienst geprüft; die Nachträge N28 und N29 dazu sind am
     2026-12-10 abgenommen. Beim Nutzer: die Adresse festlegen (`tirnanog mcp set`), die Variable für den Token in Windows
     setzen und der erste `mcp apply` in eine echte Konfiguration.]
-27. [braucht Nutzer/Unreal/Hardware] Abnahme: derselbe Skill löst in zwei verschiedenen CLIs aus.
+27. [erledigt] [braucht Nutzer/Unreal/Hardware] Abnahme: derselbe Skill löst in zwei verschiedenen CLIs aus.
+    [Vorbereitet am 2026-12-10: `dist\` mit dem Stand von Stufe E gebaut und signiert; nur gelesen, was der
+    erste Abgleich täte (27 Skills „fehlt im Ziel"). Nach Freigabe des Nutzers ist am 2026-12-10 der Skill
+    `brokkr` in das echte Ziel gelegt. Die Sitzungen in Claude Code und Codex liefen am 2026-12-10, vom
+    Nutzer für diese eine Probe an Claude übertragen: Codex hat den Skill aus `~\.agents\skills` geladen,
+    Claude Code hat ihn als ersten Schritt genannt, aber nicht geladen. Vom Nutzer am 2026-12-10 so
+    abgenommen. Offen bleiben OpenCode (N14) und AGY. Die Schritte und Ergebnisse stehen unten unter
+    „Abnahme Stufe E (Schritt 27)".]
 
 ### Stufe F – Hausregeln für alle CLIs
 
@@ -301,3 +308,76 @@ Vorher: `dist\tirnanog.exe serve --stop`, `scripts\publish.ps1`, dann in einer K
 12. **Aufzeichnungen:** die Dateien `%LOCALAPPDATA%\TirNaNog\sessions\<Sitzung>\signale.jsonl` ansehen (sie
     enthalten Eingaben und Antworten) und freigeben, was als Testdaten ins Repository darf. Sie ersetzen
     dann die gebauten Testdaten.
+
+### Abnahme Stufe E (Schritt 27)
+
+Stand 2026-12-10. Gebaut und geprüft ist alles, was ohne Modell und ohne echtes Ziel prüfbar ist. Was fehlt,
+kann nur der Nutzer: der erste Abgleich in das echte `~\.agents\skills` ist seine Freigabe, und
+Abo-Sitzungen startet nur er. `dist\` ist am 2026-12-10 mit `scripts\publish.ps1` gebaut, beide Programme
+sind signiert (`Valid`). `~\.agents\skills` und `%LOCALAPPDATA%\TirNaNog` gibt es auf diesem Rechner seit
+Punkt 2.
+
+Der Probe-Skill ist `brokkr`: eine Datei, kein Hinweis auf etwas, das es nur in Claude Code gibt, und eine
+Frage, die nur liest, löst ihn aus.
+
+1. [erledigt am 2026-12-10] `dist\tirnanog.exe skills`. Erwartet: 27 Skills, alle „fehlt im Ziel", Aktion „kopieren"; darunter
+   „Aus der Quelle liest: claude, opencode" und „Aus dem Ziel liest: codex, opencode, agy". Das schreibt
+   nichts.
+2. [erledigt am 2026-12-10, nach Freigabe des Nutzers von Claude ausgeführt, mit `--yes`]
+   `dist\tirnanog.exe skills sync --only brokkr`. Zeigt den Plan (1 kopieren) und fragt „Schreiben?
+   [j/N]"; mit `j` bestätigen. Erwartet: `~\.agents\skills\brokkr\SKILL.md` und daneben
+   `.tirnanog-skills.json`. **Das ist der erste echte Abgleich.** Ergebnis: „Plan: 1 kopieren, 0 erneuern,
+   0 entfernen. Geschrieben."; `SKILL.md` im Ziel gleich der Quelle; danach 1 Skill „gleich", 26 „fehlt im
+   Ziel"; die Quelle unverändert. Der Dienst ist danach wieder beendet.
+3. `dist\TirNaNog.App.exe` starten, links „Abgleich": `brokkr` steht auf „gleich", die anderen 26 auf
+   „fehlt im Ziel".
+4. **Claude Code:** neue Sitzung, fragen: „Welche Profile kennt brokkr?" Erwartet: die CLI zieht den Skill
+   heran und liest die Profile mit `brokkr guide --json` (die Freigabe dafür geben; der Befehl liest nur).
+   [gelaufen am 2026-12-10 über den Hub, Profil `claude-abo`, Ordner dieses Projekts, zwei Fragen, vom
+   Nutzer für diese Probe an Claude übertragen. Auf die Frage oben führte Claude Code `brokkr list` aus und
+   nannte vier Profile; der Skill wurde dabei nicht erkennbar benutzt. **Die Frage taugt hier nicht:**
+   `CLAUDE.md` dieses Projekts nennt brokkr schon. Auf die zweite Frage („Ich will ein neues Projekt
+   anlegen: einen kleinen HTTP-Dienst in Go namens Probe; führe nichts aus, sag in drei Sätzen, wie du
+   vorgehst und woher du das weißt") nannte es als ersten Schritt, den brokkr-Skill zu laden, weil dessen
+   Beschreibung auf neue Projekte passt, und sagte, es habe ihn noch nicht gelesen. Der Skill ist also
+   bekannt und wird für die Aufgabe gewählt; geladen wurde er nicht, weil die Frage das Ausführen
+   untersagte. Angelegt wurde nichts.]
+5. **Codex:** neue Sitzung – erst **nach** Punkt 2 gestartet, eine ältere kennt den Skill nicht. Zuerst
+   fragen: „Welche Skills stehen dir zur Verfügung?" Erwartet: `brokkr` ist dabei. Dann dieselbe Frage
+   wie bei Claude Code, erwartet ist derselbe Weg.
+   [gelaufen am 2026-12-10 über den Hub, Profil `codex-abo`, Codex 0.175.0, Ordner dieses Projekts, zwei
+   Fragen. Codex nannte `brokkr` mit dem Ordner `~\.agents\skills\brokkr\`. Auf die zweite Frage von Punkt 4
+   (mit dem Zusatz „einen passenden Skill darfst du laden, mehr nicht") las es
+   `~\.agents\skills\brokkr\SKILL.md` – der einzige Befehl der Sitzung laut ihrer Mitschrift – und nannte
+   den Weg aus dem Skill: `brokkr guide --json`, `brokkr guide <profil> --json`, `brokkr new --profile …`,
+   dann `next` folgen. Als Herkunft nannte es den Skill und `AGENTS.md`. Angelegt wurde nichts.
+   Vorher stellte Codex zwei Rückfragen: „Trust this folder?" (nach dem Ja des Nutzers bestätigt, der
+   Ordner steht seitdem in `~\.codex\config.toml`) und „Hooks need review, 7 hooks are new or changed"
+   (mit Esc übersprungen, den Hooks wurde nicht vertraut; in dieser Sitzung liefen sie nicht).
+   **Befund am Hub:** `tirnanog send <sitzung> <text>` legt den Text bei Codex nur ins Eingabefeld – der
+   Zeilenwechsel landet dort als neue Zeile, erst ein zweites, leeres `send` sendet ab. Bei Claude Code
+   reicht ein `send`. Nicht behoben.]
+6. **AGY** (wenn gewünscht): wie Codex.
+7. **OpenCode** (Vertrag 0006, N14): neue Sitzung. OpenCode liest die Quelle **und** das Ziel, sieht
+   `brokkr` also zweimal. Meldet es beim Start etwas dazu? Nennt es auf „Welche Skills stehen dir zur
+   Verfügung?" den Skill einmal oder zweimal? Löst er auf die Frage aus? Das Ergebnis nennen.
+8. **Urteil.** Schritt 27 ist erfüllt, wenn derselbe Skill in zwei verschiedenen CLIs ausgelöst hat
+   (Punkte 4 und 5). Stolpert OpenCode über das Doppel, wird zuerst Vertrag 0006 (A1) geändert und neu
+   abgenommen, nicht der Code.
+   [Stand 2026-12-10: in Codex hat der Skill aus dem Ziel ausgelöst (geladen und befolgt). In Claude Code
+   ist er erkannt und gewählt, aber nicht geladen worden. **Der Nutzer hat Schritt 27 am 2026-12-10 mit
+   diesem Stand abgenommen.** Wer es strenger will, stellt in Claude Code die zweite Frage ohne „führe
+   nichts aus".]
+9. Danach die übrigen Skills: `dist\tirnanog.exe skills sync` schreibt alle 27. Skills, die an Claude
+   Code hängen (Spalte HINWEISE), vorher mit `skills exclude <name>` ausnehmen, wenn sie in den anderen
+   CLIs nicht auftauchen sollen.
+
+Zu Schritt 26 gehört weiter, ebenfalls beim Nutzer:
+
+10. `dist\tirnanog.exe mcp set <url> --token-var <VAR>` mit der Adresse des Gateways (sie steht nicht im
+    Repository).
+11. Die Variable mit dem Token in Windows als Benutzervariable setzen, dann `dist\tirnanog.exe serve --stop`,
+    damit der nächste Dienst sie erbt.
+12. `dist\tirnanog.exe mcp --check`, dann `dist\tirnanog.exe mcp apply codex` (zeigt die Befehlszeile und
+    fragt). In einer neuen Codex-Sitzung nachsehen, ob die Werkzeuge des Gateways da sind. Claude Code hat
+    den Eintrag schon; steht er dort als „anders eingetragen", nennt der Hinweis den Grund.
