@@ -4,7 +4,7 @@
         Width="420" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{StaticResource SurfaceBrush}" FontFamily="Segoe UI">
-    <StackPanel Margin="18,6,18,18">
+    <StackPanel Margin="20,8,20,20">
         <TextBlock x:Name="LabelText" Style="{StaticResource Caption}" />
         <!-- Das Feld trägt für Vorleseprogramme den Namen seiner Beschriftung. -->
         <TextBox x:Name="ValueBox" TextChanged="OnChanged"

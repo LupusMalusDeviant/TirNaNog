@@ -4,22 +4,22 @@
              FontFamily="Segoe UI">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="300" MinWidth="220" />
-            <ColumnDefinition Width="*" MinWidth="360" />
+            <ColumnDefinition Width="300*" MinWidth="220" MaxWidth="300" />
+            <ColumnDefinition Width="8" />
+            <ColumnDefinition Width="900*" MinWidth="360" />
         </Grid.ColumnDefinitions>
 
         <!-- Die Quellen: Name, Zustand, Art und Adresse. -->
-        <Border Grid.Column="0" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}"
-                BorderThickness="0,0,1,0">
+        <Border Grid.Column="0" Style="{StaticResource Card}" Padding="8">
             <DockPanel>
-                <DockPanel DockPanel.Dock="Top" Margin="14,10,10,8">
+                <DockPanel DockPanel.Dock="Top" Margin="10,4,4,8">
                     <Button x:Name="AddButton" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="+ Quelle"
                             Click="OnAdd" IsEnabled="False"
                             ToolTip="Trägt einen Modell-Server auf diesem Rechner ein. Der Hub startet ihn nie von selbst." />
-                    <TextBlock Text="Quellen" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Text="Quellen" Style="{StaticResource Title}" VerticalAlignment="Center" />
                 </DockPanel>
                 <Grid>
-                    <ListBox x:Name="SourceList" SelectionChanged="OnSourceSelection" Padding="6,0"
+                    <ListBox x:Name="SourceList" SelectionChanged="OnSourceSelection"
                              AutomationProperties.Name="Quellen">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
@@ -29,38 +29,38 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel>
-                                    <DockPanel>
-                                        <Border DockPanel.Dock="Right" CornerRadius="9" Padding="8,2" Margin="8,0,0,0"
-                                                Background="{Binding PillBack}" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Pill}" FontSize="11" Foreground="{Binding PillText}" />
-                                        </Border>
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <!-- Der Zustand steht als Punkt und Wort vor Art und Zahl der Modelle. -->
+                                    <DockPanel Margin="0,2,0,0">
+                                        <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,1,6,0"
+                                                 VerticalAlignment="Center" Fill="{Binding PillText}" />
+                                        <TextBlock Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Pill, Mode=OneWay}" Foreground="{Binding PillText}" /><Run Text=" · " /><Run Text="{Binding Line, Mode=OneWay}" />
+                                        </TextBlock>
                                     </DockPanel>
-                                    <TextBlock Text="{Binding Line}" Style="{StaticResource Muted}" FontSize="12"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Endpoint}" Style="{StaticResource Muted}" FontSize="12"
+                                    <TextBlock Text="{Binding Endpoint}" Style="{StaticResource Muted}" Margin="0,2,0,0"
                                                TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <TextBlock x:Name="EmptyText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="14,8,14,0"
+                    <TextBlock x:Name="EmptyText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="10,8,10,0"
                                Text="Noch keine Quelle. Mit „+ Quelle&quot; trägst du Ollama, llama-server oder Strata ein; der Hub fragt sie nur nach ihrem Stand und ruft nie ein Modell auf."
                                Visibility="Collapsed" />
                 </Grid>
             </DockPanel>
         </Border>
 
-        <!-- Die Seite der gewählten Quelle. -->
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <!-- Die Seite der gewählten Quelle: Kopf, Modelle, „Nutzbar mit" und der Start sind je eine eigene Karte. -->
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel x:Name="Detail" Visibility="Hidden">
-                <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="20,14,20,14">
+                <Border Style="{StaticResource Card}" Padding="24,20,24,16" Margin="0,0,0,8">
                     <StackPanel>
-                        <TextBlock x:Name="NameText" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
-                        <TextBlock x:Name="EndpointText" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
-                                   FontFamily="Cascadia Mono, Consolas" Margin="0,2,0,8" />
+                        <TextBlock x:Name="NameText" Style="{StaticResource PageTitle}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="EndpointText" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                   FontFamily="Cascadia Mono, Consolas" Margin="0,2,0,12" />
                         <WrapPanel x:Name="Chips" />
-                        <WrapPanel Margin="0,6,0,0">
+                        <WrapPanel Margin="0,10,0,0">
                             <Button x:Name="StartButton" Style="{StaticResource Primary}" Content="Starten" Click="OnStart"
                                     Margin="0,0,8,6" ToolTipService.ShowOnDisabled="True" />
                             <Button x:Name="StopButton" Content="Stoppen" Click="OnStop" Margin="0,0,8,6"
@@ -68,25 +68,27 @@
                             <Button x:Name="RefreshButton" Content="Neu fragen" Click="OnRefresh" Margin="0,0,8,6"
                                     ToolTip="Fragt die Quelle jetzt nach ihrem Stand, nur lesend." />
                             <Button x:Name="EditButton" Content="Bearbeiten" Click="OnEdit" Margin="0,0,8,6" />
-                            <Button x:Name="RemoveButton" Content="Entfernen …" Click="OnRemove" Margin="0,0,8,6"
-                                    ToolTipService.ShowOnDisabled="True" />
+                            <Button x:Name="RemoveButton" Style="{StaticResource Ghost}" Content="Entfernen …" Click="OnRemove"
+                                    Margin="0,0,8,6" ToolTipService.ShowOnDisabled="True" />
                         </WrapPanel>
                         <TextBlock x:Name="ReasonText" Foreground="{StaticResource Pill.Failed.Text}" FontSize="12"
                                    TextWrapping="Wrap" Margin="0,2,0,4" Visibility="Collapsed" />
-                        <TextBlock x:Name="WhyText" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
+                        <TextBlock x:Name="WhyText" Style="{StaticResource Muted}" TextWrapping="Wrap"
                                    Margin="0,2,0,0" />
                     </StackPanel>
                 </Border>
 
-                <StackPanel Margin="20,0,20,20">
-                    <TextBlock Text="MODELLE" Style="{StaticResource Heading}" />
-                    <TextBlock x:Name="NoModelsText" Style="{StaticResource Muted}" TextWrapping="Wrap" Visibility="Collapsed" />
+                <Border Style="{StaticResource Card}" Padding="24,16,24,10" Margin="0,0,0,8">
+                <StackPanel>
+                    <TextBlock Text="Modelle" Style="{StaticResource Heading}" />
+                    <TextBlock x:Name="NoModelsText" Style="{StaticResource Muted}" TextWrapping="Wrap" Visibility="Collapsed"
+                               Margin="0,0,0,6" />
                     <Grid x:Name="ModelTable" Grid.IsSharedSizeScope="True">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,4">
+                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,6">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="3*" />
@@ -94,17 +96,17 @@
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="Memory" />
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="Size" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="Modell" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,24,0" />
-                                <TextBlock Grid.Column="1" Text="Rechnet" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,24,0" />
-                                <TextBlock Grid.Column="2" Text="Im Speicher" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,24,0" />
-                                <TextBlock Grid.Column="3" Text="Größe" Style="{StaticResource Muted}" FontSize="12"
+                                <TextBlock Grid.Column="0" Text="Modell" Style="{StaticResource Muted}" Margin="0,0,24,0" />
+                                <TextBlock Grid.Column="1" Text="Rechnet" Style="{StaticResource Muted}" Margin="0,0,24,0" />
+                                <TextBlock Grid.Column="2" Text="Im Speicher" Style="{StaticResource Muted}" Margin="0,0,24,0" />
+                                <TextBlock Grid.Column="3" Text="Größe" Style="{StaticResource Muted}"
                                            HorizontalAlignment="Right" />
                             </Grid>
                         </Border>
                         <ItemsControl x:Name="ModelList" Grid.Row="1" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,6"
+                                    <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,9"
                                             AutomationProperties.Name="{Binding Spoken}">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -124,8 +126,8 @@
                                                                 <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
                                                                 <Setter Property="BorderBrush" Value="{StaticResource Chip.Dirty.Border}" />
                                                                 <Setter Property="BorderThickness" Value="1" />
-                                                                <Setter Property="CornerRadius" Value="10" />
-                                                                <Setter Property="Padding" Value="8,1" />
+                                                                <Setter Property="CornerRadius" Value="11" />
+                                                                <Setter Property="Padding" Value="10,2" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
@@ -152,8 +154,8 @@
                                                                 <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
                                                                 <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
                                                                 <Setter Property="BorderThickness" Value="1" />
-                                                                <Setter Property="CornerRadius" Value="10" />
-                                                                <Setter Property="Padding" Value="8,1" />
+                                                                <Setter Property="CornerRadius" Value="11" />
+                                                                <Setter Property="Padding" Value="10,2" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
@@ -168,12 +170,16 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </Grid>
+                </StackPanel>
+                </Border>
 
-                    <TextBlock Text="NUTZBAR MIT" Style="{StaticResource Heading}" />
+                <Border Style="{StaticResource Card}" Padding="24,16,24,10" Margin="0,0,0,8">
+                <StackPanel>
+                    <TextBlock Text="Nutzbar mit" Style="{StaticResource Heading}" />
                     <ItemsControl x:Name="UseList" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <DockPanel Margin="0,0,0,6" AutomationProperties.Name="{Binding Spoken}">
+                                <DockPanel Margin="0,0,0,8" AutomationProperties.Name="{Binding Spoken}">
                                     <Border DockPanel.Dock="Left" Margin="0,0,10,0">
                                         <Border.Style>
                                             <Style TargetType="Border" BasedOn="{StaticResource Chip}">
@@ -197,36 +203,42 @@
                                             </TextBlock.Style>
                                         </TextBlock>
                                     </Border>
-                                    <TextBlock Text="{Binding Text}" Style="{StaticResource Muted}" FontSize="12"
+                                    <TextBlock Text="{Binding Text}" Style="{StaticResource Muted}"
                                                VerticalAlignment="Center" TextWrapping="Wrap" />
                                 </DockPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock x:Name="ToolCallNote" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
+                    <TextBlock x:Name="ToolCallNote" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
                                Text="Diese Quelle reicht keine Werkzeugaufrufe durch: eine CLI kann damit reden, aber keine Dateien ändern oder Befehle ausführen."
                                Visibility="Collapsed" />
+                </StackPanel>
+                </Border>
 
-                    <TextBlock Text="START DURCH DEN HUB" Style="{StaticResource Heading}" />
+                <Border Style="{StaticResource Card}" Padding="24,16,24,16">
+                <StackPanel>
+                    <TextBlock Text="Start durch den Hub" Style="{StaticResource Heading}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="84" />
+                            <ColumnDefinition Width="120" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Programm" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Programm" Style="{StaticResource Muted}" FontSize="13"
+                                   Margin="0,0,0,8" />
                         <TextBox x:Name="ProgramText" Grid.Row="0" Grid.Column="1" IsReadOnly="True" BorderThickness="0" Padding="0"
                                  Background="Transparent" FontFamily="Cascadia Mono, Consolas" FontSize="12"
-                                 TextWrapping="Wrap" Margin="0,1,0,6" AutomationProperties.Name="Programm" />
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Ausgabe" Style="{StaticResource Muted}" />
+                                 TextWrapping="Wrap" Margin="0,1,0,8" AutomationProperties.Name="Programm" />
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Ausgabe" Style="{StaticResource Muted}" FontSize="13" />
                         <TextBox x:Name="LogText" Grid.Row="1" Grid.Column="1" IsReadOnly="True" BorderThickness="0" Padding="0"
                                  Background="Transparent" FontFamily="Cascadia Mono, Consolas" FontSize="12"
                                  TextWrapping="Wrap" Margin="0,1,0,0" AutomationProperties.Name="Ausgabe" />
                     </Grid>
                 </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </Grid>

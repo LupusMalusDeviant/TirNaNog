@@ -13,15 +13,16 @@
     cursorBlink: true,
     scrollback: 10000,
     theme: {
-      background: '#0f1317',
-      foreground: '#d7dde5',
-      cursor: '#d7dde5',
-      cursorAccent: '#0f1317',
+      // Dieselben Töne wie Theme.xaml: Grund TerminalColor, Blau der Akzent, Gelb, Grün und Rot die Zustände.
+      background: '#0f1114',
+      foreground: '#e6eaf0',
+      cursor: '#e6eaf0',
+      cursorAccent: '#0f1114',
       selectionBackground: '#2f4a6b',
-      black: '#161b21', red: '#ff7b72', green: '#5bd68a', yellow: '#ffb84d',
-      blue: '#4da3ff', magenta: '#c792ea', cyan: '#56d4dd', white: '#d7dde5',
-      brightBlack: '#6b7785', brightRed: '#ffa198', brightGreen: '#7ee2a8', brightYellow: '#ffd08a',
-      brightBlue: '#79b8ff', brightMagenta: '#d9b3f5', brightCyan: '#7fe3ea', brightWhite: '#ffffff',
+      black: '#1e2126', red: '#ff8a80', green: '#5fd68f', yellow: '#ffb84d',
+      blue: '#78b8ff', magenta: '#c792ea', cyan: '#56d4dd', white: '#e6eaf0',
+      brightBlack: '#8f99a6', brightRed: '#ff9f97', brightGreen: '#74e0a0', brightYellow: '#ffc766',
+      brightBlue: '#8cc4ff', brightMagenta: '#d9b3f5', brightCyan: '#7fe3ea', brightWhite: '#ffffff',
     },
   });
   const fit = new FitAddon.FitAddon();

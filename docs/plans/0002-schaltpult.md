@@ -184,6 +184,14 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
    (Vertrag 0002, Punkt 2), der Brokkr-Befund zum CHANGELOG wird in Brokkr behoben (siehe Risiken).
 4. Layout-Variante wählen.
 5. Nach Stufe A und Stufe B jeweils am Bildschirm abnehmen (Schritte 9 und 15).
+6. [braucht Nutzer/Unreal/Hardware] Die umgebaute Oberfläche ansehen (Entwurf „Ruhige Karten", Richtung A,
+   gewählt am 2026-12-11): alle fünf Ansichten und die Dialoge, einmal breit und einmal bei etwa 940 Pixel.
+   Am Probedienst geprüft sind Aufbau, Namen für Vorleseprogramme und die gerechneten Kontraste; nicht
+   geprüft sind die Farbe der Titelleiste am echten Bildschirm (die Fensteraufnahme zeigt sie nicht), das
+   Aussehen unter der Maus und mit Tastaturfokus in jeder Ansicht und ein echtes Vorleseprogramm.
+7. Entscheiden, ob der Kopf in eine eigene Titelleiste wandern soll. Gebaut ist die kleine Lösung: die
+   Titelleiste des Systems in der Farbe des Fensters, der Kopf als eigene Zeile darunter. Die eigene
+   Titelleiste kostet mittleren bis hohen Aufwand (Ziehen, Andocken, Maximieren, Systemmenü selbst tragen).
 
 Für die Schritte 15, 20 und 23 gibt es einen Ablaufzettel, der sie in einem Durchgang am Rechner abarbeitet:
 `docs/runbooks/abnahme-am-rechner.md`. Er nimmt die offenen Punkte der Listen unten in der Reihenfolge, in

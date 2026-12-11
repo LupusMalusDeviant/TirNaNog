@@ -5,12 +5,12 @@
     <UserControl.Resources>
         <!-- Eine Zeile aus Stichwort und Angabe; die Angabe lässt sich markieren und kopieren. -->
         <DataTemplate x:Key="Fact">
-            <Grid Margin="0,0,0,6" AutomationProperties.Name="{Binding Spoken}">
+            <Grid Margin="0,0,0,8" AutomationProperties.Name="{Binding Spoken}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="120" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding Key}" Style="{StaticResource Muted}" />
+                <TextBlock Grid.Column="0" Text="{Binding Key}" Style="{StaticResource Muted}" FontSize="13" />
                 <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Padding="0"
                          Background="Transparent" TextWrapping="Wrap" AutomationProperties.Name="{Binding Key}">
                     <TextBox.Style>
@@ -30,21 +30,21 @@
     </UserControl.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="300" MinWidth="220" />
-            <ColumnDefinition Width="*" MinWidth="360" />
+            <ColumnDefinition Width="300*" MinWidth="220" MaxWidth="300" />
+            <ColumnDefinition Width="8" />
+            <ColumnDefinition Width="900*" MinWidth="360" />
         </Grid.ColumnDefinitions>
 
         <!-- Die Profile: erst die eigenen, dann die eingebauten. -->
-        <Border Grid.Column="0" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}"
-                BorderThickness="0,0,1,0">
+        <Border Grid.Column="0" Style="{StaticResource Card}" Padding="8">
             <DockPanel>
-                <DockPanel DockPanel.Dock="Top" Margin="14,10,10,0">
+                <DockPanel DockPanel.Dock="Top" Margin="10,4,4,0">
                     <Button x:Name="AddButton" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="+ Profil"
                             Click="OnAdd" IsEnabled="False"
                             ToolTip="Legt ein Profil aus CLI, Quelle und Modell an. Gestartet wird damit erst, wenn du eine Sitzung beginnst." />
-                    <TextBlock Text="Profile" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Text="Profile" Style="{StaticResource Title}" VerticalAlignment="Center" />
                 </DockPanel>
-                <ListBox x:Name="ProfileList" SelectionChanged="OnProfileSelection" Padding="6,0"
+                <ListBox x:Name="ProfileList" SelectionChanged="OnProfileSelection"
                          AutomationProperties.Name="Profile">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
@@ -52,21 +52,15 @@
                         </Style>
                     </ListBox.ItemContainerStyle>
                     <ListBox.GroupStyle>
-                        <GroupStyle>
-                            <GroupStyle.HeaderTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Caption}" Margin="8,12,0,4" />
-                                </DataTemplate>
-                            </GroupStyle.HeaderTemplate>
-                        </GroupStyle>
+                        <GroupStyle HeaderTemplate="{StaticResource GroupHead}" />
                     </ListBox.GroupStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel>
                                 <DockPanel>
                                     <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" Margin="8,0,0,0"
-                                            BorderBrush="{Binding ChipBorder}">
-                                        <TextBlock Text="{Binding Chip}" FontSize="11" Foreground="{Binding ChipText}" />
+                                            Background="Transparent" BorderBrush="{Binding ChipBorder}">
+                                        <TextBlock Text="{Binding Chip}" FontSize="12" Foreground="{Binding ChipText}" />
                                     </Border>
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                                ToolTip="{Binding Name}">
@@ -81,7 +75,7 @@
                                         </TextBlock.Style>
                                     </TextBlock>
                                 </DockPanel>
-                                <TextBlock Text="{Binding Line}" Style="{StaticResource Muted}" FontSize="12"
+                                <TextBlock Text="{Binding Line}" Style="{StaticResource Muted}" Margin="0,2,0,0"
                                            TextTrimming="CharacterEllipsis" ToolTip="{Binding Line}" />
                             </StackPanel>
                         </DataTemplate>
@@ -91,13 +85,14 @@
         </Border>
 
         <!-- Die Seite des gewählten Profils. -->
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <!-- Kopf, „Läuft über", „Start" und die Sitzungen sind je eine eigene Karte. -->
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel x:Name="Detail" Visibility="Hidden">
-                <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="20,14,20,14">
+                <Border Style="{StaticResource Card}" Padding="24,20,24,16" Margin="0,0,0,8">
                     <StackPanel>
-                        <TextBlock x:Name="NameText" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" />
+                        <TextBlock x:Name="NameText" Style="{StaticResource PageTitle}" TextWrapping="Wrap" Margin="0,0,0,10" />
                         <WrapPanel x:Name="Chips" />
-                        <WrapPanel Margin="0,6,0,0">
+                        <WrapPanel Margin="0,10,0,0">
                             <Button x:Name="StartButton" Style="{StaticResource Primary}" Content="Neue Sitzung" Click="OnNewSession"
                                     Margin="0,0,8,6" ToolTipService.ShowOnDisabled="True"
                                     AutomationProperties.Name="Neue Sitzung mit diesem Profil" />
@@ -105,49 +100,46 @@
                                     ToolTipService.ShowOnDisabled="True" />
                             <Button x:Name="CopyButton" Content="Kopieren" Click="OnCopy" Margin="0,0,8,6"
                                     ToolTip="Legt ein eigenes Profil mit denselben Angaben an, das du ändern kannst." />
-                            <Button x:Name="RemoveButton" Content="Löschen …" Click="OnRemove" Margin="0,0,8,6"
-                                    ToolTipService.ShowOnDisabled="True" />
+                            <Button x:Name="RemoveButton" Style="{StaticResource Ghost}" Content="Löschen …" Click="OnRemove"
+                                    Margin="0,0,8,6" ToolTipService.ShowOnDisabled="True" />
                         </WrapPanel>
                         <TextBlock x:Name="ReasonText" Foreground="{StaticResource Chip.Netz.Text}" FontSize="12"
                                    TextWrapping="Wrap" Margin="0,2,0,4" Visibility="Collapsed" />
-                        <TextBlock x:Name="WhyText" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
+                        <TextBlock x:Name="WhyText" Style="{StaticResource Muted}" TextWrapping="Wrap"
                                    Margin="0,2,0,0" />
                     </StackPanel>
                 </Border>
 
-                <StackPanel Margin="20,0,20,20">
-                    <TextBlock Text="LÄUFT ÜBER" Style="{StaticResource Heading}" />
-                    <ItemsControl x:Name="RunsOverList" Focusable="False" ItemTemplate="{StaticResource Fact}" />
+                <Border Style="{StaticResource Card}" Padding="24,16,24,10" Margin="0,0,0,8">
+                    <StackPanel>
+                        <TextBlock Text="Läuft über" Style="{StaticResource Heading}" />
+                        <ItemsControl x:Name="RunsOverList" Focusable="False" ItemTemplate="{StaticResource Fact}" />
+                    </StackPanel>
+                </Border>
 
-                    <TextBlock Text="START" Style="{StaticResource Heading}" />
-                    <ItemsControl x:Name="StartList" Focusable="False" ItemTemplate="{StaticResource Fact}" />
+                <Border Style="{StaticResource Card}" Padding="24,16,24,10" Margin="0,0,0,8">
+                    <StackPanel>
+                        <TextBlock Text="Start" Style="{StaticResource Heading}" />
+                        <ItemsControl x:Name="StartList" Focusable="False" ItemTemplate="{StaticResource Fact}" />
+                    </StackPanel>
+                </Border>
 
-                    <TextBlock Text="SITZUNGEN MIT DIESEM PROFIL" Style="{StaticResource Heading}" />
-                    <TextBlock x:Name="NoSessionsText" Style="{StaticResource Muted}" Text="Keine Sitzung mit diesem Profil." />
-                    <ListBox x:Name="SessionList" SelectionChanged="OnSessionSelection" Margin="-8,0,0,0"
-                             AutomationProperties.Name="Sitzungen mit diesem Profil">
-                        <ListBox.ItemContainerStyle>
-                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
-                                <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
-                            </Style>
-                        </ListBox.ItemContainerStyle>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <DockPanel>
-                                    <Border DockPanel.Dock="Left" CornerRadius="9" Padding="8,2" Margin="0,0,10,0"
-                                            Background="{Binding PillBack}" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Pill}" FontSize="11" Foreground="{Binding PillText}" />
-                                    </Border>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" FontSize="11"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </StackPanel>
+                <Border Style="{StaticResource Card}" Padding="14,16,14,10">
+                    <StackPanel>
+                        <TextBlock Text="Sitzungen mit diesem Profil" Style="{StaticResource Heading}" Margin="10,0,0,8" />
+                        <TextBlock x:Name="NoSessionsText" Style="{StaticResource Muted}" Text="Keine Sitzung mit diesem Profil."
+                                   Margin="10,0,0,6" />
+                        <ListBox x:Name="SessionList" SelectionChanged="OnSessionSelection"
+                                 AutomationProperties.Name="Sitzungen mit diesem Profil"
+                                 ItemTemplate="{StaticResource SessionLine}">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                        </ListBox>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </Grid>

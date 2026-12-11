@@ -3,20 +3,31 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
              Loaded="OnLoaded">
-    <Border x:Name="Frame" BorderThickness="0,2,0,0" BorderBrush="Transparent">
+    <!-- Das Terminal ist eine eigene Karte. Das WebView2 bleibt ein eckiges Fenster und lässt sich nicht rund
+         beschneiden; deshalb liegt es mit 8 Pixeln Rand in der Terminalfarbe in der Karte, und über ihm liegt
+         nichts. Die Karte des aktiven Terminals trägt bei geteilter Mitte den Akzent am Rand. -->
+    <Border x:Name="Frame" BorderThickness="1" BorderBrush="{StaticResource BorderBrush}" CornerRadius="10"
+            Background="{StaticResource TerminalBrush}">
         <DockPanel>
-            <Border DockPanel.Dock="Top" Background="{StaticResource SurfaceBrush}"
-                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,7">
+            <Border DockPanel.Dock="Top" Height="44" Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" CornerRadius="9,9,0,0"
+                    Padding="14,0">
                 <DockPanel>
-                    <Border x:Name="Pill" DockPanel.Dock="Right" CornerRadius="9" Padding="9,2"
+                    <Border x:Name="Pill" DockPanel.Dock="Right" CornerRadius="11" Padding="10,2,10,3"
                             VerticalAlignment="Center" Visibility="Collapsed">
-                        <TextBlock x:Name="PillText" FontSize="11" />
+                        <DockPanel>
+                            <Ellipse x:Name="PillDot" DockPanel.Dock="Left" Width="8" Height="8" Margin="0,1,6,0"
+                                     VerticalAlignment="Center" />
+                            <TextBlock x:Name="PillText" FontSize="12" />
+                        </DockPanel>
                     </Border>
-                    <TextBlock x:Name="TitleText" Text="Keine Sitzung" TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBlock x:Name="TitleText" DockPanel.Dock="Left" Text="Keine Sitzung" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock x:Name="FolderText" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" Margin="10,1,12,0" />
                 </DockPanel>
             </Border>
-            <wv2:WebView2 x:Name="Web" />
+            <wv2:WebView2 x:Name="Web" Margin="8,0,8,8" />
         </DockPanel>
     </Border>
 </UserControl>

@@ -32,6 +32,7 @@ public partial class ProfileEditWindow : Window
         Func<ProfileDraft, Task<string?>> submit)
     {
         InitializeComponent();
+        WindowTone.Attach(this);
         _profile = profile;
         _harnesses = harnesses;
         _sources = sources;

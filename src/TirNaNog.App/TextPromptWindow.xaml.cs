@@ -8,6 +8,7 @@ public partial class TextPromptWindow : Window
     public TextPromptWindow(string title, string label, string value)
     {
         InitializeComponent();
+        WindowTone.Attach(this);
         Title = title;
         LabelText.Text = label;
         ValueBox.Text = value;

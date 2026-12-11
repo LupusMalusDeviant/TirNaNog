@@ -9,7 +9,7 @@
         <Popup x:Name="Fly" StaysOpen="False" AllowsTransparency="True" Placement="Bottom" VerticalOffset="4"
                Closed="OnFlyClosed">
             <Border Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="14,12" Width="340" Margin="0,0,14,14"
+                    BorderThickness="1" CornerRadius="10" Padding="16,14" Width="340" Margin="0,0,14,14"
                     PreviewKeyDown="OnFlyKey">
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="14" ShadowDepth="4" Opacity="0.5" Color="{StaticResource ShadowColor}" />

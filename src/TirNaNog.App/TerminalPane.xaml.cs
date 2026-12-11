@@ -38,7 +38,9 @@ public sealed partial class TerminalPane : UserControl, IDisposable
     public TerminalPane()
     {
         InitializeComponent();
-        Web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x0F, 0x13, 0x17);
+        // Derselbe Ton wie die Karte um das Terminal, damit beim Laden nichts aufblitzt.
+        var back = (Color)FindResource("TerminalColor");
+        Web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(back.R, back.G, back.B);
     }
 
     /// <summary>Der Nutzer hat in dieses Terminal geklickt.</summary>
@@ -57,7 +59,7 @@ public sealed partial class TerminalPane : UserControl, IDisposable
 
     /// <summary>Hebt das Terminal hervor, in das die nächste gewählte Sitzung kommt.</summary>
     public void SetActive(bool active, bool show) =>
-        Frame.BorderBrush = active && show ? (Brush)FindResource("AccentBrush") : Brushes.Transparent;
+        Frame.BorderBrush = (Brush)FindResource(active && show ? "AccentBrush" : "BorderBrush");
 
     public void FocusTerminal()
     {
@@ -301,15 +303,18 @@ public sealed partial class TerminalPane : UserControl, IDisposable
         if (session is null)
         {
             TitleText.Text = "Keine Sitzung";
+            FolderText.Text = string.Empty;
             Pill.Visibility = Visibility.Collapsed;
             return;
         }
 
         TitleText.Text = session.Title;
+        FolderText.Text = Path.GetFileName(Path.TrimEndingDirectorySeparator(session.Cwd));
+        FolderText.ToolTip = session.Cwd;
         PillText.Text = Labels.StateWithDetail(session);
         var tone = Labels.ToneOf(session.State);
         Pill.Background = (Brush)FindResource($"Pill.{tone}.Back");
-        PillText.Foreground = (Brush)FindResource($"Pill.{tone}.Text");
+        PillText.Foreground = PillDot.Fill = (Brush)FindResource($"Pill.{tone}.Text");
         Pill.Visibility = Visibility.Visible;
     }
 

@@ -12,6 +12,15 @@ public sealed record ProfileChoice(string Id, string Name, string Note, bool Sta
 {
     /// <summary>Wie ein Vorleseprogramm die Zeile nennt.</summary>
     public string Spoken => $"{Name}, {Note}";
+
+    /// <summary>Die Marke rechts in der Zeile: worüber das Profil läuft. Leer bei einem nicht startbaren.</summary>
+    public string? Chip { get; init; }
+
+    public System.Windows.Media.Brush? ChipText { get; init; }
+
+    public System.Windows.Media.Brush? ChipBorder { get; init; }
+
+    public bool HasChip => Chip is not null;
 }
 
 /// <summary>Das Projekt, in dem die Sitzung starten soll, und wo darin.</summary>
@@ -32,6 +41,7 @@ public partial class NewSessionWindow : Window
     public NewSessionWindow(IReadOnlyList<Profile> profiles, string folder, ProjectPlace? place = null, string? preferred = null)
     {
         InitializeComponent();
+        WindowTone.Attach(this);
         _place = place;
         var choices = profiles
             .Select(p => new ProfileChoice(
@@ -45,7 +55,19 @@ public partial class NewSessionWindow : Window
                         _ => "läuft lokal",
                     }
                     : p.Reason ?? "nicht startbar",
-                p.Startable))
+                p.Startable)
+            {
+                Chip = p.Startable
+                    ? p.Billing switch
+                    {
+                        Billing.Subscription => "Abo",
+                        Billing.Remote => "Netz",
+                        _ => "lokal",
+                    }
+                    : null,
+                ChipText = (System.Windows.Media.Brush)FindResource($"Chip.{ProfileText.BillingKey(p.Billing)}.Text"),
+                ChipBorder = (System.Windows.Media.Brush)FindResource($"Chip.{ProfileText.BillingKey(p.Billing)}.Border"),
+            })
             .ToList();
         ProfileList.ItemsSource = choices;
         ProfileList.SelectedItem = choices.FirstOrDefault(c => c.Startable && c.Id == preferred)

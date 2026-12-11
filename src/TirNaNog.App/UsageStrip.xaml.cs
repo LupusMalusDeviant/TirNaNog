@@ -244,7 +244,7 @@ public partial class UsageStrip : UserControl
         AutomationProperties.SetName(FlyBody, $"Verbrauch {detail.Title}");
 
         FlyBody.Children.Add(Line(
-            new TextBlock { Text = detail.Title, FontSize = 14, FontWeight = FontWeights.SemiBold },
+            new TextBlock { Text = detail.Title, Style = (Style)FindResource("Title") },
             detail.Plan));
         FlyBody.Children.Add(new TextBlock
         {

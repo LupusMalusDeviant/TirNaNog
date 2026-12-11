@@ -4,20 +4,20 @@
              FontFamily="Segoe UI">
     <!-- Unter der Mindesthöhe rollt die ganze Ansicht, statt dass der MCP-Teil die Skill-Tabelle verdrängt. -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <DockPanel MinHeight="640"
+        <DockPanel MinHeight="700"
                    Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
             <!-- Kopf: woher, wohin, wer liest – und was gegen das Schreiben spricht. -->
-            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="20,14,20,12">
+            <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="24,12,24,12" Margin="0,0,0,8">
                 <StackPanel>
                     <DockPanel>
                         <Button x:Name="ReloadButton" DockPanel.Dock="Right" Content="Neu lesen" Click="OnReload"
                                 VerticalAlignment="Center" IsEnabled="False"
                                 ToolTip="Liest Quelle und Ziel neu und vergleicht. Geschrieben wird dabei nichts." />
-                        <TextBlock Text="Abgleich · Skills" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="Abgleich · Skills" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
                     </DockPanel>
-                    <TextBlock x:Name="WhereText" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
-                               FontFamily="Cascadia Mono, Consolas" Margin="0,4,0,0" />
-                    <TextBlock x:Name="ReadersText" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    <TextBlock x:Name="WhereText" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                               FontFamily="Cascadia Mono, Consolas" Margin="0,6,0,0" />
+                    <TextBlock x:Name="ReadersText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" />
                     <TextBlock x:Name="ProblemText" Foreground="{StaticResource Pill.Failed.Text}" TextWrapping="Wrap"
                                Margin="0,8,0,0" Visibility="Collapsed" />
                 </StackPanel>
@@ -26,17 +26,18 @@
             <!-- MCP-Teil (gewählte Variante A): unter den Skills auf derselben Seite. Je CLI Stand, andere Einträge und
                  Hinweis; die gewählte Zeile zeigt die Befehlszeile und was sich damit tun lässt. Steht im Dokument vor
                  der Plan-Leiste, damit er unter ihr andockt. -->
-            <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,12,20,14">
+            <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Padding="24,12,24,8" Margin="0,8,0,0">
                 <StackPanel>
                     <DockPanel>
-                        <Button x:Name="McpReloadButton" DockPanel.Dock="Right" Content="Neu lesen" Click="OnMcpReload"
+                        <Button x:Name="McpReloadButton" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="Neu lesen"
+                                Click="OnMcpReload"
                                 VerticalAlignment="Center" IsEnabled="False" ToolTipService.ShowOnDisabled="True"
                                 AutomationProperties.Name="MCP neu lesen" />
-                        <TextBlock Text="MCP-Eintrag" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="MCP-Eintrag" Style="{StaticResource Title}" VerticalAlignment="Center" />
                     </DockPanel>
-                    <TextBlock x:Name="McpTargetText" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
+                    <TextBlock x:Name="McpTargetText" Style="{StaticResource Muted}" TextWrapping="Wrap"
                                FontFamily="Cascadia Mono, Consolas" Margin="0,4,0,0" />
-                    <TextBlock x:Name="McpSummaryText" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,6"
+                    <TextBlock x:Name="McpSummaryText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,6"
                                AutomationProperties.LiveSetting="Polite" />
                     <ListBox x:Name="McpList" SelectionChanged="OnMcpSelection" AutomationProperties.Name="MCP-Eintrag je CLI"
                              KeyboardNavigation.TabNavigation="Continue" ItemContainerStyle="{StaticResource SkillRow}"
@@ -53,14 +54,14 @@
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center" Margin="0,0,12,0"
                                                    TextTrimming="CharacterEllipsis" />
-                                        <Border Grid.Column="1" CornerRadius="9" Padding="8,2" HorizontalAlignment="Left"
+                                        <Border Grid.Column="1" CornerRadius="11" Padding="10,2,10,3" HorizontalAlignment="Left"
                                                 VerticalAlignment="Center" Background="{Binding PillBack}">
-                                            <TextBlock Text="{Binding State}" FontSize="11" Foreground="{Binding PillText}" />
+                                            <TextBlock Text="{Binding State}" FontSize="12" Foreground="{Binding PillText}" />
                                         </Border>
-                                        <TextBlock Grid.Column="2" Text="{Binding OthersText}" Style="{StaticResource Muted}" FontSize="12"
+                                        <TextBlock Grid.Column="2" Text="{Binding OthersText}" Style="{StaticResource Muted}"
                                                    VerticalAlignment="Center" Margin="0,0,12,0" TextTrimming="CharacterEllipsis"
                                                    ToolTip="{Binding OthersTip}" />
-                                        <TextBlock Grid.Column="3" Text="{Binding Note}" Style="{StaticResource Muted}" FontSize="12"
+                                        <TextBlock Grid.Column="3" Text="{Binding Note}" Style="{StaticResource Muted}"
                                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Note}" />
                                     </Grid>
                                     <Border Visibility="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Converter={StaticResource Shown}}">
@@ -74,9 +75,9 @@
                                                         ToolTip="Legt die Befehlszeile in die Zwischenablage. Ausführen musst du sie selbst." />
                                             </StackPanel>
                                             <StackPanel>
-                                                <TextBlock Text="{Binding Caption}" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,3" />
-                                                <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}"
-                                                        BorderThickness="1" CornerRadius="4" Padding="8,4">
+                                                <TextBlock Text="{Binding Caption}" Style="{StaticResource Muted}" Margin="0,0,0,3" />
+                                                <Border Background="{StaticResource WindowBrush}" BorderBrush="{StaticResource BorderBrush}"
+                                                        BorderThickness="1" CornerRadius="6" Padding="8,5">
                                                     <TextBlock Text="{Binding Command}" FontFamily="Cascadia Mono, Consolas" FontSize="12"
                                                                TextWrapping="Wrap" />
                                                 </Border>
@@ -89,7 +90,7 @@
                                                     Margin="10,0,0,0"
                                                     ToolTip="Entfernt nach deinem Ja den Eintrag über den eigenen Befehl der CLI. Andere Einträge bleiben." />
                                             <TextBlock Text="Der Eintrag steht. Hier gibt es nichts zu tun." Style="{StaticResource Muted}"
-                                                       FontSize="12" VerticalAlignment="Center" />
+                                                       VerticalAlignment="Center" />
                                         </DockPanel>
                                     </Border>
                                 </StackPanel>
@@ -99,9 +100,12 @@
                 </StackPanel>
             </Border>
 
+            <!-- Die Karte der Skills: Filter, Tabelle und unten die Plan-Leiste. -->
+            <Border Style="{StaticResource Card}" Padding="0">
+            <DockPanel>
             <!-- Plan-Leiste: was ein Schreiben täte, und der eine Knopf, der es nach Rückfrage tut. -->
-            <Border DockPanel.Dock="Bottom" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}"
-                    BorderThickness="0,1,0,0" Padding="20,10">
+            <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}"
+                    BorderThickness="0,1,0,0" Padding="24,12">
                 <DockPanel>
                     <Button x:Name="WriteButton" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Schreiben …"
                             Click="OnWrite" IsEnabled="False" Margin="12,0,0,0" ToolTipService.ShowOnDisabled="True" />
@@ -110,8 +114,8 @@
                 </DockPanel>
             </Border>
 
-            <DockPanel Margin="20,12,20,0">
-                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <DockPanel Margin="16,12,16,0">
+                <WrapPanel DockPanel.Dock="Top" Margin="8,0,0,6">
                     <RadioButton x:Name="AllChip" Style="{StaticResource FilterChip}" GroupName="SkillFilter" IsChecked="True"
                                  Checked="OnFilter" />
                     <RadioButton x:Name="WriteChip" Style="{StaticResource FilterChip}" GroupName="SkillFilter" Checked="OnFilter" />
@@ -120,7 +124,7 @@
                 </WrapPanel>
 
                 <!-- Die Spalten stehen in Kopf und Zeilen gleich; nur die letzte teilt sich den Rest. -->
-                <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,0,8,4">
+                <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,0,8,6">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="230" />
@@ -128,10 +132,10 @@
                             <ColumnDefinition Width="90" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="Skill" Style="{StaticResource Muted}" FontSize="12" />
-                        <TextBlock Grid.Column="1" Text="Stand" Style="{StaticResource Muted}" FontSize="12" />
-                        <TextBlock Grid.Column="2" Text="Aktion" Style="{StaticResource Muted}" FontSize="12" />
-                        <TextBlock Grid.Column="3" Text="Hinweise" Style="{StaticResource Muted}" FontSize="12" />
+                        <TextBlock Grid.Column="0" Text="Skill" Style="{StaticResource Muted}" />
+                        <TextBlock Grid.Column="1" Text="Stand" Style="{StaticResource Muted}" />
+                        <TextBlock Grid.Column="2" Text="Aktion" Style="{StaticResource Muted}" />
+                        <TextBlock Grid.Column="3" Text="Hinweise" Style="{StaticResource Muted}" />
                     </Grid>
                 </Border>
 
@@ -150,9 +154,9 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center" Margin="0,0,12,0"
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                                    <Border Grid.Column="1" CornerRadius="9" Padding="8,2" HorizontalAlignment="Left"
+                                    <Border Grid.Column="1" CornerRadius="11" Padding="10,2,10,3" HorizontalAlignment="Left"
                                             VerticalAlignment="Center" Background="{Binding PillBack}">
-                                        <TextBlock Text="{Binding State}" FontSize="11" Foreground="{Binding PillText}" />
+                                        <TextBlock Text="{Binding State}" FontSize="12" Foreground="{Binding PillText}" />
                                     </Border>
                                     <TextBlock Grid.Column="2" Text="{Binding Action}" VerticalAlignment="Center" />
                                     <TextBlock Grid.Column="3" Text="{Binding Note}" Foreground="{Binding NoteBrush}" FontSize="12"
@@ -174,6 +178,8 @@
                                Visibility="Collapsed" />
                 </Grid>
             </DockPanel>
+            </DockPanel>
+            </Border>
         </DockPanel>
     </ScrollViewer>
 </UserControl>

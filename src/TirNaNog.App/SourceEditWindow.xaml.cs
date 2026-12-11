@@ -25,6 +25,7 @@ public partial class SourceEditWindow : Window
     public SourceEditWindow(ModelSource? source, Func<SourceDraft, Task<string?>> submit)
     {
         InitializeComponent();
+        WindowTone.Attach(this);
         _source = source;
         _submit = submit;
 

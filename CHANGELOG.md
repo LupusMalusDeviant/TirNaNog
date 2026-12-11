@@ -152,6 +152,15 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   zeigt das statt des heutigen Stands ihres Profils, auch im Kontext der Sitzung.
 - Oberfläche: Profile kommen und gehen mit den Mitteilungen des Dienstes; bisher wurden sie einmal beim
   Verbinden geholt.
+- Oberfläche im Entwurf „Ruhige Karten" (gewählte Richtung A): Liste, Terminal und Kontext sind drei
+  abgerundete Karten auf dunklerem Fenstergrund, ebenso Kopf und Abschnitte in Projekten, Profilen, Quellen
+  und Abgleich. Neue Palette (neutrales Grau, helles Blau als Akzent), Schrift in vier Größen (12, 14, 16,
+  22), Knöpfe 32 hoch, Marken als Pillen. Der Zustand steht in der Liste als Punkt mit Wort, eine Sperre im
+  Kontext als getönte Fläche, die Angaben zur Sitzung als Raster. Der Dialog „Neue Sitzung" zeigt je Profil
+  einen Wahlpunkt und rechts, worüber es läuft. Das Terminal trägt dieselben Töne (`web/terminal.css`,
+  `web/terminal.js`); alle Farben der Oberfläche stehen weiter in `Theme.xaml`.
+- Oberfläche: die Titelleiste des Systems trägt die Farbe des Fensters (`WindowTone`, über
+  `DwmSetWindowAttribute`). Eine eigene Titelleiste mit Kopf darin ist nicht gebaut.
 
 ### Behoben
 

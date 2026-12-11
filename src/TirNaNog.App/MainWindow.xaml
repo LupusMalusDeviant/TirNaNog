@@ -4,186 +4,300 @@
         xmlns:local="clr-namespace:TirNaNog.App"
         Title="Tír na nÓg" Width="1320" Height="820" MinWidth="940" MinHeight="540"
         Background="{StaticResource WindowBrush}" FontFamily="Segoe UI"
-        Loaded="OnLoaded" Closed="OnClosed" Activated="OnActivated">
+        Loaded="OnLoaded" Closed="OnClosed" Activated="OnActivated" SizeChanged="OnWindowSized">
     <DockPanel>
 
-        <!-- Kopf: Name, Stand des Dienstes, die zwei Handgriffe, die immer gelten. -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="SplitButton" Content="Mitte teilen" Click="OnSplit" Margin="0,0,8,0" />
-                    <Button x:Name="NewButton" Style="{StaticResource Primary}" Content="Neue Sitzung"
-                            Click="OnNewSession" IsEnabled="False" />
-                </StackPanel>
-                <TextBlock Text="Tír na nÓg" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <TextBlock x:Name="ServiceText" Style="{StaticResource Muted}" Margin="14,0,0,0"
-                           VerticalAlignment="Center" Text="verbinde mit dem Dienst …" />
-                <!-- Verbrauch je Abo (gewählte Variante A): in jeder Ansicht sichtbar, Einzelheiten auf Klick. -->
-                <local:UsageStrip x:Name="UsageView" Margin="8,0,12,0" VerticalAlignment="Center"
-                                  HorizontalAlignment="Left" />
-            </DockPanel>
-        </Border>
+        <!-- Kopf: Name, Stand des Dienstes, Verbrauch und die zwei Handgriffe, die immer gelten. Er liegt ohne
+             eigene Fläche auf dem Fenster und schließt so an die gefärbte Titelleiste an. -->
+        <DockPanel DockPanel.Dock="Top" Height="48" Margin="16,0,8,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="SplitButton" Click="OnSplit" Margin="0,0,8,0" AutomationProperties.Name="Mitte teilen">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Width="16" Height="16" StrokeThickness="1.2" StrokeLineJoin="Round"
+                              Data="M1.5,2.5 H14.5 V13.5 H1.5 Z M8,2.5 V13.5" VerticalAlignment="Center"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        <TextBlock x:Name="SplitLabel" Text="Mitte teilen" Margin="8,0,0,0" VerticalAlignment="Center"
+                                   FontSize="13" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="NewButton" Style="{StaticResource Primary}" Click="OnNewSession" IsEnabled="False"
+                        AutomationProperties.Name="Neue Sitzung">
+                    <!-- Im Knopf erklärte Texte bekommen ihre Farbe nicht von selbst vom Knopf: der Stil der
+                         Anwendung für TextBlock ginge vor. Deshalb steht sie hier ausdrücklich. -->
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"
+                                   FontWeight="Normal" VerticalAlignment="Center"
+                                   Foreground="{StaticResource OnAccentBrush}" />
+                        <TextBlock Text="Neue Sitzung" Margin="8,0,0,0" VerticalAlignment="Center" FontSize="13"
+                                   Foreground="{StaticResource OnAccentBrush}" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <TextBlock Text="Tír na nÓg" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <!-- Der Punkt sagt, ob der Dienst antwortet: grün verbunden, rot getrennt, grau beim Verbinden. -->
+            <Ellipse x:Name="ServiceDot" Width="8" Height="8" Margin="14,1,6,0" VerticalAlignment="Center"
+                     Fill="{StaticResource MutedBrush}" />
+            <TextBlock x:Name="ServiceText" Style="{StaticResource Muted}" VerticalAlignment="Center"
+                       Text="verbinde mit dem Dienst …" />
+            <!-- Verbrauch je Abo (gewählte Variante A): in jeder Ansicht sichtbar, Einzelheiten auf Klick. -->
+            <local:UsageStrip x:Name="UsageView" Margin="8,0,12,0" VerticalAlignment="Center"
+                              HorizontalAlignment="Left" />
+        </DockPanel>
 
         <!-- Hinweise des Dienstes und Fehler: unten, ohne die Arbeit zu verdecken. -->
-        <Border x:Name="NoticeBar" DockPanel.Dock="Bottom" Visibility="Collapsed"
+        <Border x:Name="NoticeBar" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="8,0,8,8"
                 Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource BorderBrush}"
-                BorderThickness="0,1,0,0" Padding="14,7">
+                BorderThickness="1" CornerRadius="8" Padding="14,8,8,8">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Schließen" Click="OnDismissNotice" Margin="8,0,0,0" />
+                <Button DockPanel.Dock="Right" Content="Schließen" Style="{StaticResource Small}" Click="OnDismissNotice"
+                        Margin="8,0,0,0" VerticalAlignment="Center" />
                 <Button x:Name="ReconnectButton" DockPanel.Dock="Right" Content="Neu verbinden"
-                        Click="OnReconnect" Visibility="Collapsed" Margin="8,0,0,0" />
-                <TextBlock x:Name="NoticeText" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        Style="{StaticResource Small}" Click="OnReconnect" Visibility="Collapsed" Margin="8,0,0,0"
+                        VerticalAlignment="Center" />
+                <TextBlock x:Name="NoticeText" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13" />
             </DockPanel>
         </Border>
 
         <!-- Leiste links: wechselt zwischen den Ansichten (gewählte Variante B). -->
-        <Border DockPanel.Dock="Left" Width="68" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
-            <StackPanel Margin="0,6,0,0">
-                <RadioButton x:Name="SessionsTab" Style="{StaticResource Rail}" GroupName="View" Content="Sitzungen"
-                             Tag="&#xE756;" IsChecked="True" Checked="OnViewChanged"
-                             AutomationProperties.Name="Ansicht Sitzungen" />
-                <RadioButton x:Name="ProjectsTab" Style="{StaticResource Rail}" GroupName="View" Content="Projekte"
-                             Tag="&#xE8B7;" Checked="OnViewChanged"
-                             AutomationProperties.Name="Ansicht Projekte" />
-                <RadioButton x:Name="ProfilesTab" Style="{StaticResource Rail}" GroupName="View" Content="Profile"
-                             Tag="&#xEA86;" Checked="OnViewChanged"
-                             AutomationProperties.Name="Ansicht Profile" />
-                <RadioButton x:Name="SourcesTab" Style="{StaticResource Rail}" GroupName="View" Content="Quellen"
-                             Tag="&#xE950;" Checked="OnViewChanged"
-                             AutomationProperties.Name="Ansicht Quellen" />
-                <RadioButton x:Name="SyncTab" Style="{StaticResource Rail}" GroupName="View" Content="Abgleich"
-                             Tag="&#xE895;" Checked="OnViewChanged"
-                             AutomationProperties.Name="Ansicht Abgleich" />
-            </StackPanel>
-        </Border>
+        <StackPanel DockPanel.Dock="Left" Width="60" Margin="4,0,0,0">
+            <RadioButton x:Name="SessionsTab" Style="{StaticResource Rail}" GroupName="View" Content="Sitzungen"
+                         Tag="&#xE756;" IsChecked="True" Checked="OnViewChanged"
+                         AutomationProperties.Name="Ansicht Sitzungen" />
+            <RadioButton x:Name="ProjectsTab" Style="{StaticResource Rail}" GroupName="View" Content="Projekte"
+                         Tag="&#xE8B7;" Checked="OnViewChanged"
+                         AutomationProperties.Name="Ansicht Projekte" />
+            <RadioButton x:Name="ProfilesTab" Style="{StaticResource Rail}" GroupName="View" Content="Profile"
+                         Tag="&#xEA86;" Checked="OnViewChanged"
+                         AutomationProperties.Name="Ansicht Profile" />
+            <RadioButton x:Name="SourcesTab" Style="{StaticResource Rail}" GroupName="View" Content="Quellen"
+                         Tag="&#xE950;" Checked="OnViewChanged"
+                         AutomationProperties.Name="Ansicht Quellen" />
+            <RadioButton x:Name="SyncTab" Style="{StaticResource Rail}" GroupName="View" Content="Abgleich"
+                         Tag="&#xE895;" Checked="OnViewChanged"
+                         AutomationProperties.Name="Ansicht Abgleich" />
+        </StackPanel>
 
-        <Grid>
+        <Grid Margin="8,0,8,8">
             <local:ProjectsPane x:Name="ProjectsView" Visibility="Collapsed" />
             <local:ProfilesPane x:Name="ProfilesView" Visibility="Collapsed" />
             <local:SourcesPane x:Name="SourcesView" Visibility="Collapsed" />
             <local:SyncPane x:Name="SyncView" Visibility="Collapsed" />
 
+        <!-- Drei Karten mit 8 Pixeln Abstand. Liste und Kontext wachsen bis 300 und geben bei schmalem Fenster
+             zuerst nach; das Terminal bekommt den Rest. -->
         <Grid x:Name="SessionsView">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="280" MinWidth="200" />
-                <ColumnDefinition Width="*" MinWidth="320" />
-                <ColumnDefinition Width="260" MinWidth="200" />
+                <ColumnDefinition Width="300*" MinWidth="200" MaxWidth="300" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="620*" MinWidth="320" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="300*" MinWidth="200" MaxWidth="300" />
             </Grid.ColumnDefinitions>
 
             <!-- Posteingang: nach Dringlichkeit, nicht nach Alter. -->
-            <Border Grid.Column="0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0" Padding="8,2,8,8">
-                <Grid>
-                    <ListBox x:Name="InboxList" SelectionChanged="OnInboxSelection"
-                             AutomationProperties.Name="Sitzungen">
-                        <ListBox.ItemContainerStyle>
-                            <!-- Vorleseprogramme nennen die Zeile beim Titel und Zustand, nicht beim Typnamen. -->
-                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
-                                <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
-                            </Style>
-                        </ListBox.ItemContainerStyle>
-                        <ListBox.GroupStyle>
-                            <GroupStyle>
-                                <GroupStyle.HeaderTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Caption}" Margin="8,12,0,4" />
-                                    </DataTemplate>
-                                </GroupStyle.HeaderTemplate>
-                            </GroupStyle>
-                        </ListBox.GroupStyle>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <DockPanel>
-                                    <Border DockPanel.Dock="Right" CornerRadius="9" Padding="8,2" Margin="8,0,0,0"
-                                            Background="{Binding PillBack}" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Pill}" FontSize="11" Foreground="{Binding PillText}" />
-                                    </Border>
+            <Border Grid.Column="0" Style="{StaticResource Card}" Padding="8">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="10,6,10,0">
+                        <TextBlock x:Name="InboxCount" DockPanel.Dock="Right" Style="{StaticResource Muted}"
+                                   VerticalAlignment="Bottom" Margin="0,0,0,3" />
+                        <TextBlock Text="Sitzungen" Style="{StaticResource Title}" />
+                    </DockPanel>
+                    <Grid>
+                        <ListBox x:Name="InboxList" SelectionChanged="OnInboxSelection"
+                                 AutomationProperties.Name="Sitzungen">
+                            <ListBox.ItemContainerStyle>
+                                <!-- Vorleseprogramme nennen die Zeile beim Titel und Zustand, nicht beim Typnamen. -->
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.GroupStyle>
+                                <GroupStyle>
+                                    <GroupStyle.HeaderTemplate>
+                                        <!-- Die Gruppe, die den Nutzer braucht, trägt Bernstein und ihre Zahl; der
+                                             Name kommt aus Inbox.Title. -->
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="10,12,0,4">
+                                                <TextBlock x:Name="GroupName" Text="{Binding Name}"
+                                                           Style="{StaticResource Caption}" Margin="0" />
+                                                <Border x:Name="GroupCount" Visibility="Collapsed" CornerRadius="9"
+                                                        Padding="7,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                        Background="{StaticResource Pill.Blocked.Back}">
+                                                    <TextBlock Text="{Binding ItemCount}" FontSize="12" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource Pill.Blocked.Text}" />
+                                                </Border>
+                                            </StackPanel>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Name}" Value="Braucht dich">
+                                                    <Setter TargetName="GroupName" Property="Foreground"
+                                                            Value="{StaticResource Pill.Blocked.Text}" />
+                                                    <Setter TargetName="GroupCount" Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </GroupStyle.HeaderTemplate>
+                                </GroupStyle>
+                            </ListBox.GroupStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
                                     <StackPanel>
-                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" FontSize="11"
-                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <!-- Der Zustand steht als Punkt und Wort vor Profil und Ordner. -->
+                                        <DockPanel Margin="0,2,0,0">
+                                            <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,1,6,0"
+                                                     VerticalAlignment="Center" Fill="{Binding PillText}" />
+                                            <TextBlock Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding Pill, Mode=OneWay}" Foreground="{Binding PillText}" /><Run Text=" · " /><Run Text="{Binding Subtitle, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </DockPanel>
                                         <!-- Sperrt eine Hausregel, steht hier welche (Vertrag 0007); der ganze Text im Tooltip. -->
-                                        <TextBlock Visibility="{Binding GateShown}" Foreground="{Binding GateText}" FontSize="11"
-                                                   Margin="0,1,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Gate}"
+                                        <TextBlock Visibility="{Binding GateShown}" Foreground="{Binding GateText}" FontSize="12"
+                                                   Margin="0,2,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Gate}"
                                                    AutomationProperties.Name="{Binding Gate}">
-                                            <Run FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
+                                            <Run FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"
                                                  BaselineAlignment="Center" Text="&#xE72E;" /><Run Text=" " /><Run Text="{Binding Gate, Mode=OneWay}" />
                                         </TextBlock>
                                     </StackPanel>
-                                </DockPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                    <TextBlock x:Name="EmptyText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="8,14,8,0"
-                               Text="Noch keine Sitzung. Mit „Neue Sitzung&quot; startet eine CLI in einem Ordner deiner Wahl."
-                               Visibility="Collapsed" />
-                </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="EmptyText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="10,14,10,0"
+                                   Text="Noch keine Sitzung. Mit „Neue Sitzung&quot; startet eine CLI in einem Ordner deiner Wahl."
+                                   Visibility="Collapsed" />
+                    </Grid>
+                </DockPanel>
             </Border>
 
-            <!-- Mitte: ein Terminal, auf Wunsch zwei nebeneinander. -->
-            <Grid Grid.Column="1" x:Name="PaneHost" />
+            <!-- Mitte: ein Terminal, auf Wunsch zwei nebeneinander; jedes ist seine eigene Karte. -->
+            <Grid Grid.Column="2" x:Name="PaneHost" />
 
             <!-- Kontext der gewählten Sitzung. -->
-            <Border Grid.Column="2" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0" Padding="14,2,0,10">
+            <Border Grid.Column="4" Style="{StaticResource Card}" Padding="0" SizeChanged="OnContextSized">
                 <!--
                     Mit Sperren wird der Kontext länger als ein niedriges Fenster; dann rollt er, statt Knöpfe
-                    abzuschneiden. Der rechte Rand liegt am Inhalt, damit der Rollbalken am Spaltenrand steht.
+                    abzuschneiden. Ist Platz, stehen die Handgriffe am unteren Rand der Karte.
                 -->
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                <StackPanel x:Name="ContextPanel" Visibility="Hidden" Margin="0,0,14,0">
-                    <TextBlock Text="Sitzung" Style="{StaticResource Caption}" />
-                    <TextBlock x:Name="ContextTitle" TextWrapping="Wrap" FontWeight="SemiBold" />
-                    <TextBlock Text="Zustand" Style="{StaticResource Caption}" />
-                    <TextBlock x:Name="ContextState" TextWrapping="Wrap" />
-                    <TextBlock x:Name="ContextSince" Style="{StaticResource Muted}" TextWrapping="Wrap" />
-                    <!-- Hausregeln, die in der Sitzung sperren (Vertrag 0007). Der Hub zeigt sie nur. -->
-                    <TextBlock x:Name="ContextGatesCaption" Text="Gate" Style="{StaticResource Caption}" />
-                    <ItemsControl x:Name="ContextGates" Focusable="False" AutomationProperties.Name="Gates, die sperren">
-                        <ItemsControl.ItemContainerStyle>
-                            <!-- Vorleseprogramme nennen die Sperre bei Gate, Antwort und Grund, nicht beim Typnamen. -->
-                            <Style TargetType="ContentPresenter">
-                                <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
-                            </Style>
-                        </ItemsControl.ItemContainerStyle>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="0,0,0,10">
-                                    <TextBlock FontWeight="SemiBold" Foreground="{Binding Text}" TextWrapping="Wrap"
-                                               AutomationProperties.Name="{Binding Gate}">
-                                        <Run FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" FontWeight="Normal"
-                                             BaselineAlignment="Center" Text="&#xE72E;" /><Run Text=" " /><Run Text="{Binding Gate, Mode=OneWay}" />
-                                    </TextBlock>
-                                    <TextBlock Text="{Binding Line}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                                    <TextBlock Text="{Binding Subject}" Visibility="{Binding SubjectShown}" TextWrapping="Wrap"
-                                               Margin="0,4,0,0" FontFamily="Cascadia Mono, Consolas" FontSize="11"
-                                               Foreground="{StaticResource MutedBrush}" />
-                                    <Button Content="Erledigt" Style="{StaticResource Small}" HorizontalAlignment="Left"
-                                            Margin="0,8,0,0" Tag="{Binding Gate}" Click="OnClearGate"
-                                            AutomationProperties.Name="{Binding ClearSpoken}"
-                                            ToolTip="Nimmt die Sperre aus der Anzeige. Am Gate ändert das nichts: der nächste Versuch wird wieder geprüft." />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="Profil" Style="{StaticResource Caption}" />
-                    <TextBlock x:Name="ContextProfile" TextWrapping="Wrap" />
-                    <TextBlock x:Name="ContextProjectCaption" Text="Projekt" Style="{StaticResource Caption}" />
-                    <TextBlock x:Name="ContextProject" TextWrapping="Wrap" />
-                    <TextBlock Text="Ordner" Style="{StaticResource Caption}" />
-                    <TextBlock x:Name="ContextFolder" TextWrapping="Wrap" />
-                    <TextBlock Text="Kennung" Style="{StaticResource Caption}" />
-                    <TextBox x:Name="ContextId" IsReadOnly="True" BorderThickness="0" Padding="0"
-                             Background="Transparent" FontFamily="Cascadia Mono, Consolas" FontSize="11"
-                             Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
-                    <StackPanel Margin="0,18,0,0">
-                        <Button x:Name="StopButton" Content="Beenden" Click="OnStop" Margin="0,0,0,6"
-                                ToolTip="Sendet Strg+C und wartet fünf Sekunden, dann wird die Sitzung beendet." />
-                        <Button x:Name="KillButton" Content="Sofort beenden" Click="OnKill" Margin="0,0,0,6" />
-                        <Button x:Name="ResumeButton" Content="Fortsetzen" Click="OnResume" Margin="0,0,0,6" />
+                <ScrollViewer x:Name="ContextScroll" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled" Focusable="False" Padding="16">
+                <Grid x:Name="ContextPanel" Visibility="Hidden"
+                      MinHeight="{Binding ViewportHeight, ElementName=ContextScroll}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0">
+                        <TextBlock Text="Sitzung" Style="{StaticResource Muted}" />
+                        <TextBlock x:Name="ContextTitle" Style="{StaticResource Title}" TextWrapping="Wrap" />
+                        <Border x:Name="ContextPill" CornerRadius="11" Padding="10,2,10,3" Margin="0,8,0,0"
+                                HorizontalAlignment="Left">
+                            <DockPanel>
+                                <Ellipse x:Name="ContextDot" DockPanel.Dock="Left" Width="8" Height="8" Margin="0,1,6,0"
+                                         VerticalAlignment="Center" />
+                                <TextBlock x:Name="ContextState" FontSize="12" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </Border>
+                        <TextBlock x:Name="ContextSince" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+                        <!-- Hausregeln, die in der Sitzung sperren (Vertrag 0007). Der Hub zeigt sie nur. -->
+                        <TextBlock x:Name="ContextGatesCaption" Text="Gate" Style="{StaticResource Caption}" Margin="0,16,0,6" />
+                        <ItemsControl x:Name="ContextGates" Focusable="False" AutomationProperties.Name="Gates, die sperren">
+                            <ItemsControl.ItemContainerStyle>
+                                <!-- Vorleseprogramme nennen die Sperre bei Gate, Antwort und Grund, nicht beim Typnamen. -->
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <!-- Eine getönte Fläche je Sperre: rot abgewiesen, gelb „fragt nach". -->
+                                    <Border Background="{Binding Back}" BorderBrush="{Binding Edge}" BorderThickness="1"
+                                            CornerRadius="8" Padding="12" Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <TextBlock x:Name="AnswerText" DockPanel.Dock="Right" Text="{Binding Answer}" FontSize="12"
+                                                           Foreground="{Binding Text}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                <TextBlock FontWeight="SemiBold" Foreground="{Binding Text}"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Gate}"
+                                                           AutomationProperties.Name="{Binding Gate}">
+                                                    <Run FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" FontWeight="Normal"
+                                                         BaselineAlignment="Center" Text="&#xE72E;" /><Run Text=" " /><Run Text="{Binding Gate, Mode=OneWay}" />
+                                                </TextBlock>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Meta}" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                                       Margin="0,4,0,0" />
+                                            <TextBlock Text="{Binding Reason}" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                            <Border Visibility="{Binding SubjectShown}" Background="{StaticResource WindowBrush}"
+                                                    CornerRadius="4" Padding="8,4" Margin="0,8,0,0">
+                                                <TextBlock Text="{Binding Subject}" TextWrapping="Wrap"
+                                                           FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                                                           Foreground="{StaticResource MutedBrush}" />
+                                            </Border>
+                                            <Button Content="Erledigt" Style="{StaticResource Small}" HorizontalAlignment="Left"
+                                                    Margin="0,10,0,0" Tag="{Binding Gate}" Click="OnClearGate"
+                                                    AutomationProperties.Name="{Binding ClearSpoken}"
+                                                    ToolTip="Nimmt die Sperre aus der Anzeige. Am Gate ändert das nichts: der nächste Versuch wird wieder geprüft." />
+                                        </StackPanel>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <!-- In der schmalen Karte hat die Antwort neben dem Namen keinen Platz: sie rückt darunter. -->
+                                        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                     Value="schmal">
+                                            <Setter TargetName="AnswerText" Property="DockPanel.Dock" Value="Bottom" />
+                                            <Setter TargetName="AnswerText" Property="Margin" Value="0,2,0,0" />
+                                            <Setter TargetName="AnswerText" Property="HorizontalAlignment" Value="Left" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Die Angaben zur Sitzung als Raster: links das Stichwort, rechts der Wert. -->
+                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Margin="0,16,0,0"
+                                Padding="0,16,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" MinWidth="64" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Text="Profil" Style="{StaticResource Muted}" FontSize="13" Margin="0,0,12,8" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" x:Name="ContextProfile" FontSize="13" TextWrapping="Wrap"
+                                           Margin="0,0,0,8" />
+                                <TextBlock Grid.Row="1" x:Name="ContextProjectCaption" Text="Projekt" Style="{StaticResource Muted}"
+                                           FontSize="13" Margin="0,0,12,8" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" x:Name="ContextProject" FontSize="13" TextWrapping="Wrap"
+                                           Margin="0,0,0,8" />
+                                <TextBlock Grid.Row="2" Text="Ordner" Style="{StaticResource Muted}" FontSize="13" Margin="0,0,12,8" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" x:Name="ContextFolder" FontSize="13" TextWrapping="Wrap"
+                                           Margin="0,0,0,8" />
+                                <TextBlock Grid.Row="3" Text="Kennung" Style="{StaticResource Muted}" FontSize="13" Margin="0,0,12,0" />
+                                <TextBox Grid.Row="3" Grid.Column="1" x:Name="ContextId" IsReadOnly="True" BorderThickness="0"
+                                         Padding="0" MinHeight="0" Margin="0,2,0,0" VerticalContentAlignment="Top"
+                                         Background="Transparent" FontFamily="Cascadia Mono, Consolas" FontSize="11"
+                                         Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                         AutomationProperties.Name="Kennung" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Handgriffe: bei laufender Sitzung nebeneinander, wenn die Karte breit genug ist. -->
+                    <StackPanel Grid.Row="2" Margin="0,16,0,0">
+                        <UniformGrid x:Name="RunActions" Columns="2" Margin="-4,0">
+                            <Button x:Name="StopButton" Content="Beenden" Click="OnStop" Margin="4,0,4,0" Padding="6,0"
+                                    ToolTip="Sendet Strg+C und wartet fünf Sekunden, dann wird die Sitzung beendet." />
+                            <Button x:Name="KillButton" Content="Sofort beenden" Click="OnKill" Margin="4,0,4,0" Padding="6,0" />
+                        </UniformGrid>
+                        <Button x:Name="ResumeButton" Content="Fortsetzen" Click="OnResume" Margin="0,0,0,8" />
                         <Button x:Name="RemoveButton" Content="Aus der Liste entfernen" Click="OnRemove" />
                     </StackPanel>
-                </StackPanel>
+                </Grid>
                 </ScrollViewer>
             </Border>
         </Grid>

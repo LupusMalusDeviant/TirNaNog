@@ -230,15 +230,15 @@ public partial class SourcesPane : UserControl
         var tone = SourceText.ToneOf(source.State);
         Chips.Children.Add(new Border
         {
-            CornerRadius = new CornerRadius(9),
-            Padding = new Thickness(8, 2, 8, 2),
+            CornerRadius = new CornerRadius(11),
+            Padding = new Thickness(10, 2, 10, 3),
             Margin = new Thickness(0, 0, 6, 6),
             VerticalAlignment = VerticalAlignment.Center,
             Background = (Brush)FindResource($"Pill.{tone}.Back"),
             Child = new TextBlock
             {
                 Text = SourceText.State(source.State),
-                FontSize = 11,
+                FontSize = 12,
                 Foreground = (Brush)FindResource($"Pill.{tone}.Text"),
             },
         });

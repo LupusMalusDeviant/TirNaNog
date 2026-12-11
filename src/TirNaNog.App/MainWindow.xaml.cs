@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
@@ -35,6 +37,17 @@ public sealed record SessionRow(string Id, string Title, string Subtitle, string
 /// <param name="Line">Antwort, Weg und Alter in einer Zeile.</param>
 public sealed record GateRow(string Gate, Brush Text, string Line, string Reason, string? Subject)
 {
+    /// <summary>Die Antwort allein: „abgewiesen" oder „fragt nach"; sie steht rechts neben dem Namen.</summary>
+    public string Answer { get; init; } = string.Empty;
+
+    /// <summary>Weg und Alter: „Git-Hook · vor 5 min".</summary>
+    public string Meta { get; init; } = string.Empty;
+
+    /// <summary>Grund und Rand der getönten Fläche, passend zur Antwort.</summary>
+    public Brush? Back { get; init; }
+
+    public Brush? Edge { get; init; }
+
     public Visibility SubjectShown => Subject is null ? Visibility.Collapsed : Visibility.Visible;
 
     /// <summary>Wie ein Vorleseprogramm den Knopf nennt; „Erledigt" allein sagt nicht, was.</summary>
@@ -76,9 +89,16 @@ public partial class MainWindow : Window
     /// <summary>So oft holt das Fenster den Verbrauch neu: ein Stand wird alt, ein Fenster läuft ab, ohne dass der Dienst es meldet.</summary>
     private const int UsageEveryTicks = 4;
 
+    /// <summary>Unter dieser Fensterbreite steht „Mitte teilen" nur noch als Symbol im Kopf.</summary>
+    private const double NarrowWindow = 1100;
+
+    /// <summary>Ab dieser Breite der Kontextkarte stehen „Beenden" und „Sofort beenden" nebeneinander.</summary>
+    private const double WideContext = 270;
+
     public MainWindow()
     {
         InitializeComponent();
+        WindowTone.Attach(this);
         var view = CollectionViewSource.GetDefaultView(_rows);
         view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SessionRow.Group)));
         InboxList.ItemsSource = view;
@@ -121,6 +141,19 @@ public partial class MainWindow : Window
 
     private void OnActivated(object? sender, EventArgs e) => MarkShownAsSeen();
 
+    /// <summary>Im schmalen Fenster gibt der Kopf den Text von „Mitte teilen" her, damit der Verbrauch Platz behält.</summary>
+    private void OnWindowSized(object sender, SizeChangedEventArgs e) =>
+        SplitLabel.Visibility = e.NewSize.Width < NarrowWindow ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <summary>Die zwei Handgriffe der laufenden Sitzung stehen nebeneinander, solange beide Beschriftungen passen.</summary>
+    private void OnContextSized(object sender, SizeChangedEventArgs e)
+    {
+        var wide = e.NewSize.Width >= WideContext;
+        RunActions.Columns = wide ? 2 : 1;
+        ContextGates.Tag = wide ? null : "schmal";
+        StopButton.Margin = new Thickness(4, 0, 4, wide ? 0 : 8);
+    }
+
     // ---- Verbindung -------------------------------------------------------------------------------
 
     private async Task ConnectAsync()
@@ -128,6 +161,7 @@ public partial class MainWindow : Window
         ReconnectButton.Visibility = Visibility.Collapsed;
         NewButton.IsEnabled = false;
         ServiceText.Text = "verbinde mit dem Dienst …";
+        ServiceDot.Fill = (Brush)FindResource("MutedBrush");
         var starter = ServiceStarter();
         try
         {
@@ -156,6 +190,7 @@ public partial class MainWindow : Window
         // Die Fassung trägt hinter dem „+" den Stand des Quelltexts; der steht im Hinweis, nicht im Kopf.
         ServiceText.Text = $"Dienst {client.Hub.Version.Split('+')[0]} · Prozess {client.Hub.Pid}";
         ServiceText.ToolTip = $"Dienst {client.Hub.Version}";
+        ServiceDot.Fill = (Brush)FindResource("Pill.Done.Text");
         client.Closed.Register(() => Dispatcher.InvokeAsync(() => OnConnectionLost(client)));
         NewButton.IsEnabled = true;
         ProjectsView.Bind(client);
@@ -220,6 +255,7 @@ public partial class MainWindow : Window
         _client = null;
         ServiceText.Text = "nicht verbunden";
         ServiceText.ToolTip = null;
+        ServiceDot.Fill = (Brush)FindResource("Pill.Failed.Text");
         NewButton.IsEnabled = false;
         ProjectsView.Bind(null);
         SourcesView.Bind(null);
@@ -348,6 +384,7 @@ public partial class MainWindow : Window
             }
 
             EmptyText.Visibility = sessions.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            InboxCount.Text = sessions.Count == 0 ? string.Empty : sessions.Count.ToString(CultureInfo.CurrentCulture);
         }
         finally
         {
@@ -603,12 +640,13 @@ public partial class MainWindow : Window
             if (i > 0)
             {
                 PaneHost.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                // Der Abstand zwischen den zwei Karten ist zugleich der Griff zum Verschieben.
                 var splitter = new GridSplitter
                 {
-                    Width = 5,
+                    Width = 8,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Stretch,
-                    Background = (Brush)FindResource("BorderBrush"),
+                    Background = Brushes.Transparent,
                 };
                 Grid.SetColumn(splitter, PaneHost.ColumnDefinitions.Count - 1);
                 PaneHost.Children.Add(splitter);
@@ -619,7 +657,10 @@ public partial class MainWindow : Window
             PaneHost.Children.Add(_panes[i]);
         }
 
-        SplitButton.Content = _panes.Count > 1 ? "Teilung aufheben" : "Mitte teilen";
+        var split = _panes.Count > 1 ? "Teilung aufheben" : "Mitte teilen";
+        SplitLabel.Text = split;
+        SplitButton.ToolTip = split;
+        AutomationProperties.SetName(SplitButton, split);
         foreach (var pane in _panes)
         {
             pane.SetActive(ReferenceEquals(pane, _active), show: _panes.Count > 1);
@@ -692,6 +733,9 @@ public partial class MainWindow : Window
         ContextPanel.Visibility = Visibility.Visible;
         ContextTitle.Text = session.Title;
         ContextState.Text = Labels.StateWithDetail(session);
+        var tone = Labels.ToneOf(session.State);
+        ContextPill.Background = (Brush)FindResource($"Pill.{tone}.Back");
+        ContextState.Foreground = ContextDot.Fill = (Brush)FindResource($"Pill.{tone}.Text");
         ContextSince.Text = $"seit {Labels.Elapsed(DateTimeOffset.UtcNow - session.StateSince)} · {Labels.Source(session.StateSource)}";
         ShowGates(session);
         var profile = _profiles.Find(session.ProfileId);
@@ -763,7 +807,13 @@ public partial class MainWindow : Window
         GateRow[] rows =
         [
             .. GateBoard.Views(session, DateTimeOffset.UtcNow).Select(view => new GateRow(
-                view.Gate, GateBrush(view.Tone), $"{view.Answer} · {view.Meta}", view.Reason, view.Subject)),
+                view.Gate, GateBrush(view.Tone), $"{view.Answer} · {view.Meta}", view.Reason, view.Subject)
+            {
+                Answer = view.Answer,
+                Meta = view.Meta,
+                Back = (Brush)FindResource($"Gate.{view.Tone}.Back"),
+                Edge = (Brush)FindResource($"Gate.{view.Tone}.Border"),
+            }),
         ];
         ContextGatesCaption.Visibility = ContextGates.Visibility = rows.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (ContextGates.ItemsSource is not GateRow[] shown || !shown.SequenceEqual(rows))
