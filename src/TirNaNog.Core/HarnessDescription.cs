@@ -202,6 +202,61 @@ public static class HarnessDescriptionRules
         return filled.Append(text, at, text.Length - at).ToString();
     }
 
+    /// <summary>
+    /// Prüft noch einmal, was aus einer Beschreibung gestartet würde: Kennung, Programm und jede
+    /// Argumentliste. Eine Beschreibung aus <see cref="Parse"/> besteht das immer; die Prüfung steht für
+    /// die, die jemand von Hand zusammensetzt. Liefert den Grund, sonst null.
+    /// </summary>
+    public static string? StartProblem(HarnessDescription description)
+    {
+        if (!IsId(description.Id) || BuiltInIds.Contains(description.Id, StringComparer.Ordinal))
+        {
+            return $"„{Clip(description.Id)}“ ist keine Kennung einer beschriebenen CLI.";
+        }
+
+        if (!IsProgram(description.Program))
+        {
+            return "Das Programm ist kein Name und kein voller Pfad.";
+        }
+
+        IReadOnlyList<string>?[] lists =
+        [
+            description.VersionArguments,
+            description.LaunchArguments,
+            description.ResumeArguments,
+            description.ModelArguments,
+            description.Source?.Arguments,
+            description.UpdateArguments,
+            description.UninstallArguments,
+        ];
+        foreach (var list in lists)
+        {
+            if (list is not null && ArgumentProblem(list) is { } problem)
+            {
+                return problem;
+            }
+        }
+
+        return description.VersionArguments.Count == 0 ? "Ohne Argument wäre die Frage nach der Fassung ein Start." : null;
+    }
+
+    /// <summary>
+    /// Prüft den Namen eines Modells für eine beschriebene CLI: wie bei jedem Profil, und dazu darf er nicht
+    /// wie ein Headless-Unterbefehl heißen. Eine Beschreibung kann das Modell als bloßes Argument nennen,
+    /// und dann läse die CLI einen solchen Namen als Befehl.
+    /// </summary>
+    public static string? ModelProblem(string model)
+    {
+        if (ProfileRules.ModelProblem(model) is { } problem)
+        {
+            return problem;
+        }
+
+        return SubscriptionGuard.HeadlessCommands.Contains(model, StringComparer.Ordinal)
+            ? $"„{model}“ heißt wie ein Befehl, der eine CLI ohne Terminal startet; als Name eines Modells geht das hier nicht."
+            : null;
+    }
+
     /// <summary>true, wenn der Text genau der Platzhalter für den Schlüssel ist.</summary>
     public static bool IsKeyValue(string value) => string.Equals(value, KeyPlaceholder, StringComparison.Ordinal);
 

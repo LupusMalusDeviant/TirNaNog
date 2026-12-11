@@ -29,7 +29,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 1. [erledigt] [Claude-prüfbar] `Core`: `HarnessDescription` mit der Prüfung aus Regel 3 (Form, verbotene Schalter,
    Platzhalter, kein Schlüssel in der Datei) und `Billing.Unknown`. Tests: jede Regel mit einem gültigen
    und einem ungültigen Fall.
-2. [Claude-prüfbar] `Adapters`: ein Adapter, der sich aus einer Beschreibung füllt – finden, Fassung lesen,
+2. [erledigt] [Claude-prüfbar] `Adapters`: ein Adapter, der sich aus einer Beschreibung füllt – finden, Fassung lesen,
    interaktiv starten, fortsetzen, Modell-Schalter, Bindung an eine Quelle mit Platzhaltern, Skill-Ordner.
    Abo-Schutz wie bei jedem Adapter, dazu `keyVariables`. Tests gegen erfundene Programme.
 3. [Claude-prüfbar] `Protocol`, `Dienst`, Befehlszeile: Katalog neben dem Programm lesen (umlegbar mit

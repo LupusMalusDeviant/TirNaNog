@@ -1,8 +1,8 @@
 # Vertrag 0008 – CLI-Verzeichnis: beschriebene CLIs, ihre Verwaltung und Quellen im Netz
 
 Status: **Abgenommen** · 2026-12-11 · V1 bis V7 entschieden, jeweils a) · offen: V8 (die Anzeige, an zwei
-Varianten), die Nachträge N1 bis N5 aus dem Befund zu Teil B und N6 bis N13 aus dem Bau von Schritt 1
-(alle zur Abnahme, unten)
+Varianten), die Nachträge N1 bis N5 aus dem Befund zu Teil B und N6 bis N18 aus dem Bau der Schritte 1
+und 2 (alle zur Abnahme, unten)
 
 Der Nutzer will jede Coding-CLI frei führen können: weitere CLIs über den Hub installieren, deaktivieren,
 aktualisieren und löschen, und sie mit beliebigen Modell-Quellen verbinden (genannt: Ollama, Open WebUI,
@@ -585,3 +585,45 @@ kann.
   `ProfileBoardTests` und `ProjectBoardTests` für die Texte.
 - **Nicht gebaut und nicht geprüft:** alles, was eine Beschreibung benutzt. Kein Adapter füllt sich daraus,
   der Dienst liest keine, und in der Oberfläche kommt `unknown` noch nirgends vor (Schritte 2 bis 4).
+
+## Nachträge aus dem Bau von Schritt 2 (Adapter aus einer Beschreibung) – N14 bis N18, zur Abnahme
+
+Beim Bau des Adapters (2026-12-11) war an diesen Stellen etwas festzulegen, das die Regeln 4 bis 7 offen
+lassen.
+
+- **N14 Fortsetzen ersetzt den Start.** `resume.arguments` steht an der Stelle von `launch.arguments`, nicht
+  dahinter; es ist die ganze Liste. Danach folgen wie bei jedem Start die Argumente des Profils und die der
+  Quelle oder des Modells. Hat eine CLI zum Fortsetzen einen eigenen Unterbefehl, lässt sich das nur so
+  beschreiben. Im Beispiel oben (`launch` leer) ändert es nichts.
+- **N15 Was die Beschreibung mit `{key}` füllt, ist eine Schlüsselvariable.** Jede Variable aus
+  `source.environment` mit dem Wert `{key}` fällt aus einer Sitzung ohne Quelle, auch wenn `keyVariables`
+  sie nicht nennt. Sonst liefe eine Sitzung „eigene Anmeldung" still mit einem Schlüssel aus der Umgebung
+  des Nutzers.
+- **N16 `{base}` und `{key}` bei einer Quelle auf diesem Rechner.** `{base}` ist die Adresse, bei den beiden
+  Sprachen von OpenAI mit `/v1` dahinter, bei der von Anthropic ohne Zusatz – dieselben Pfade wie bei den
+  eingebauten Adaptern. `{key}` ist das Wort `tirnanog`. Einen eigenen Grundpfad und einen echten Schlüssel
+  bringt erst Teil C (Stufe C); bis dahin setzt der Adapter nie einen Wert aus der Umgebung des Nutzers ein.
+- **N17 Name eines Modells bei einer beschriebenen CLI.** Zusätzlich zu den Regeln für jedes Profil darf er
+  nicht wie ein Headless-Unterbefehl heißen (`exec`, `run`, `serve` und die anderen der Liste). Eine
+  Beschreibung kann das Modell als bloßes Argument nennen, und dann läse die CLI einen solchen Namen als
+  Befehl. Mit einem solchen Namen bindet der Adapter nicht und gibt keinen Schalter aus.
+- **N18 Ziel des Skill-Abgleichs.** Der Adapter nennt sich Ziel, wenn `skills` den Standardordner
+  `~/.agents/skills` enthält (jede Schreibweise der Trenner). Ist das Ziel verlegt, muss der Dienst selbst
+  vergleichen; das ist noch nicht gebaut (Schritt 3).
+
+Außerdem gebaut, ohne dass der Vertrag etwas anderes sagt: der Adapter prüft Kennung, Programm und jede
+Argumentliste noch einmal, bevor er entsteht, und lehnt ab, was nicht gestartet werden darf – für
+Beschreibungen, die nicht aus der Prüfung von Schritt 1 kommen. `Detect` meldet für eine beschriebene CLI
+keine abweichende Hauptfassung, weil es keine geprüfte gibt (Regel 7).
+
+### Nachweis zu Schritt 2
+
+- `scripts/verify.ps1` am 2026-12-11: 1695 Tests, 1695 bestanden, 0 fehlgeschlagen, 0 übersprungen. Davon
+  neu: `DescribedAdapterTests` (38 Fälle) gegen die erfundene CLI „beispiel": finden und Fassung nur mit
+  `version.arguments`, Start, Fortsetzen, Modell-Schalter, Bindung mit jedem Platzhalter, die
+  Schlüsselvariablen aus Abo-Schutz, `keyVariables` und `{key}`, Skill-Ordner, und die erneute Prüfung
+  einer von Hand zusammengesetzten Beschreibung.
+- **Geprüft ist, was der Adapter an Startangaben liefert, nicht ein Start.** Kein Programm lief; der Rechner
+  in den Tests ist nachgestellt. Der Dienst kennt den Adapter noch nicht: keine Beschreibung wird geladen,
+  kein Profil einer beschriebenen CLI lässt sich anlegen, und `billing: "unknown"` vergibt noch niemand
+  (Schritt 3).

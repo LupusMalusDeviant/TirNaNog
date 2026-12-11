@@ -138,6 +138,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Quellen im Netz (etwa Mammouth, Open WebUI) als Art „kompatibel". Die Verträge 0001 bis 0006 nennen die
   Änderung in ihrer Statuszeile. Dazu Plan 0003 mit den Schritten in vier Stufen und der Befund zu den
   Installationswegen (Nachträge N1 bis N5, zur Abnahme). Gebaut ist davon nichts.
+- Plan 0003, Schritt 2: ein Adapter, der sich aus einer Beschreibung füllt (`DescribedAdapter`,
+  Vertrag 0008, Regeln 4 bis 7) – finden, Fassung mit den genannten Argumenten lesen, interaktiv starten,
+  fortsetzen, Modell-Schalter, Bindung an eine Quelle mit Platzhaltern, Skill-Ordner. Der Abo-Schutz nimmt
+  dazu die Schlüsselvariablen der Beschreibung aus jeder Sitzung. Der Dienst lädt noch keine Beschreibung.
+  Vertrag 0008 bekommt die Nachträge N14 bis N18 (zur Abnahme).
 - Plan 0003, Schritt 1: der Kern liest und prüft die Beschreibung einer CLI (`HarnessDescription`,
   Vertrag 0008, Regeln 1 und 3) – Form, verbotene Schalter, Platzhalter, kein Schlüssel in der Datei – und
   kennt die Abrechnung `unknown` („eigene Anmeldung der CLI"). Benutzt wird die Beschreibung noch von

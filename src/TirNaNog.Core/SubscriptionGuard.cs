@@ -23,11 +23,13 @@ public static class SubscriptionGuard
     /// Trägt jede Schlüsselvariable als "entfernen" (null) ein und nennt die tatsächlich gesetzten. Das gilt
     /// für jedes Profil, nicht nur für die über ein Abo (Vertrag 0004, Regel 21): eine CLI, deren Bindung an
     /// eine Quelle nicht greift, spräche sonst mit einem gesetzten Schlüssel still die Anbieter-API an.
+    /// <paramref name="more"/> nennt Schlüsselvariablen, die nur diese CLI liest (Vertrag 0008, Regel 5).
     /// </summary>
-    public static IReadOnlyList<string> Scrub(IDictionary<string, string?> environment, Func<string, string?> current)
+    public static IReadOnlyList<string> Scrub(
+        IDictionary<string, string?> environment, Func<string, string?> current, IReadOnlyList<string>? more = null)
     {
         var removed = new List<string>();
-        foreach (var name in KeyVariables)
+        foreach (var name in KeyVariables.Concat(more ?? []).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var set = environment.TryGetValue(name, out var planned) ? planned : current(name);
             if (!string.IsNullOrEmpty(set))

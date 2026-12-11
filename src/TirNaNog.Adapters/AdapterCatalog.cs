@@ -20,6 +20,13 @@ public static class AdapterCatalog
         new CliAdapter(GenericId, "PowerShell", "powershell", host, ["-NoLogo"]),
     ];
 
+    /// <summary>
+    /// Der Adapter einer CLI, die nur eine Beschreibung hat (Vertrag 0008, Teil A). Die Kennungen der
+    /// eingebauten kann keine Beschreibung tragen; der Adapter lehnt sie ab.
+    /// </summary>
+    public static IHarnessAdapter Describe(HarnessDescription description, IHost host) =>
+        new DescribedAdapter(description, host);
+
     /// <summary>Je Adapter ein Profil: die CLIs über ihr Abo, die Shell lokal.</summary>
     public static Profile ProfileFor(IHarnessAdapter adapter, HarnessInfo info)
     {

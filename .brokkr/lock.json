@@ -142,6 +142,7 @@
     "tests/TirNaNog.Tests/CodexAdapterTests.cs": "sha256:e331e200cb36d864fe29d6a74fce1e41bbb1a68feb2e46dc8150a8a9d648c446",
     "tests/TirNaNog.Tests/CommandLineTests.cs": "sha256:2f8ca9b3b95fe6105e90a34f89e7c08ba84139c36aead152074524e0757d7601",
     "tests/TirNaNog.Tests/ConPtyTests.cs": "sha256:174a4e54b7a1db733301c46593257d2feab112b5714912d1d400e389b11fef85",
+    "tests/TirNaNog.Tests/DescribedAdapterTests.cs": "sha256:24dd8b6b2430398e9fc3022b3669e08cc2cac3437d19b5fa367aca6f64ad28dc",
     "tests/TirNaNog.Tests/FeedListenerTests.cs": "sha256:204adb1cc09bb39462f12aaa8103f0a7489470ffea0127d6b2e601de9315da07",
     "tests/TirNaNog.Tests/GateBoardTests.cs": "sha256:965e2f1c426420a73008adeb38da59c640f3b00d5b1137d3e104ff1c020812be",
     "tests/TirNaNog.Tests/GatesCommandTests.cs": "sha256:6a893f254f0c724dbdf2a607ee250f047b96c84f99592de5e39c499cebb540d3",
@@ -553,6 +554,11 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "HarnessDescription"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "DescribedAdapter"
     }
   ],
   "resolvedCatalog": [

@@ -17,6 +17,7 @@ public partial class CliAdapter : IHarnessAdapter
     private readonly string _program;
     private readonly IReadOnlyList<string> _arguments;
     private readonly int? _checkedMajor;
+    private readonly IReadOnlyList<string> _versionArguments;
 
     public CliAdapter(
         string id,
@@ -24,7 +25,8 @@ public partial class CliAdapter : IHarnessAdapter
         string program,
         IHost host,
         IReadOnlyList<string>? arguments = null,
-        int? checkedMajor = null)
+        int? checkedMajor = null,
+        IReadOnlyList<string>? versionArguments = null)
     {
         Id = id;
         Name = name;
@@ -32,6 +34,7 @@ public partial class CliAdapter : IHarnessAdapter
         _program = program;
         _arguments = arguments ?? [];
         _checkedMajor = checkedMajor;
+        _versionArguments = versionArguments ?? ["--version"];
     }
 
     public string Id { get; }
@@ -52,7 +55,7 @@ public partial class CliAdapter : IHarnessAdapter
             return new HarnessInfo(Installed: false, Version: null, Path: null, VersionChecked: false);
         }
 
-        var version = ParseVersion(Host.Query(path, ["--version"], VersionTimeout));
+        var version = ParseVersion(Host.Query(path, _versionArguments, VersionTimeout));
         var matches = _checkedMajor is null
             || (version is not null && version.StartsWith(_checkedMajor + ".", StringComparison.Ordinal));
         return new HarnessInfo(Installed: true, version, path, matches);
@@ -71,6 +74,12 @@ public partial class CliAdapter : IHarnessAdapter
     public virtual McpBinding? Mcp => null;
 
     public virtual string? BeforeSubmit => null;
+
+    /// <summary>
+    /// Schlüsselvariablen, die nur diese CLI liest; sie fallen wie die des Abo-Schutzes aus jeder Sitzung
+    /// (Vertrag 0008, Regel 5).
+    /// </summary>
+    protected virtual IReadOnlyList<string> KeyVariables => [];
 
     public virtual LaunchSpec BuildLaunch(LaunchRequest request)
     {
@@ -93,7 +102,7 @@ public partial class CliAdapter : IHarnessAdapter
         }
 
         var notices = new List<string>();
-        foreach (var name in SubscriptionGuard.Scrub(environment, Host.GetVariable))
+        foreach (var name in SubscriptionGuard.Scrub(environment, Host.GetVariable, KeyVariables))
         {
             notices.Add($"{name} aus der Umgebung der Sitzung entfernt: der Hub lässt keine Schlüsselvariable in eine Sitzung.");
         }
