@@ -31,6 +31,12 @@ public sealed class AgyAdapter(IHost host) : CliAdapter("agy", "AGY", "agy", hos
 
     public override McpBinding? Mcp { get; } = new AgyMcp();
 
+    /// <summary>
+    /// Weder Paket noch eigener Befehl: der Hub führt für AGY nichts aus und nennt die Seite mit der
+    /// Anleitung (Vertrag 0008, Befund zu Teil B, N4).
+    /// </summary>
+    public override HarnessUpkeep Upkeep => new(Program, [], null, null, "https://antigravity.google/docs/cli/install", []);
+
     public override UsageSource? Usage { get; } = new Quota();
 
     /// <summary>

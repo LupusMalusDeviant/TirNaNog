@@ -125,6 +125,12 @@ internal sealed class LiveSession
     /// <summary>Unbekannte Signale, die für diese Sitzung schon einmal protokolliert wurden.</summary>
     public HashSet<string> LoggedEvents { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Gesetzt, wenn in der Sitzung ein Verwaltungsbefehl läuft (Vertrag 0008, Regel 9). Sie hat dann kein
+    /// Profil und keine Abrechnung: in ihr läuft kein Modell.
+    /// </summary>
+    public SessionMaintenance? Maintenance { get; init; }
+
     /// <summary>Der Stand als Protokoll-Datentyp. Nur unter <see cref="Gate"/> aufrufen.</summary>
     public Session Snapshot() => new(
         Id,
@@ -145,11 +151,12 @@ internal sealed class LiveSession
         EndedAt,
         ExitCode,
         Worktree,
-        Profile.Billing,
+        Maintenance is null ? Profile.Billing : null,
         Profile.SourceId,
         Profile.Model)
     {
         Gates = Gates,
+        Maintenance = Maintenance,
     };
 
     /// <summary>Schreibt Eingabe in das Terminal; mehrere Schreiber kommen nacheinander dran.</summary>

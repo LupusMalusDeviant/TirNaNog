@@ -70,6 +70,10 @@ public static class Methods
     public const string HarnessDescribe = "harness.describe";
     public const string HarnessForget = "harness.forget";
     public const string HarnessSetEnabled = "harness.setEnabled";
+    public const string HarnessSetWay = "harness.setWay";
+    public const string HarnessCheck = "harness.check";
+    public const string HarnessPlan = "harness.plan";
+    public const string HarnessRun = "harness.run";
     public const string HarnessChanged = "harness.changed";
     public const string HarnessRemoved = "harness.removed";
 
@@ -133,6 +137,12 @@ public static class ErrorCodes
 
     /// <summary>Gesperrt, solange etwas dagegen steht, etwa laufende Sitzungen der CLI (data.reason).</summary>
     public const int HarnessBlocked = -32017;
+
+    /// <summary>
+    /// Der Plan ist veraltet: der Dienst würde jetzt eine andere Befehlszeile ausführen als die gezeigte
+    /// (data.reason). Der Client lässt sich den Plan neu zeigen.
+    /// </summary>
+    public const int MaintenancePlanStale = -32018;
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<StopMode>))]
@@ -282,6 +292,16 @@ public sealed record HarnessIdParams(string HarnessId);
 /// <param name="Enabled">false: die CLI abschalten (Vertrag 0008, Regel 14). Auf der Platte ändert das nichts.</param>
 public sealed record HarnessSetEnabledParams(string HarnessId, bool Enabled);
 
+/// <param name="Way">Der Weg, auf dem die CLI installiert ist (Vertrag 0008, Regel 10); null nimmt die Angabe zurück.</param>
+public sealed record HarnessSetWayParams(string HarnessId, string? Way);
+
+/// <param name="Way">Fehlt: der Hub wählt den Weg (Vertrag 0008, Regel 8 und N2).</param>
+public sealed record HarnessPlanParams(string HarnessId, MaintenanceAction Action, string? Way = null);
+
+/// <summary>Die Freigabe eines Plans: genau eine CLI, eine Aktion und die Befehlszeile, die der Plan gezeigt hat.</summary>
+public sealed record HarnessRunParams(
+    string HarnessId, MaintenanceAction Action, string Way, IReadOnlyList<string> Command, int Cols, int Rows);
+
 public sealed record HarnessRemovedNotice(string HarnessId);
 
 /// <summary>Fehlerdaten zu -32016: das Feld, das nicht taugt, und warum.</summary>
@@ -420,4 +440,8 @@ public sealed record RpcError(int Code, string Message)
 [JsonSerializable(typeof(HarnessSetEnabledParams))]
 [JsonSerializable(typeof(HarnessRemovedNotice))]
 [JsonSerializable(typeof(HarnessErrorData))]
+[JsonSerializable(typeof(HarnessSetWayParams))]
+[JsonSerializable(typeof(HarnessPlanParams))]
+[JsonSerializable(typeof(HarnessRunParams))]
+[JsonSerializable(typeof(MaintenancePlan))]
 public sealed partial class ProtocolJson : JsonSerializerContext;

@@ -196,6 +196,33 @@ public sealed class ArchitectureTests
     }
 
     [Fact]
+    public void Only_one_class_starts_a_maintenance_command()
+    {
+        // Vertrag 0008, Module: Verwaltungsbefehle startet genau eine Klasse, und nur mit einer Befehlszeile
+        // aus MaintenanceRules. Der Auftrag an den Sitzungsverwalter ist ein eigener Typ; wer ihn kennt, kann
+        // einen Verwaltungsbefehl starten – das sind die Verwaltung, die ihn baut, und der Sitzungsverwalter,
+        // der ihn ausführt, und sonst niemand.
+        const string Order = "TirNaNog.Dienst.MaintenanceStart";
+        var knowing = Types.InAssembly(DienstAssembly).That().HaveDependencyOn(Order).GetTypes()
+            .Select(type => type.FullName!.Split('+')[0])
+            .Where(name => name != Order)
+            .Distinct()
+            .Order();
+        knowing.ShouldBe(["TirNaNog.Dienst.HarnessMaintenance", "TirNaNog.Dienst.SessionManager"]);
+
+        // Von außen ist der Start nicht zu erreichen: er ist nicht öffentlich, und kein öffentlicher Weg in
+        // den Sitzungsverwalter nimmt einen Plan oder eine Befehlszeile der Verwaltung.
+        const BindingFlags Declared = BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        typeof(SessionManager).GetMethod("StartMaintenance", Declared | BindingFlags.NonPublic).ShouldNotBeNull().IsAssembly.ShouldBeTrue();
+        typeof(SessionManager).GetMethods(Declared | BindingFlags.Public)
+            .ShouldNotContain(method => method.GetParameters().Any(p => p.ParameterType == typeof(MaintenancePlan)));
+
+        // Die Verwaltung hat vier Wege hinein; nur „Run" startet etwas, und es vergleicht vorher mit dem Plan.
+        typeof(HarnessMaintenance).GetMethods(Declared | BindingFlags.Public).Select(method => method.Name).Order()
+            .ShouldBe(["Check", "Plan", "Run", "SetWay"]);
+    }
+
+    [Fact]
     public void The_only_command_asked_for_a_quota_is_the_one_the_contract_names()
     {
         // Vertrag 0005, Regel 1: fest benannte Auskunftsbefehle ohne Modell. Ein zweiter müsste erst in den

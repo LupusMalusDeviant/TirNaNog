@@ -32,6 +32,8 @@ public sealed class SessionManager : IAsyncDisposable
 
     private const string StoppedByUserDetail = "vom Nutzer beendet";
 
+    private const string AbortedByUserDetail = "vom Nutzer abgebrochen";
+
     private static readonly TimeSpan HarnessCacheFor = TimeSpan.FromSeconds(60);
 
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
@@ -142,6 +144,18 @@ public sealed class SessionManager : IAsyncDisposable
             _harnesses = null;
         }
     }
+
+    /// <summary>Der nächste Blick auf die CLIs liest sie neu, statt zu nehmen, was bis zu einer Minute alt ist.</summary>
+    public void Rescan()
+    {
+        lock (_harnessLock)
+        {
+            _harnesses = null;
+        }
+    }
+
+    /// <summary>Gerufen, wenn eine Verwaltungssitzung beendet und abgelegt ist (Vertrag 0008, Regel 13).</summary>
+    public Action<Session>? MaintenanceEnded { get; set; }
 
     public IReadOnlyList<Profile> ListProfiles() =>
         Profiles?.List()
@@ -289,6 +303,78 @@ public sealed class SessionManager : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Startet die Befehlszeile eines freigegebenen Plans als sichtbare Sitzung (Vertrag 0008, Regel 9): im
+    /// Benutzerordner, mit der Umgebung des Dienstes ohne die Schlüsselvariablen. Der Dienst hängt nichts an
+    /// die Befehlszeile und tippt nichts hinein; Rückfragen beantwortet der Nutzer im Terminal. Gerufen nur
+    /// von <see cref="HarnessMaintenance"/>, das den Plan aus <see cref="MaintenanceRules"/> gebaut und mit
+    /// dem gezeigten verglichen hat.
+    /// </summary>
+    internal Session StartMaintenance(MaintenanceStart start)
+    {
+        CheckSize(start.Cols, start.Rows);
+        var plan = start.Plan;
+        if (plan.Command is not { Count: > 0 } command || plan.Way is not { } way)
+        {
+            throw new RpcException(ErrorCodes.InternalError, "Ein Plan ohne Befehlszeile lässt sich nicht ausführen.");
+        }
+
+        var cwd = _options.HomeDir;
+        if (string.IsNullOrWhiteSpace(cwd) || !Directory.Exists(cwd))
+        {
+            throw new RpcException(ErrorCodes.FolderMissing, $"Ordner fehlt oder ist nicht lesbar: {cwd}");
+        }
+
+        var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in SubscriptionGuard.KeyVariables.Concat(start.KeyVariables))
+        {
+            environment[name] = null;
+        }
+
+        var now = _time.GetUtcNow();
+        var id = Ulid.New(now);
+        IPty pty;
+        try
+        {
+            pty = _ptyFactory.Start(new PtyStart(start.Program, [.. command.Skip(1)], environment, cwd, start.Cols, start.Rows));
+        }
+        catch (Exception e) when (e is PtyStartException or IOException or UnauthorizedAccessException)
+        {
+            throw new RpcException(
+                ErrorCodes.LaunchFailed,
+                $"Start von {command[0]} gescheitert.",
+                RpcConnection.ToElement(new DetailData(e.Message), ProtocolJson.Default.DetailData));
+        }
+
+        var title = MaintenanceRules.Title(plan.Action, start.Name);
+        var live = new LiveSession(
+            id,
+            title,
+            new Profile(string.Empty, title, plan.HarnessId, Billing.Unknown, Startable: false, Reason: null),
+            start.Adapter,
+            projectId: null,
+            cwd,
+            Convert.ToHexString(RandomNumberGenerator.GetBytes(16)),
+            pty,
+            start.Cols,
+            start.Rows,
+            now)
+        {
+            Maintenance = new SessionMaintenance(plan.HarnessId, plan.Action, way),
+        };
+        Session snapshot;
+        lock (live.Gate)
+        {
+            snapshot = live.Snapshot();
+        }
+
+        _live[id] = live;
+        Publish(snapshot, persist: true);
+        _ = Task.Factory.StartNew(
+            () => Pump(live), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        return snapshot;
+    }
+
     public Session Resume(SessionResumeParams parameters)
     {
         if (_live.ContainsKey(parameters.SessionId))
@@ -299,6 +385,13 @@ public sealed class SessionManager : IAsyncDisposable
         if (!_ended.TryGetValue(parameters.SessionId, out var ended))
         {
             throw UnknownSession(parameters.SessionId);
+        }
+
+        if (ended.Maintenance is not null)
+        {
+            throw new RpcException(
+                ErrorCodes.StateForbids,
+                "Eine Verwaltungssitzung lässt sich nicht fortsetzen. Lass dir den Plan neu zeigen und gib ihn frei.");
         }
 
         if (Profiles?.Exists(ended.ProfileId) == false)
@@ -394,6 +487,14 @@ public sealed class SessionManager : IAsyncDisposable
     public async Task SendTextAsync(SessionSendTextParams parameters)
     {
         var live = RequireLive(parameters.SessionId);
+        if (live.Maintenance is not null)
+        {
+            // Vertrag 0008, Regel 9: Lizenz, Quellenvereinbarung und „wirklich entfernen?" beantwortet der
+            // Nutzer selbst. Ein getipptes „j" über den Hub wäre der Schalter, den N3 verbietet.
+            throw new RpcException(
+                ErrorCodes.StateForbids, "In eine Verwaltungssitzung tippt der Hub nichts. Antworte im Terminal der Sitzung.");
+        }
+
         var typed = parameters.Text.Length > 0;
         if (typed)
         {
@@ -987,7 +1088,11 @@ public sealed class SessionManager : IAsyncDisposable
             }
             else if (live.StopRequested)
             {
-                end = new StateChange(SessionState.Exited, StoppedByUserDetail);
+                // Ein abgebrochener Verwaltungsbefehl ist gescheitert, nicht beendet (Vertrag 0008, Fehler
+                // und Grenzen): was er halb getan hat, weiß der Hub nicht.
+                end = live.Maintenance is null
+                    ? new StateChange(SessionState.Exited, StoppedByUserDetail)
+                    : new StateChange(SessionState.Failed, AbortedByUserDetail);
             }
             else
             {
@@ -1012,6 +1117,12 @@ public sealed class SessionManager : IAsyncDisposable
         Publish(snapshot, persist: true);
         live.Pty.DisposeAsync().AsTask().GetAwaiter().GetResult();
         live.Ended.TrySetResult(snapshot);
+        if (snapshot.Maintenance is not null && !live.ServiceEnding)
+        {
+            // Regel 13: nach dem Ende liest der Dienst die CLI neu. Hört er selbst gerade auf, liest er sie
+            // beim nächsten Start.
+            MaintenanceEnded?.Invoke(snapshot);
+        }
     }
 
     private void ApplySignal(LiveSession live, Signal signal, SignalWay way)

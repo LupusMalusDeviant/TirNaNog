@@ -529,6 +529,88 @@ public sealed class MaintenanceRulesTests
         }
     }
 
+    [Theory]
+    [InlineData(MaintenanceAction.Install)]
+    [InlineData(MaintenanceAction.Update)]
+    [InlineData(MaintenanceAction.Remove)]
+    public void A_second_maintenance_session_for_the_same_cli_is_blocked(MaintenanceAction action)
+    {
+        var subject = Subject(installed: action != MaintenanceAction.Install, knownWay: "npm");
+
+        var plan = MaintenanceRules.Plan(subject, action, null, ["s1"], maintaining: true);
+
+        plan.Command.ShouldBeNull();
+        plan.Sessions.ShouldBe(["s1"]);
+        plan.Blocked.ShouldNotBeNull().ShouldContain("läuft schon eine Verwaltungssitzung");
+    }
+
+    // ---- Die neueste Fassung aus der Auskunft (Regel 17, N1) --------------------------------------
+
+    [Theory]
+    [InlineData("3.15.0\n", "3.15.0")]
+    [InlineData("\r\n  3.15.0  \r\n", "3.15.0")]
+    [InlineData("1.0.0-beta.2+build.7\n", "1.0.0-beta.2+build.7")]
+    [InlineData("npm warn etwas\n2.0.1\n", "2.0.1")]
+    [InlineData("npm error code E404\nnpm error 404 Not Found\n", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Npm_names_the_latest_version_alone_on_a_line(string? output, string? expected)
+    {
+        MaintenanceRules.ParseLatest("npm", Package, output, "1.0.0").ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Winget_names_the_latest_version_behind_the_installed_one()
+    {
+        // Der Aufbau der Tabelle, wie winget 1.30 ihn zeigt; die Spalte „Available" kommt mit
+        // --upgrade-available dazu. Der Fortschrittsbalken davor gehört zur Ausgabe.
+        const string Table = "   - \r   \\ \r                                \r"
+            + "Name         Id           Version Available Source\r\n"
+            + "---------------------------------------------------\r\n"
+            + "Beispiel CLI Beispiel.Cli 3.14.1  3.16.2    winget\r\n";
+
+        MaintenanceRules.ParseLatest("winget", "Beispiel.Cli", Table, "3.14.1").ShouldBe("3.16.2");
+        MaintenanceRules.ParseLatest("winget", "beispiel.cli", Table, "3.14.1").ShouldBe("3.16.2");
+        MaintenanceRules.ParseLatest("winget", "Anderes.Paket", Table, "3.14.1").ShouldBeNull();
+    }
+
+    [Fact]
+    public void Winget_with_an_unknown_installed_version_still_names_the_available_one()
+    {
+        const string Table = "Name     Id           Version Available Source\r\n"
+            + "-----------------------------------------------\r\n"
+            + "Beispiel Beispiel.Cli < 3.0   3.16.2    winget\r\n";
+
+        MaintenanceRules.ParseLatest("winget", "Beispiel.Cli", Table, null).ShouldBe("3.16.2");
+    }
+
+    [Fact]
+    public void Winget_showing_nothing_newer_means_the_installed_version_is_the_latest()
+    {
+        const string Nothing = "No installed package found matching input criteria.\r\n";
+        const string Unfiltered = "Name     Id           Version Source\r\n------\r\nBeispiel Beispiel.Cli 3.14.1  winget\r\n";
+
+        MaintenanceRules.ParseLatest("winget", "Beispiel.Cli", Nothing, "3.14.1").ShouldBe("3.14.1");
+        MaintenanceRules.ParseLatest("winget", "Beispiel.Cli", Nothing, null).ShouldBeNull();
+        MaintenanceRules.ParseLatest("winget", "Beispiel.Cli", Unfiltered, null).ShouldBe("3.14.1");
+        MaintenanceRules.ParseLatest("winget", "Beispiel.Cli", "Failed when searching source; results will not be included: winget\r\n", "3.14.1")
+            .ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("1.0.0", true)]
+    [InlineData("2.56.1.2", true)]
+    [InlineData("0.177.1-alpha+7", true)]
+    [InlineData("v1.0.0", false)]
+    [InlineData("winget", false)]
+    [InlineData("1.0 0", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void A_version_starts_with_a_digit_and_has_no_space(string? text, bool expected)
+    {
+        MaintenanceRules.IsVersion(text).ShouldBe(expected);
+    }
+
     // ---- Freigabe und Anzeige ---------------------------------------------------------------------
 
     [Fact]

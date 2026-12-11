@@ -2,7 +2,7 @@
 
 Status: **Abgenommen** · 2026-12-11 · V1 bis V7 entschieden, jeweils a) · die Nachträge N1 bis N5 aus dem
 Befund zu Teil B abgenommen am 2026-12-11 · offen: V8 (die Anzeige, an zwei Varianten) und die Nachträge
-N6 bis N41 aus dem Bau der Schritte 1 bis 4 und 7 (zur Abnahme, unten)
+N6 bis N50 aus dem Bau der Schritte 1 bis 4, 7 und 8 (zur Abnahme, unten)
 
 Der Nutzer will jede Coding-CLI frei führen können: weitere CLIs über den Hub installieren, deaktivieren,
 aktualisieren und löschen, und sie mit beliebigen Modell-Quellen verbinden (genannt: Ollama, Open WebUI,
@@ -804,3 +804,83 @@ Beim Bau von `MaintenanceRules` (2026-12-11) war an diesen Stellen etwas festzul
   Wege (`harness.plan`, `harness.run`, `harness.setWay`, `harness.check`, `Session.maintenance`,
   `Harness.way` und `ways`: Schritte 8 und 9); die eingebauten Adapter nennen ihre Wege noch nicht; die
   Ausgabe der Auskunftsbefehle deutet noch niemand.
+
+## Nachträge aus dem Bau von Schritt 8 (Verwaltung im Dienst) – N42 bis N50, zur Abnahme
+
+Beim Bau von `harness.plan`, `harness.run`, `harness.setWay` und `harness.check` (2026-12-11) war an diesen
+Stellen etwas festzulegen, das die Regeln 8 bis 13, 15 und 17 offen lassen.
+
+- **N42 Die Verwaltungssitzung, genauer** (Regel 9). `profileId` ist leer, `harnessId` ist die CLI,
+  `billing` fehlt, `maintenance` nennt CLI, Aktion und Weg. Sie läuft im Benutzerordner. Ihre Umgebung ist
+  die des Dienstes ohne die Schlüsselvariablen des Abo-Schutzes und ohne die der CLI; der Hub setzt nichts
+  dazu, auch nicht die Variablen, über die eine CLI in einer Sitzung den Hub findet. Beim Weg `eigen`
+  startet das Programm der CLI, das der Dienst gefunden hat, sonst der Paketverwalter, wie der Dienst ihn
+  findet. Ihr Zustand kommt nur aus Ausgabe und Ruhe; Signale gibt es in ihr nicht.
+- **N43 In eine Verwaltungssitzung tippt der Hub nichts.** `session.sendText` ist für sie `-32005`, mit dem
+  Hinweis, im Terminal der Sitzung zu antworten. `session.resume` ist `-32005`. Beendet der Nutzer sie mit
+  `session.stop`, endet sie `failed` mit „vom Nutzer abgebrochen". Anhängen, Größe ändern und Entfernen
+  gehen wie bei jeder Sitzung.
+- **N44 Je CLI läuft höchstens eine Verwaltungssitzung.** Sie zählt zu den laufenden Sitzungen der CLI
+  (Regeln 12 und 16): solange sie läuft, ist jeder weitere Plan für diese CLI gesperrt, auch
+  „Installieren", und die CLI lässt sich nicht vergessen. Freigaben arbeitet der Dienst nacheinander ab.
+- **N45 Plan und Freigabe lesen den Rechner neu**, nicht den bis zu eine Minute alten Stand. Die Freigabe
+  vergleicht die gezeigte Befehlszeile Wort für Wort mit der, die sie in dem Moment baut; weicht ein Wort
+  ab, ist das `-32018`, und die Meldung nennt, was der Hub jetzt ausführen würde. Führt der Hub nichts aus
+  (`blocked` oder `manual`), ist die Freigabe `-32017` mit eben diesem Grund. Den eigenen Befehl einer CLI
+  prüft die Freigabe ein zweites Mal auf einen Headless-Start (ADR 0001).
+- **N46 Woher der Dienst den Ordner der globalen npm-Pakete kennt** (zu N40): `%APPDATA%\npm`. Er fragt
+  `npm` nicht danach. Wer den Ordner verstellt hat, bekommt „Weg unbekannt" und nennt ihn selbst. Bekannt
+  ist der Weg einer CLI, wenn der Dienst ihn sich gemerkt hat, sonst wenn der Fundort ihn zeigt – und nur,
+  solange die CLI auf dem Rechner ist.
+- **N47 `harness.setWay`.** Es gehen nur `npm` und `winget`, und nur ein Weg, für den die CLI ein Paket
+  mit gültigem Namen nennt; alles andere ist `-32016` mit `field: "way"`. `null` nimmt die Angabe zurück,
+  dann gilt wieder der Fundort. Derselbe Wert noch einmal ändert nichts und meldet nichts.
+- **N48 Nach dem Ende einer Verwaltungssitzung** (Regel 13) liest der Dienst die CLIs neu und meldet
+  `harness.changed`, ob der Befehl gelang oder nicht. Den Weg merkt er sich nur nach einem gelungenen
+  Installieren über einen Paketverwalter (beendet mit Code 0). Ist die CLI danach nicht auf dem Rechner,
+  vergisst er einen gemerkten Weg. Wird eine CLI aus dem Verzeichnis genommen, geht mit, was zu ihr gemerkt
+  war. Endet der Dienst während der Sitzung, geschieht nichts davon.
+- **N49 `harness.check`, genauer** (Regel 17). Auskunft gibt es für eine angeschaltete, installierte CLI
+  mit bekanntem Weg `npm` oder `winget`, deren Paketverwalter auf dem Rechner ist; sonst `-32017` mit dem
+  Grund. Die Anfrage geht an die Paketquelle und nennt nur den Paketnamen. Bei `npm` ist die neueste
+  Fassung die erste Zeile der Ausgabe, die eine Fassung ist. Bei `winget` ist es in der Zeile mit der
+  Paketkennung die Spalte hinter der installierten Fassung; zeigt `winget` „No installed package found",
+  gilt die installierte Fassung als die neueste. Keine Antwort oder eine Ausgabe, die der Hub nicht deuten
+  kann, ist `-32017`. `latest`, der Zeitpunkt und der gemerkte Weg stehen in der Ablage des Dienstes und
+  überstehen seinen Neustart; nach der Auskunft meldet der Dienst `harness.changed`.
+- **N50 Die eingebauten CLIs** nennen jetzt ihre Seite (`homepage`) und ihre Wege, wie der Befund zu Teil B
+  sie belegt: Claude Code nur `claude update`; Codex `npm` mit `@openai/codex` und `codex update`; OpenCode
+  `npm` mit `@opencode/cli`, `opencode upgrade` und `opencode uninstall`; AGY nichts.
+
+### Nachweis zu Schritt 8
+
+- `scripts/verify.ps1` am 2026-12-11: 1925 Tests, 1925 bestanden, 0 fehlgeschlagen, 0 übersprungen. Davon
+  neu 53: `HarnessMaintenanceTests` (31 Fälle am ganzen Dienst) – Liste mit Weg und Wegen, Plan ohne Lauf,
+  Freigabe als Sitzung mit Programm, Argumenten, Ordner und gestrichenen Schlüsselvariablen, `-32018` für
+  fünf abweichende Befehlszeilen ohne einen Start, die Sperren, Neu-Lesen und gemerkter Weg nach dem Ende
+  auch über einen Neustart des Dienstes, Abbruch, die liegengebliebene Sitzung, `harness.setWay` und
+  `harness.check` für beide Paketverwalter; 21 Fälle in `MaintenanceRulesTests` zur zweiten
+  Verwaltungssitzung und zum Deuten der Auskunft; der Architekturtest
+  `Only_one_class_starts_a_maintenance_command`.
+- **Erfundene Programme.** In den Tests sind `npm`, `winget` und die CLI „beispiel" Einträge auf einem
+  erfundenen Rechner, und das Pseudo-Terminal ist eine Attrappe. Kein Test startet ein Programm.
+- **Probe am eigenen Probedienst** (2026-12-11, eigener Datenordner und eigene Pipe, Entwicklungsstand aus
+  `bin\Release`, nicht die ausgelieferte Fassung): eine erfundene Beschreibung „Probe-CLI" mit dem Programm
+  `cmd` und dem eigenen Aktualisierungsbefehl `/c ver`. Der Plan zeigte `cmd /c ver`; die Freigabe mit einem
+  angehängten `--force` gab `-32018`; die Freigabe des gezeigten Plans gab die Sitzung „Aktualisieren:
+  Probe-CLI" im Benutzerordner, die mit Code 0 endete, danach kam `harness.changed`, und `session.resume`
+  gab `-32005`. Für Claude Code, Codex, OpenCode und AGY wurden Pläne nur gezeigt, keiner freigegeben.
+  `harness.check codex` fragte `npm` nach der neuesten Fassung von `@openai/codex` und bekam eine Antwort.
+  Nichts wurde installiert, aktualisiert oder entfernt.
+- **Nicht nachgewiesen:** ob `npm` und `winget` im Terminal des Dienstes laufen und ihre Rückfragen dort
+  bedienbar sind (Schritt 10); ein echtes Installieren, Aktualisieren oder Entfernen (Schritt 11, beim
+  Nutzer). Die Tabelle von `winget` mit der Spalte „Available" ist aus dem Aufbau der Tabelle ohne diese
+  Spalte abgeleitet, nicht an einem echten Lauf gesehen: auf dem Rechner hatte kein geprüftes Paket ein
+  Update offen.
+- **Bekannte Grenzen.** `winget` sagt „No installed package found" auch dann, wenn die CLI gar nicht über
+  `winget` installiert ist; nennt der Nutzer den falschen Weg, hält der Hub die installierte Fassung für
+  die neueste. Nach einem Installieren über `winget` findet der laufende Dienst das Programm womöglich erst
+  nach seinem Neustart, weil er den Suchpfad von seinem Start hat.
+- **Nicht gebaut:** die Befehle `tirnanog cli install`, `update`, `remove`, `check` und `way` und die
+  Spalten WEG und NEU (Schritt 9); alte und neue Fassung nach dem Aktualisieren zeigen (Regel 18, Schritt
+  9). Die Oberfläche kennt Verwaltungssitzungen nicht eigens: sie zeigt sie als Sitzung ohne Profilnamen.

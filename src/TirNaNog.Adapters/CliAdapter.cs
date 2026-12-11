@@ -76,6 +76,15 @@ public partial class CliAdapter : IHarnessAdapter
     public virtual string? BeforeSubmit => null;
 
     /// <summary>
+    /// Ohne Angaben: kein Paket, kein eigener Befehl. Wer ableitet, nennt, was an den Hilfetexten seiner CLI
+    /// belegt ist (Vertrag 0008, Befund zu Teil B).
+    /// </summary>
+    public virtual HarnessUpkeep Upkeep => HarnessUpkeep.None(_program);
+
+    /// <summary>Das Programm dieser CLI, wie die Shell es fände.</summary>
+    protected string Program => _program;
+
+    /// <summary>
     /// Schlüsselvariablen, die nur diese CLI liest; sie fallen wie die des Abo-Schutzes aus jeder Sitzung
     /// (Vertrag 0008, Regel 5).
     /// </summary>

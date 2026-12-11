@@ -31,6 +31,13 @@ public sealed class CodexAdapter(IHost host) : CliAdapter("codex", "Codex", "cod
     public override McpBinding? Mcp { get; } = new CodexMcp();
 
     /// <summary>
+    /// Paket bei npm, dazu der eigene Befehl <c>codex update</c>; einen zum Entfernen nennt der Hilfetext
+    /// nicht (Vertrag 0008, Befund zu Teil B).
+    /// </summary>
+    public override HarnessUpkeep Upkeep => new(
+        Program, [new DescribedWay(MaintenanceWays.Npm, "@openai/codex")], ["update"], null, "https://github.com/openai/codex", []);
+
+    /// <summary>
     /// Die Taste „Ende". Codex puffert schnell getippten Text als Einfügen und liest ein Enter danach als
     /// Zeilenwechsel; für 4729 Zeichen dauert das hier 2,7 Sekunden, in denen es nichts ausgibt. Eine Taste,
     /// die weder Zeichen noch Enter ist, lässt es den Puffer sofort übernehmen und hebt die Sperre auf

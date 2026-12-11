@@ -190,6 +190,27 @@ public sealed class NotificationLog
         }
     }
 
+    /// <summary>
+    /// Wartet, bis so viele Mitteilungen mit diesem Namen da sind, und liefert alle. Mitteilungen und
+    /// Antworten gehen im Dienst getrennte Wege: eine Antwort kann vor der Mitteilung ankommen, die ihr
+    /// Aufruf ausgelöst hat.
+    /// </summary>
+    public async Task<IReadOnlyList<JsonElement>> WaitForCountAsync(string method, int count)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(HubFixture.Limit);
+        while (true)
+        {
+            var found = All.Where(n => n.Method == method && n.Params is not null).Select(n => n.Params!.Value).ToList();
+            if (found.Count >= count)
+            {
+                return found;
+            }
+
+            await Task.Delay(15, timeout.Token);
+        }
+    }
+
     /// <summary>Wartet auf die erste Mitteilung mit diesem Namen.</summary>
     public async Task<JsonElement> WaitForAsync(string method)
     {

@@ -47,6 +47,12 @@ public sealed record Session(
         get => _gates;
         init => _gates = value ?? [];
     }
+
+    /// <summary>
+    /// Gesetzt, wenn in der Sitzung ein Verwaltungsbefehl läuft oder lief (Vertrag 0008, Regel 9). Sie hat
+    /// dann kein Profil (<see cref="ProfileId"/> ist leer) und lässt sich nicht fortsetzen.
+    /// </summary>
+    public SessionMaintenance? Maintenance { get; init; }
 }
 
 /// <summary>Was ein Harness kann; die Oberfläche richtet sich danach.</summary>
@@ -70,8 +76,7 @@ public enum HarnessOrigin
 }
 
 /// <summary>
-/// Eine Agent-CLI auf diesem Rechner (Vertrag 0002, Datentyp Harness; erweitert durch Vertrag 0008). Die
-/// Felder der Verwaltung (<c>way</c>, <c>ways</c>, <c>latest</c>) kommen mit Teil B dazu.
+/// Eine Agent-CLI auf diesem Rechner (Vertrag 0002, Datentyp Harness; erweitert durch Vertrag 0008).
 /// </summary>
 public sealed record Harness(
     string Id,
@@ -81,7 +86,25 @@ public sealed record Harness(
     string? Path,
     HarnessCapabilities Capabilities)
 {
+    private readonly IReadOnlyList<HarnessWay> _ways = [];
+
     public HarnessOrigin Origin { get; init; }
+
+    /// <summary>Der Weg, auf dem sie installiert ist; null: unbekannt (Vertrag 0008, Regel 10).</summary>
+    public string? Way { get; init; }
+
+    /// <summary>Die Wege, die Beschreibung oder Adapter nennen. Nie null.</summary>
+    [AllowNull]
+    public IReadOnlyList<HarnessWay> Ways
+    {
+        get => _ways;
+        init => _ways = value ?? [];
+    }
+
+    /// <summary>Die neueste Fassung laut Paketverwalter; nur nach <c>harness.check</c> (Regel 17).</summary>
+    public string? Latest { get; init; }
+
+    public DateTimeOffset? LatestCheckedAt { get; init; }
 
     /// <summary>false: abgeschaltet (Vertrag 0008, Regel 14). Der Dienst nennt das Feld immer.</summary>
     public bool Enabled { get; init; } = true;
@@ -91,6 +114,30 @@ public sealed record Harness(
 
     /// <summary>Warum die Beschreibung nicht benutzt wird; sonst null.</summary>
     public string? Problem { get; init; }
+
+    /// <summary>
+    /// Gleich ist, was dasselbe sagt: die Wege zählen nach ihrem Inhalt, nicht danach, ob es dieselbe Liste
+    /// ist. Ohne das wäre eine CLI nie gleich der, die der Dienst im nächsten Moment noch einmal nennt.
+    /// </summary>
+    public bool Equals(Harness? other) =>
+        other is not null
+        && Id == other.Id
+        && Name == other.Name
+        && Installed == other.Installed
+        && Version == other.Version
+        && Path == other.Path
+        && Capabilities == other.Capabilities
+        && Origin == other.Origin
+        && Enabled == other.Enabled
+        && Homepage == other.Homepage
+        && Problem == other.Problem
+        && Way == other.Way
+        && Latest == other.Latest
+        && LatestCheckedAt == other.LatestCheckedAt
+        && Ways.SequenceEqual(other.Ways);
+
+    public override int GetHashCode() =>
+        HashCode.Combine(Id, Name, Installed, Version, Path, Way, Latest, Ways.Count);
 }
 
 /// <summary>

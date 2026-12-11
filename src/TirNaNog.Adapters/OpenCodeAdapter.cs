@@ -34,6 +34,14 @@ public sealed class OpenCodeAdapter(IHost host) : CliAdapter("opencode", "OpenCo
 
     public override McpBinding? Mcp { get; } = new OpenCodeMcp();
 
+    /// <summary>
+    /// Paket bei npm, dazu die eigenen Befehle <c>opencode upgrade</c> und <c>opencode uninstall</c>. Den
+    /// Schalter <c>--force</c>, den der Hilfetext zum Entfernen anbietet, hängt der Hub nie an (Vertrag 0008,
+    /// Befund zu Teil B, N3 und N5).
+    /// </summary>
+    public override HarnessUpkeep Upkeep => new(
+        Program, [new DescribedWay(MaintenanceWays.Npm, "@opencode/cli")], ["upgrade"], ["uninstall"], "https://opencode.ai", []);
+
     public override EventFeed Feed { get; } = new ServiceFeed();
 
     /// <summary>Der Name des Anbieters, den der Hub OpenCode für eine Quelle mitgibt.</summary>

@@ -138,6 +138,15 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Quellen im Netz (etwa Mammouth, Open WebUI) als Art „kompatibel". Die Verträge 0001 bis 0006 nennen die
   Änderung in ihrer Statuszeile. Dazu Plan 0003 mit den Schritten in vier Stufen und der Befund zu den
   Installationswegen (Nachträge N1 bis N5, zur Abnahme). Gebaut ist davon nichts.
+- Plan 0003, Schritt 8: die Verwaltung im Dienst (Vertrag 0008, Regeln 8 bis 13, 15 und 17). `harness.plan`
+  zeigt die Befehlszeile und führt nichts aus; `harness.run` startet sie nur, wenn sie Wort für Wort die
+  gezeigte ist, als sichtbare Sitzung im Benutzerordner (`Session.maintenance`), ohne Schlüsselvariablen
+  und ohne einen Schalter, der eine Rückfrage überspringt. In eine Verwaltungssitzung tippt der Hub nichts,
+  je CLI läuft höchstens eine, und Aktualisieren und Entfernen warten, bis keine Sitzung der CLI mehr läuft.
+  Nach dem Ende liest der Dienst die CLI neu und merkt sich nach einem gelungenen Installieren den Weg.
+  `harness.setWay` nennt den Weg von Hand, `harness.check` fragt den Paketverwalter ohne Terminal nach der
+  neuesten Fassung. Die Liste der CLIs nennt `way`, `ways`, `latest` und für die eingebauten CLIs ihre
+  Seite. Befehle der Befehlszeile dafür gibt es noch nicht. Vertrag 0008 bekommt N42 bis N50 (zur Abnahme).
 - Plan 0003, Schritt 7: die Regeln der Verwaltung im Kern (`MaintenanceRules`, Vertrag 0008, Regeln 8 bis
   12 und 15) – je Weg (`npm`, `winget`, eigener Befehl) genau ein Muster zum Installieren, Aktualisieren
   und Entfernen, die Form der Paketnamen und der Plan, der die Befehlszeile zeigt oder sagt, warum der Hub

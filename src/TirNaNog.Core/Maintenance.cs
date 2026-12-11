@@ -202,6 +202,60 @@ public static class MaintenanceRules
         };
     }
 
+    /// <summary>So meldet <c>winget list --upgrade-available</c>, dass es für das Paket nichts Neueres zeigt.</summary>
+    public const string WingetNothingNewer = "No installed package found";
+
+    /// <summary>
+    /// Liest die neueste Fassung aus der Ausgabe von <see cref="CheckCommand"/>; null: sie nennt keine.
+    /// <c>npm view</c> gibt die Fassung allein auf einer Zeile aus. <c>winget list</c> zeigt eine Zeile mit
+    /// Kennung, installierter und verfügbarer Fassung; zeigt es das Paket nicht, gibt es dort nichts Neueres,
+    /// und es gilt die installierte.
+    /// </summary>
+    /// <param name="installed">Die Fassung, die auf dem Rechner ist; null: unbekannt.</param>
+    public static string? ParseLatest(string way, string package, string? output, string? installed)
+    {
+        if (string.IsNullOrWhiteSpace(output))
+        {
+            return null;
+        }
+
+        var lines = output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (way == MaintenanceWays.Npm)
+        {
+            return lines.FirstOrDefault(IsVersion);
+        }
+
+        foreach (var line in lines)
+        {
+            var tokens = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            var at = Array.FindIndex(tokens, token => string.Equals(token, package, StringComparison.OrdinalIgnoreCase));
+            if (at < 0)
+            {
+                continue;
+            }
+
+            // Hinter der Kennung: installierte Fassung (bei unbekannter mit „<“ davor), verfügbare, Quelle.
+            var rest = tokens.Skip(at + 1).Where(token => token != "<").ToArray();
+            if (rest.Length >= 2 && IsVersion(rest[1]))
+            {
+                return rest[1];
+            }
+
+            if (rest.Length >= 1 && IsVersion(rest[0]))
+            {
+                return rest[0];
+            }
+        }
+
+        return output.Contains(WingetNothingNewer, StringComparison.OrdinalIgnoreCase) ? installed : null;
+    }
+
+    /// <summary>Eine Fassung, wie Paketverwalter sie nennen: vorn eine Ziffer, dann Ziffern, Buchstaben, <c>. + - _</c>.</summary>
+    public static bool IsVersion(string? text) =>
+        text is { Length: > 0 and <= 64 }
+        && char.IsAsciiDigit(text[0])
+        && text.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '+' or '-' or '_');
+
     /// <summary>
     /// Der erste Schalter der Liste, der eine Rückfrage überspringt; null: keiner. Auch in der Form
     /// <c>--force=true</c>.
@@ -273,13 +327,19 @@ public static class MaintenanceRules
     /// Nutzer selbst tut (Regel 11).
     /// </summary>
     /// <param name="running">Die Kennungen der laufenden Sitzungen dieser CLI.</param>
+    /// <param name="maintaining">true: unter ihnen ist eine Verwaltungssitzung; eine zweite gibt es nicht.</param>
     public static MaintenancePlan Plan(
-        MaintenanceSubject subject, MaintenanceAction action, string? way, IReadOnlyList<string> running)
+        MaintenanceSubject subject, MaintenanceAction action, string? way, IReadOnlyList<string> running, bool maintaining = false)
     {
         var plan = new MaintenancePlan(subject.HarnessId, action, way, null, null, null, running, Stays(action, way));
         if (way is not null && !IsWay(way))
         {
             return plan with { Blocked = $"Den Weg „{way}“ kennt der Hub nicht. Es gibt npm, winget und eigen." };
+        }
+
+        if (maintaining)
+        {
+            return plan with { Blocked = $"Für {subject.Name} läuft schon eine Verwaltungssitzung. Erst wenn sie beendet ist, geht die nächste." };
         }
 
         if (!subject.Enabled)

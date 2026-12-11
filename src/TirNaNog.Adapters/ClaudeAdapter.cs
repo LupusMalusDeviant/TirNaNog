@@ -31,6 +31,12 @@ public sealed class ClaudeAdapter(IHost host) : CliAdapter("claude", "Claude Cod
 
     public override McpBinding? Mcp { get; } = new ClaudeMcp();
 
+    /// <summary>
+    /// Kein Paket: Claude Code kommt über seinen eigenen Installer. Aktualisieren kann es sich selbst
+    /// (<c>claude update</c>); installieren und entfernen muss der Nutzer (Vertrag 0008, Befund zu Teil B, N4).
+    /// </summary>
+    public override HarnessUpkeep Upkeep => new(Program, [], ["update"], null, "https://claude.com/claude-code", []);
+
     /// <summary>Der Name, unter dem die Angaben der Statuszeile als Signal ankommen (Vertrag 0005, Regel 3).</summary>
     public const string StatusLineEvent = "statusline";
 

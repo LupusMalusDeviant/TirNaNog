@@ -72,7 +72,11 @@ public sealed class HarnessDirectoryTests
 
         var harnesses = await client.ListHarnessesAsync(Cancel);
 
-        harnesses.ShouldAllBe(h => h.Origin == HarnessOrigin.BuiltIn && h.Enabled && h.Problem == null && h.Homepage == null);
+        harnesses.ShouldAllBe(h => h.Origin == HarnessOrigin.BuiltIn && h.Enabled && h.Problem == null);
+
+        // Die vier CLIs nennen die Seite mit ihrer Anleitung (Vertrag 0008, N4); die Shell und die Attrappe haben keine.
+        harnesses.Where(h => h.Homepage is not null).Select(h => h.Id).ShouldBe(["claude", "codex", "opencode", "agy"]);
+        harnesses.Where(h => h.Homepage is not null).ShouldAllBe(h => h.Homepage!.StartsWith("https://", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -418,8 +422,8 @@ public sealed class HarnessDirectoryTests
         listedOnce.ShouldBe(1);
         back.Origin.ShouldBe(HarnessOrigin.Catalog);
         back.Name.ShouldBe("Beispiel-CLI");
+        (await hub.Notifications.WaitForCountAsync(Methods.HarnessChanged, 2)).Count.ShouldBe(2);
         hub.Notifications.All.ShouldNotContain(n => n.Method == Methods.HarnessRemoved);
-        hub.Notifications.All.Count(n => n.Method == Methods.HarnessChanged).ShouldBe(2);
     }
 
     [Fact]

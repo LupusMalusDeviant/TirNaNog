@@ -97,6 +97,30 @@ public sealed class HubClient : IAsyncDisposable
             Methods.HarnessSetEnabled, new HarnessSetEnabledParams(harnessId, enabled), ProtocolJson.Default.HarnessSetEnabledParams,
             ProtocolJson.Default.Harness, cancellationToken);
 
+    /// <summary>Nennt den Weg, auf dem eine CLI installiert ist; null nimmt die Angabe zurück.</summary>
+    public Task<Harness> SetHarnessWayAsync(string harnessId, string? way, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.HarnessSetWay, new HarnessSetWayParams(harnessId, way), ProtocolJson.Default.HarnessSetWayParams,
+            ProtocolJson.Default.Harness, cancellationToken);
+
+    /// <summary>Fragt den Paketverwalter nach der neuesten Fassung einer CLI; der Dienst merkt sie sich.</summary>
+    public Task<Harness> CheckHarnessAsync(string harnessId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.HarnessCheck, new HarnessIdParams(harnessId), ProtocolJson.Default.HarnessIdParams,
+            ProtocolJson.Default.Harness, cancellationToken);
+
+    /// <summary>Zeigt, was der Hub zum Installieren, Aktualisieren oder Entfernen ausführen würde; führt nichts aus.</summary>
+    public Task<MaintenancePlan> PlanHarnessAsync(HarnessPlanParams parameters, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.HarnessPlan, parameters, ProtocolJson.Default.HarnessPlanParams,
+            ProtocolJson.Default.MaintenancePlan, cancellationToken);
+
+    /// <summary>Gibt einen Plan frei: der Dienst startet seine Befehlszeile als sichtbare Sitzung.</summary>
+    public Task<Session> RunHarnessAsync(HarnessRunParams parameters, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.HarnessRun, parameters, ProtocolJson.Default.HarnessRunParams,
+            ProtocolJson.Default.Session, cancellationToken);
+
     public Task<IReadOnlyList<Profile>> ListProfilesAsync(CancellationToken cancellationToken) =>
         _connection.CallAsync(
             Methods.ProfileList, new Empty(), ProtocolJson.Default.Empty,

@@ -42,6 +42,7 @@ public sealed class HubServer : IAsyncDisposable
     private readonly SkillSync _skills;
     private readonly McpSync _mcp;
     private readonly HarnessDirectory _harnesses;
+    private readonly HarnessMaintenance _maintenance;
     private readonly HubLog _log;
     private readonly string _version;
     private readonly DateTimeOffset _startedAt;
@@ -60,6 +61,7 @@ public sealed class HubServer : IAsyncDisposable
         SkillSync skills,
         McpSync mcp,
         HarnessDirectory harnesses,
+        HarnessMaintenance maintenance,
         HubLog log,
         string version,
         TimeProvider time,
@@ -75,6 +77,7 @@ public sealed class HubServer : IAsyncDisposable
         _skills = skills;
         _mcp = mcp;
         _harnesses = harnesses;
+        _maintenance = maintenance;
         _log = log;
         _version = version;
         _startedAt = time.GetUtcNow();
@@ -327,6 +330,52 @@ public sealed class HubServer : IAsyncDisposable
                         await Task.Run(() => _harnesses.SetEnabled(toggle.HarnessId, toggle.Enabled), CancellationToken.None)
                             .ConfigureAwait(false),
                         ProtocolJson.Default.Harness);
+                }
+
+            case Methods.HarnessSetWay:
+                {
+                    var named = RpcConnection.ReadParams(parameters, ProtocolJson.Default.HarnessSetWayParams);
+                    Require(named.HarnessId, "harnessId");
+                    return Result(
+                        await Task.Run(() => _maintenance.SetWay(named.HarnessId, named.Way), CancellationToken.None)
+                            .ConfigureAwait(false),
+                        ProtocolJson.Default.Harness);
+                }
+
+            case Methods.HarnessCheck:
+                {
+                    var check = RpcConnection.ReadParams(parameters, ProtocolJson.Default.HarnessIdParams);
+                    Require(check.HarnessId, "harnessId");
+
+                    // Die Auskunft des Paketverwalters darf bis zu 20 Sekunden dauern (Vertrag 0008, Regel 17).
+                    return Result(
+                        await Task.Run(() => _maintenance.Check(check.HarnessId), CancellationToken.None).ConfigureAwait(false),
+                        ProtocolJson.Default.Harness);
+                }
+
+            case Methods.HarnessPlan:
+                {
+                    var plan = RpcConnection.ReadParams(parameters, ProtocolJson.Default.HarnessPlanParams);
+                    Require(plan.HarnessId, "harnessId");
+                    return Result(
+                        await Task.Run(() => _maintenance.Plan(plan), CancellationToken.None).ConfigureAwait(false),
+                        ProtocolJson.Default.MaintenancePlan);
+                }
+
+            case Methods.HarnessRun:
+                {
+                    var run = RpcConnection.ReadParams(parameters, ProtocolJson.Default.HarnessRunParams);
+                    Require(run.HarnessId, "harnessId");
+                    Require(run.Way, "way");
+                    if (run.Command is not { Count: > 0 })
+                    {
+                        // Ohne die gezeigte Befehlszeile gibt es keine Freigabe (Regel 8).
+                        throw new RpcException(ErrorCodes.InvalidParams, "Parameter fehlt: command");
+                    }
+
+                    return Result(
+                        await Task.Run(() => _maintenance.Run(run), CancellationToken.None).ConfigureAwait(false),
+                        ProtocolJson.Default.Session);
                 }
 
             case Methods.ProfileList:

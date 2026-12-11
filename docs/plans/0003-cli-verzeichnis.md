@@ -49,7 +49,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 7. [erledigt] [Claude-prüfbar] `Core`: `MaintenanceRules` – Wege, je Weg ein Muster, Form der Paketnamen, der Plan mit
    `blocked`, `manual`, `sessions` und `stays`. Tests gegen feste Erwartungen; ein Architekturtest hält
    fest, dass kein Muster einen Schalter enthält, der eine Rückfrage überspringt (N3).
-8. [Claude-prüfbar] `Dienst`: `harness.plan`, `harness.run` als sichtbare Sitzung über `TirNaNog.Pty`,
+8. [erledigt] [Claude-prüfbar] `Dienst`: `harness.plan`, `harness.run` als sichtbare Sitzung über `TirNaNog.Pty`,
    `Session.maintenance`, die Sperre bei laufenden Sitzungen, Neu-Lesen nach dem Ende, `harness.setWay`,
    `harness.check`. Die eingebauten Adapter nennen ihre Wege. Tests mit erfundenen Programmen anstelle der
    Paketverwalter; am Probedienst nur mit einem harmlosen Ersatzbefehl.

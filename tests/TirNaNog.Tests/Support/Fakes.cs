@@ -299,6 +299,9 @@ public sealed class SignalAdapter : IHarnessAdapter
     /// <summary>Tasten, die die Signal-CLI vor dem Enter braucht; ohne Zutun des Tests keine.</summary>
     public string? BeforeSubmit { get; set; }
 
+    /// <summary>Was die Signal-CLI zur Verwaltung nennt; ohne Zutun des Tests nichts.</summary>
+    public HarnessUpkeep Upkeep { get; set; } = HarnessUpkeep.None("signal");
+
     /// <summary>Die Anfrage des letzten Starts, wie der Dienst sie gestellt hat.</summary>
     public LaunchRequest? LastRequest { get; private set; }
 

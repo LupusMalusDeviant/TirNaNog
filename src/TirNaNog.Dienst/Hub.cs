@@ -25,6 +25,7 @@ public sealed class Hub : IAsyncDisposable
         SqliteSyncStore syncStore,
         SqliteHarnessStore harnessStore,
         HarnessDirectory harnesses,
+        HarnessMaintenance maintenance,
         SessionManager sessions,
         ProjectManager projects,
         SourceManager sources,
@@ -34,6 +35,7 @@ public sealed class Hub : IAsyncDisposable
         McpSync mcp,
         HubServer server)
     {
+        Maintenance = maintenance;
         _store = store;
         _projectStore = projectStore;
         _sourceStore = sourceStore;
@@ -54,6 +56,9 @@ public sealed class Hub : IAsyncDisposable
 
     /// <summary>Das Verzeichnis der CLIs: eingebaute und beschriebene (Vertrag 0008).</summary>
     public HarnessDirectory Harnesses { get; }
+
+    /// <summary>Installieren, Aktualisieren und Entfernen der CLIs, je nach Plan und Freigabe (Vertrag 0008, Teil B).</summary>
+    public HarnessMaintenance Maintenance { get; }
 
     public SessionManager Sessions { get; }
 
@@ -113,6 +118,7 @@ public sealed class Hub : IAsyncDisposable
             harnesses.AdaptersChanged = sessions.SetAdapters;
             harnesses.Detected = sessions.Harnesses;
             harnesses.Running = () => sessions.List(includeEnded: false);
+            var maintenance = new HarnessMaintenance(harnessStore, harnesses, sessions, sourceServices?.Host, time, log);
             var projects = new ProjectManager(projectStore, new Git(), time, log, () => sessions.List(includeEnded: false));
             sessions.Projects = projects;
             sources = new SourceManager(
@@ -141,6 +147,7 @@ public sealed class Hub : IAsyncDisposable
                 syncStore,
                 harnessStore,
                 harnesses,
+                maintenance,
                 sessions,
                 projects,
                 sources,
@@ -149,7 +156,7 @@ public sealed class Hub : IAsyncDisposable
                 skills,
                 mcp,
                 new HubServer(
-                    options, sessions, projects, sources, profiles, usage, skills, mcp, harnesses, log, version, time, listener));
+                    options, sessions, projects, sources, profiles, usage, skills, mcp, harnesses, maintenance, log, version, time, listener));
         }
         catch
         {

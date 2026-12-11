@@ -73,6 +73,31 @@ public interface IHarnessAdapter
     /// liest und nicht als Teil eines Einfügens; null, wenn sie nichts braucht (Vertrag 0003, Nachtrag S1).
     /// </summary>
     string? BeforeSubmit { get; }
+
+    /// <summary>
+    /// Wie sich die CLI installieren, aktualisieren und entfernen lässt (Vertrag 0008, Teil B). Der Adapter
+    /// nennt nur Paketnamen und die eigenen Befehle der CLI; die Befehlszeile baut <see cref="MaintenanceRules"/>.
+    /// </summary>
+    HarnessUpkeep Upkeep { get; }
+}
+
+/// <summary>Was ein Adapter zur Verwaltung seiner CLI weiß.</summary>
+/// <param name="Program">Das Programm der CLI, für ihren eigenen Befehl.</param>
+/// <param name="Ways">Die Wege über einen Paketverwalter, je mit dem Paketnamen.</param>
+/// <param name="UpdateArguments">Der eigene Befehl zum Aktualisieren; null: keiner.</param>
+/// <param name="UninstallArguments">Der eigene Befehl zum Entfernen; null: keiner.</param>
+/// <param name="Homepage">Die Seite mit der Anleitung; null: keine bekannt.</param>
+/// <param name="KeyVariables">Schlüsselvariablen, die nur diese CLI liest; auch ihr eigener Befehl bekommt sie nicht.</param>
+public sealed record HarnessUpkeep(
+    string Program,
+    IReadOnlyList<DescribedWay> Ways,
+    IReadOnlyList<string>? UpdateArguments,
+    IReadOnlyList<string>? UninstallArguments,
+    string? Homepage,
+    IReadOnlyList<string> KeyVariables)
+{
+    /// <summary>Eine CLI ohne Paket, ohne eigenen Befehl und ohne Seite.</summary>
+    public static HarnessUpkeep None(string program) => new(program, [], null, null, null, []);
 }
 
 /// <summary>Eine Modell-Quelle, wie ein Adapter sie zum Binden sieht (Vertrag 0004).</summary>

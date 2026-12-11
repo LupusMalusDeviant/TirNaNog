@@ -89,6 +89,15 @@ public sealed class HarnessDirectory
     public Action<string>? OnRemoved { get; set; }
 
     /// <summary>
+    /// Was die Verwaltung je CLI weiß (Teil B): Weg, Wege, neueste Fassung. Fehlt das, nennt die Liste
+    /// nichts davon.
+    /// </summary>
+    public Func<IReadOnlyList<(IHarnessAdapter Adapter, HarnessInfo Info)>, IReadOnlyDictionary<string, HarnessFacts>>? Facts { get; set; }
+
+    /// <summary>Gerufen, wenn eine CLI ganz aus dem Verzeichnis fällt: was sonst zu ihr gemerkt ist, geht mit.</summary>
+    public Action<string>? Forgotten { get; set; }
+
+    /// <summary>
     /// Jede CLI, die der Hub kennt: auch die nicht installierten, und die mit einer ungültigen Beschreibung
     /// samt ihrem Grund (Regel 3).
     /// </summary>
@@ -104,6 +113,7 @@ public sealed class HarnessDirectory
         }
 
         var byId = described.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
+        var facts = Facts?.Invoke(detected);
         var harnesses = new List<Harness>();
         foreach (var (adapter, info) in detected)
         {
@@ -115,11 +125,17 @@ public sealed class HarnessDirectory
             }
 
             byId.Remove(adapter.Id);
+            HarnessFacts? known = null;
+            facts?.TryGetValue(adapter.Id, out known);
             harnesses.Add(new Harness(adapter.Id, adapter.Name, info.Installed, info.Version, info.Path, adapter.Capabilities)
             {
                 Origin = entry?.Origin ?? HarnessOrigin.BuiltIn,
                 Enabled = !disabled.Contains(adapter.Id),
-                Homepage = entry?.Homepage,
+                Homepage = entry?.Homepage ?? adapter.Upkeep.Homepage,
+                Way = known?.Way,
+                Ways = known?.Ways,
+                Latest = known?.Latest,
+                LatestCheckedAt = known?.LatestCheckedAt,
             });
         }
 
@@ -226,6 +242,7 @@ public sealed class HarnessDirectory
         }
         else
         {
+            Forgotten?.Invoke(harnessId);
             OnRemoved?.Invoke(harnessId);
         }
     }
@@ -281,7 +298,7 @@ public sealed class HarnessDirectory
             : "description";
     }
 
-    private static RpcException Invalid(string? field, string reason) => new(
+    internal static RpcException Invalid(string? field, string reason) => new(
         ErrorCodes.HarnessInvalid,
         reason,
         JsonSerializer.SerializeToElement(new HarnessErrorData(field, reason), ProtocolJson.Default.HarnessErrorData));
@@ -385,7 +402,7 @@ public sealed class HarnessDirectory
         string Id, string Name, HarnessOrigin Origin, DescribedAdapter? Adapter, string? Problem, string? Homepage);
 
     /// <summary>Ein Rechner, auf dem es kein Programm gibt: so sieht der Dienst ohne Zugriff auf den Rechner aus.</summary>
-    private sealed class NoHost : IHost
+    internal sealed class NoHost : IHost
     {
         public string? Resolve(string program) => null;
 

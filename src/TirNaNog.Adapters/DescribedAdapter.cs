@@ -63,6 +63,15 @@ public sealed class DescribedAdapter : CliAdapter
 
     protected override IReadOnlyList<string> KeyVariables => _keyVariables;
 
+    /// <summary>Wege, eigene Befehle und Seite, wie die Beschreibung sie nennt.</summary>
+    public override HarnessUpkeep Upkeep => new(
+        Description.Program,
+        Description.Install,
+        Description.UpdateArguments,
+        Description.UninstallArguments,
+        Description.Homepage,
+        _keyVariables);
+
     /// <summary>
     /// Füllt die Platzhalter der Beschreibung mit Quelle und Modell. null, wenn die Beschreibung keine Quelle
     /// kennt, die Quelle eine andere Sprache spricht oder der Name des Modells nicht taugt.
