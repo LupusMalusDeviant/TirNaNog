@@ -1,0 +1,538 @@
+# Vertrag 0008 – CLI-Verzeichnis: beschriebene CLIs, ihre Verwaltung und Quellen im Netz
+
+Status: **Abgenommen** · 2026-12-11 · V1 bis V7 entschieden, jeweils a) · offen: V8 (die Anzeige, an zwei
+Varianten) und die Nachträge N1 bis N5 aus dem Befund zu Teil B (zur Abnahme, unten)
+
+Der Nutzer will jede Coding-CLI frei führen können: weitere CLIs über den Hub installieren, deaktivieren,
+aktualisieren und löschen, und sie mit beliebigen Modell-Quellen verbinden (genannt: Ollama, Open WebUI,
+Mammouth). Dieser Vertrag legt fest, wie das geht, ohne die Vorgabe des Projekts zu verletzen: Tír na nÓg
+tippt, es ruft nicht auf. Der Nutzer hat ihn am 2026-12-11 abgenommen, mit den Änderungen an den Verträgen
+0001 bis 0006 und den Entscheidungen V1 bis V7 (unten). Die Schritte stehen in Plan 0003.
+
+## Zweck
+
+Heute ist der Hub auf vier CLIs und drei Arten von Quellen festgelegt. Jede weitere braucht neuen Code im
+Hub. Dieser Vertrag macht daraus drei Dinge, die der Nutzer selbst ändern kann:
+
+- **Teil A – Beschriebene CLIs.** Eine CLI ohne eigenen Adapter wird durch eine Beschreibung aufgenommen:
+  eine kleine Datei, die sagt, wie sie heißt, wie man sie startet und fortsetzt, wie sie auf eine Quelle
+  zeigt und woraus sie Skills liest.
+- **Teil B – Verwaltung.** Jede CLI, auch die vier eingebauten, lässt sich über den Hub installieren,
+  aktualisieren, entfernen, abschalten und wieder anschalten.
+- **Teil C – Quellen im Netz.** Eine neue Art von Quelle für jeden Endpunkt, der eine der drei bekannten
+  Sprachen spricht, auch auf einem anderen Rechner und auch mit Schlüssel.
+
+Aufgerufen wird das von der Oberfläche und der Befehlszeile über das Dienst-Protokoll (Vertrag 0002).
+
+**Ausdrücklich nicht Teil davon:**
+
+- Der Hub lädt nichts herunter und führt keinen Installer selbst aus. Er startet den Befehl eines
+  Paketverwalters, den der Nutzer gesehen und freigegeben hat, sichtbar in einem Terminal.
+- Keine Installation und kein Update von selbst: kein Zeitgeber, kein Nachziehen beim Start.
+- Keine Prüfung von Paketen. Der Hub bürgt für keine CLI; er zeigt Paketname, Weg und Herkunft.
+- Kein Festhalten einer Fassung und kein Zurückrollen.
+- Kein Zustand aus Signalen für beschriebene CLIs. Genaues „wartet auf dich", Verbrauch und die Statuszeile
+  brauchen weiter einen Adapter im Code (Vertrag 0003). Eine Beschreibung ersetzt ihn nicht.
+- Der Hub ruft weiterhin kein Modell auf und fragt keine Quelle im Netz, auch nicht nach ihrer Modell-Liste.
+- Der Hub speichert weiterhin keine Zugangsdaten. Von einem Schlüssel kennt er höchstens den **Namen** der
+  Umgebungsvariable, in der er steht.
+- Anmelden bei einer CLI oder einem Dienst macht der Nutzer im Terminal der CLI.
+- Open WebUI als Programm (installieren, starten) ist nicht gemeint. Es kommt nur als Quelle vor: seine
+  Adresse wird eingetragen wie jede andere.
+
+## Befund: was es heute gibt
+
+Gelesen am 2026-12-11 im Code und auf diesem Rechner; ausgeführt wurden nur `--version` der Programme und
+die Suche im `PATH`. Nichts wurde installiert oder geändert.
+
+**Im Code**
+
+- Alles, was der Dienst über eine CLI weiß, steht hinter einer Schnittstelle (`IHarnessAdapter`). Die vier
+  Adapter leiten von einer gemeinsamen Klasse ab (`CliAdapter`), die finden, interaktiv starten und den
+  Abo-Schutz anwenden kann. Die Liste der Adapter ist fest (`AdapterCatalog.Create`).
+- Vertrag 0003 sagt: „Der Adapter `generic` startet jedes Programm, das der Nutzer als Profil einträgt."
+  Gebaut ist `generic` als PowerShell; ein Profil kann kein Programm nennen. Teil A löst das ein.
+- Quellen sind auf diesen Rechner beschränkt (Vertrag 0004, Regel 12) und auf die Arten `ollama`,
+  `llama-server` und `strata`. Quellen mit Zugangsschutz sind dort offener Punkt 2.
+- Die Abrechnung eines Profils kennt `subscription`, `local` und `remote`.
+
+**Auf diesem Rechner**
+
+| Programm | Gefunden unter | Daraus lesbarer Weg |
+|---|---|---|
+| Claude Code 2.1.341 | `~\.local\bin` | keiner (eigener Installer; in demselben Ordner liegt auch `uv`) |
+| Codex 0.177.1 | Ordner der globalen `npm`-Pakete | `npm` |
+| OpenCode 2.2.5 | Ordner der globalen `npm`-Pakete | `npm` |
+| AGY 1.5.28 | eigener Ordner unter `%LOCALAPPDATA%` | keiner |
+
+Paketverwalter: `winget` 1.30.320, `npm` 11.12.1 und `uv` 0.11.16 sind da; `pnpm`, `bun`, `scoop` und `pipx`
+nicht. Von zehn weiteren Coding-CLIs, nach denen gesucht wurde, ist keine installiert.
+
+**Zu den genannten Diensten** (aus deren Dokumentation im Netz, am 2026-12-11 über eine Suche gelesen; an
+keinem laufenden Dienst geprüft):
+
+- **Mammouth** bietet eine OpenAI-kompatible Adresse für Chat Completions (`https://api.mammouth.ai/v1`), mit
+  Schlüssel. Das Abo enthält ein monatliches Guthaben für diese Adresse; die genannten Beträge sind nicht
+  nachgeprüft. Darüber hinaus wird nach Verbrauch gezahlt. Das ist **kein Abo im Sinn von ADR 0001**.
+- **Open WebUI** ist eine Weboberfläche. Sie bietet daneben eine eigene OpenAI-kompatible Adresse unter
+  `/api` (etwa `/api/chat/completions`), mit eigenem Schlüssel; die Dokumentation nennt auch eine
+  Anthropic-kompatible.
+- **Ollama** ist schon eine Quelle (Vertrag 0004).
+
+## Schnittstelle
+
+### Teil A – Beschriebene CLIs
+
+Eine Beschreibung ist eine JSON-Datei. Das Beispiel ist erfunden:
+
+```jsonc
+{
+  "schema": 1,
+  "id": "beispiel",                       // Kleinbuchstaben, Ziffern, Bindestrich; 1 bis 24 Zeichen
+  "name": "Beispiel-CLI",                 // 1 bis 40 Zeichen, eine Zeile
+  "homepage": "https://beispiel.example/cli",   // https; oder null
+  "program": "beispiel",                  // Name, wie die Shell ihn fände, oder voller Pfad
+  "version": { "arguments": ["--version"] },
+  "launch": { "arguments": [] },          // interaktiver Start
+  "resume": { "arguments": ["--continue"] },   // setzt die letzte Unterhaltung im Ordner fort; oder null
+  "model": { "arguments": ["--model", "{model}"] },   // eigener Schalter für ein Modell; oder null
+  "source": {                             // wie die CLI auf eine Quelle zeigt; null: gar nicht
+    "api": "openai-chat",                 // anthropic | openai-chat | openai-responses
+    "arguments": ["--model", "{model}"],
+    "environment": { "OPENAI_BASE_URL": "{base}", "OPENAI_API_KEY": "{key}" }
+  },
+  "keyVariables": ["BEISPIEL_API_KEY"],   // weitere Schlüsselvariablen, die diese CLI liest
+  "skills": ["~/.agents/skills"],         // woraus sie Skills des Nutzers liest; sonst leer
+  "install": [ { "way": "npm", "package": "@beispiel/cli" } ],   // Wege aus Teil B; sonst leer
+  "update": { "arguments": ["update"] },  // eigener Befehl der CLI zum Aktualisieren; oder null
+  "uninstall": null                       // eigener Befehl der CLI zum Entfernen; oder null
+}
+```
+
+Platzhalter, nur in `model`, `source.arguments` und den Werten von `source.environment`:
+
+| Platzhalter | Wert |
+|---|---|
+| `{model}` | das Modell des Profils |
+| `{endpoint}` | die Adresse der Quelle ohne Pfad, etwa `http://127.0.0.1:11434` |
+| `{base}` | Adresse und Grundpfad, etwa `https://api.mammouth.ai/v1` |
+| `{key}` | der Schlüssel der Quelle nach V7; hat die Quelle keinen, der Platzhalter `tirnanog` |
+
+Regeln:
+
+1. **Eingebaute bleiben eingebaut.** Die Kennungen `claude`, `codex`, `opencode`, `agy` und `generic` kann
+   keine Beschreibung tragen. Ihre Adapter bleiben Code; eine Beschreibung überschreibt sie nicht.
+2. **Woher Beschreibungen kommen** (V1): aus dem Katalog, der neben dem Programm liegt (`clis\<id>.json`),
+   und aus dem, was der Nutzer aufnimmt (`harness.describe`). Der Dienst liest keinen Ordner auf Verdacht:
+   eine eigene Beschreibung gilt erst, wenn der Nutzer sie aufgenommen hat, und liegt dann in der Ablage des
+   Dienstes. Trägt eine eigene die Kennung eines Katalogeintrags, gilt die eigene.
+3. **Prüfung beim Aufnehmen und beim Laden.** Ungültig ist eine Beschreibung, wenn
+   - `schema` nicht `1` ist, die Datei größer als 64 KiB oder kein JSON ist,
+   - `id`, `name` oder `program` nicht zur Form passen (`program`: ein Name aus Buchstaben, Ziffern, `.`, `_`
+     und `-`, oder ein voller Pfad; nie mit Argumenten),
+   - eine der Argumentlisten einen Headless-Schalter, einen Headless-Unterbefehl oder einen Schalter enthält,
+     der die Zustimmung des Nutzers überspringt (dieselben Listen wie für Profile, Vertrag 0004, Regel 22),
+   - ein unbekannter Platzhalter vorkommt oder ein Platzhalter an einer anderen Stelle steht,
+   - `source.environment` einer Variable, deren Name auf `KEY`, `TOKEN`, `SECRET`, `PASSWORD` oder `PASSWD`
+     endet, etwas anderes gibt als genau `{key}`. In einer Beschreibung steht nie ein Schlüssel.
+
+   Eine ungültige Beschreibung steht in der Liste mit ihrem Grund (`problem`) und wird nicht benutzt:
+   nichts daraus wird gestartet. Unbekannte Felder werden ignoriert.
+4. **Was eine beschriebene CLI kann:**
+
+   | Fähigkeit | Beschriebene CLI |
+   |---|---|
+   | Zustand | nur aus Ausgabe und Prozess wie `generic`: `working`, `idle`, am Ende `exited` oder `failed`; nie `blocked` oder `done` |
+   | Fortsetzen | wenn `resume` gesetzt ist. Der Hub kennt die Unterhaltung nicht; welche fortgesetzt wird, bestimmt die CLI. Laufen zwei Sitzungen im selben Ordner, kann es die falsche sein; die Oberfläche sagt das. |
+   | Quelle | wenn `source` gesetzt ist und die Quelle `source.api` spricht |
+   | Modell ohne Quelle | wenn `model` gesetzt ist |
+   | Skills | Ziel des Abgleichs, wenn einer der Ordner in `skills` das Ziel des Abgleichs ist (Vertrag 0006) |
+   | MCP | `unsupported`; der Abgleich fasst sie nicht an |
+   | Verbrauch | keiner; im Kopf gibt es kein Feld |
+   | Gates | wie bei jeder Sitzung (Vertrag 0007): die Meldung kommt von Brokkr, nicht von der CLI |
+
+5. **Abo-Schutz gilt unverändert.** Der Start ist interaktiv, die Schlüsselvariablen fallen aus der
+   Umgebung (Vertrag 0004, Regel 21), dazu die in `keyVariables` genannten. Gesetzt wird eine davon nur beim
+   Binden an eine Quelle.
+6. **Abrechnung.** Ein Profil einer beschriebenen CLI ohne Quelle bekommt `billing: "unknown"`, angezeigt
+   als „eigene Anmeldung". Der Hub kann nicht sehen, ob die CLI ein Abo benutzt oder einen Schlüssel, den
+   sie selbst gespeichert hat. `subscription` heißen nur die vier eingebauten, deren Anmeldung belegt ist.
+7. **Fassung.** `Detect` sucht `program` und führt, wenn es da ist, `program` mit `version.arguments` aus;
+   aus der Ausgabe gilt die erste Folge der Form `Zahl.Zahl[.Zahl]`. Eine geprüfte Hauptfassung gibt es
+   für beschriebene CLIs nicht.
+
+### Teil B – Verwaltung
+
+```jsonc
+// Harness (erweitert Vertrag 0002; die bisherigen Felder bleiben)
+{
+  "id": "beispiel", "name": "Beispiel-CLI",
+  "origin": "own",                        // builtin: Adapter im Code | catalog | own
+  "enabled": true,                        // false: abgeschaltet (Regel 14)
+  "installed": false, "version": null, "path": null,
+  "capabilities": { "signals": false, "resume": true, "usage": false, "skills": true, "mcp": false },
+  "way": null,                            // Weg, auf dem sie installiert ist; null: unbekannt (Regel 10)
+  "ways": [                               // Wege, die Beschreibung oder Adapter nennen
+    { "way": "npm", "package": "@beispiel/cli", "available": true, "problem": null }
+  ],
+  "latest": null,                         // neueste Fassung laut Paketverwalter; nur nach harness.check
+  "latestCheckedAt": null,
+  "homepage": "https://beispiel.example/cli",
+  "problem": null                         // z. B. warum die Beschreibung ungültig ist
+}
+
+// MaintenancePlan
+{
+  "harnessId": "beispiel",
+  "action": "install",                    // install | update | remove
+  "way": "npm",
+  "command": ["npm", "install", "--global", "@beispiel/cli"],   // null: der Hub führt nichts aus
+  "blocked": null,                        // Grund, warum nichts ausgeführt wird
+  "manual": null,                         // was der Nutzer selbst tun muss, z. B. die Seite mit der Anleitung
+  "sessions": [],                         // laufende Sitzungen dieser CLI
+  "stays": ["Einstellungen und Anmeldung der CLI"]   // was die Aktion nicht anfasst
+}
+```
+
+`Session` bekommt ein Feld `maintenance`: `null`, oder `{ "harnessId", "action", "way" }` für eine Sitzung,
+in der ein Verwaltungsbefehl läuft.
+
+**Wege.** Der Hub kennt eine feste Liste von Wegen, und je Weg ein festes Muster. Aus der Beschreibung
+kommt nur der Paketname (V2):
+
+| Weg | Installieren | Aktualisieren | Entfernen | Neueste Fassung (nur `harness.check`) |
+|---|---|---|---|---|
+| `npm` | `npm install --global <paket>` | `npm install --global <paket>@latest` | `npm uninstall --global <paket>` | `npm view <paket> version` |
+| `winget` | `winget install --id <paket> --exact --source winget` | `winget upgrade --id <paket> --exact --source winget` | `winget uninstall --id <paket> --exact` | vor dem Bau zu belegen |
+| `eigen` | – | `<programm> <update.arguments>` | `<programm> <uninstall.arguments>`, wenn genannt | – |
+
+Ob `uv` als vierter Weg dazukommt, ist V3. Die Muster sind vor dem Bau an den Hilfetexten der
+installierten Fassungen zu belegen (siehe „Nicht nachgewiesen"); verbindlich ist, **dass** es je Weg genau
+ein Muster gibt und keine Beschreibung es ändert.
+
+Form des Paketnamens: `npm` – ein Name mit oder ohne Bereich (`@bereich/name`), ohne Fassung, Adresse oder
+Pfad; `winget` – eine Kennung aus Buchstaben, Ziffern, `.`, `+`, `_` und `-`. Alles andere macht den Weg
+ungültig (`problem`).
+
+Regeln:
+
+8. **Zeigen, freigeben, ausführen.** `harness.plan` baut den Plan und führt nichts aus. `harness.run`
+   bekommt die Befehlszeile, die der Plan gezeigt hat; baut der Dienst in dem Moment eine andere, lehnt er
+   ab (Plan veraltet). Die Freigabe ist der Aufruf `harness.run` für genau eine CLI und eine Aktion.
+9. **Der Befehl läuft als sichtbare Sitzung.** Der Dienst startet ihn im Pseudo-Terminal wie jede Sitzung,
+   im Benutzerordner, mit der Umgebung des Dienstes ohne die Schlüsselvariablen. Der Nutzer sieht die
+   Ausgabe und beantwortet Rückfragen selbst (Lizenz, Quellenvereinbarung, Benutzerkontensteuerung). Der Hub
+   hängt keinen Schalter an, der Rückfragen überspringt, und tippt nichts in diese Sitzung. Sie hat kein
+   Profil, lässt sich nicht fortsetzen und steht mit Aktion und CLI im Titel in der Liste.
+10. **Der Weg einer installierten CLI.** Bekannt ist er, wenn der Hub sie selbst installiert hat oder wenn
+    der Fundort ihn eindeutig zeigt (das Programm liegt im Ordner der globalen `npm`-Pakete). Sonst ist er
+    unbekannt: der Hub rät nicht. Der Nutzer kann ihn einmal nennen (`harness.setWay`); bis dahin bietet der
+    Hub nur den eigenen Befehl der CLI an (`eigen`), wenn es einen gibt, und sonst die Seite der CLI.
+11. **Gibt es keinen Weg, führt der Hub nichts aus.** Eine CLI, die sich nur über ein Skript von ihrer
+    Seite installieren lässt, bekommt im Plan `manual` mit der Adresse ihrer Seite. Der Nutzer installiert
+    selbst; danach erkennt der Hub sie.
+12. **Nicht bei laufenden Sitzungen.** `update` und `remove` sind gesperrt, solange eine Sitzung dieser CLI
+    läuft; der Plan nennt sie in `sessions`. Der Hub beendet sie nicht.
+13. **Nach dem Ende** der Verwaltungssitzung liest der Dienst die CLI neu (`Detect`) und meldet
+    `harness.changed`. Nach einem gelungenen `install` merkt er sich den Weg. Scheitert der Befehl, steht
+    die Sitzung als `failed` da, mit ihrer Ausgabe; der Hub versucht nichts noch einmal.
+14. **Abschalten** (`harness.setEnabled`) ändert nichts auf der Platte. Eine abgeschaltete CLI wird nicht
+    gesucht und nicht gefragt (kein `--version`, kein Verbrauch); ihre Profile sind nicht startbar, mit
+    Grund; sie ist kein Ziel des Skill-Abgleichs und fehlt in der MCP-Übersicht; im Kopf fehlt ihr Feld.
+    Laufende Sitzungen laufen weiter. Beendete bleiben in der Liste und lassen sich erst nach dem
+    Anschalten fortsetzen. Das gilt auch für die vier eingebauten.
+15. **Entfernen** (V5) entfernt das Programm über seinen Weg. Die Einstellungen der CLI samt Anmeldung und
+    Verlauf fasst der Hub nie an; `stays` sagt das. Profile der CLI bleiben und sind „nicht installiert".
+    Den eigenen MCP-Eintrag des Hubs in dieser CLI entfernt weiterhin nur `mcp.remove` (Vertrag 0006); die
+    Oberfläche bietet es vor dem Entfernen an.
+16. **Vergessen** (`harness.forget`) nimmt eine eigene Beschreibung aus der Ablage, wenn keine Sitzung der
+    CLI läuft. Das Programm bleibt installiert. Ihre Profile bleiben und sind nicht startbar. Gibt es für
+    die Kennung einen Katalogeintrag, gilt danach wieder der.
+17. **Nach Updates sehen** (V4) geht nur auf Wunsch und je CLI (`harness.check`): der Dienst führt den
+    Auskunftsbefehl des Wegs aus, ohne Terminal, höchstens 20 Sekunden, und merkt sich `latest`. Das ist
+    eine Anfrage an die Paketquelle, keine an einen Modell-Anbieter. Für `eigen` und einen unbekannten Weg
+    gibt es keine Auskunft; „Aktualisieren" sagt dann selbst, ob es etwas gab.
+18. **Nach einem Update** zeigt die Oberfläche die alte und die neue Fassung. Springt bei einer eingebauten
+    CLI die Hauptfassung, gilt Vertrag 0003: „Adapter nicht gegen diese Fassung geprüft".
+
+### Teil C – Quellen im Netz
+
+`ModelSource` (Vertrag 0004) bekommt eine vierte Art und drei Felder:
+
+```jsonc
+{
+  "id": "mammouth",
+  "kind": "compatible",                   // neu: ein Endpunkt, der eine der drei Sprachen spricht
+  "name": "Mammouth",
+  "endpoint": "https://api.mammouth.ai",  // ohne Pfad
+  "basePath": "/v1",                      // neu; Vorgabe /v1 (Open WebUI: /api)
+  "scope": "network",                     // neu, abgeleitet: machine | network
+  "keyVariable": "MAMMOUTH_API_KEY",      // neu: Name der Variable mit dem Schlüssel; null: ohne Schlüssel
+  "apis": ["openai-chat"],                // bei compatible vom Nutzer genannt
+  "toolCalls": true,                      // bei compatible vom Nutzer genannt
+  "program": null, "arguments": [],       // im Netz immer null
+  "state": "unknown", "stateDetail": "Im Netz: der Hub fragt nicht.",
+  "models": []
+}
+```
+
+Regeln:
+
+19. **Adresse** (ändert Vertrag 0004, Regel 12, nur für `compatible`): `https` an jede Adresse; `http` nur
+    an diesen Rechner und an private Netze (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10,
+    fc00::/7, fe80::/10). Ohne Benutzerangabe, Abfrage und Fragment. `basePath` beginnt mit `/` und besteht
+    aus Buchstaben, Ziffern, `/`, `-`, `_` und `.`. Die Arten `ollama`, `llama-server` und `strata` bleiben
+    auf diesem Rechner.
+20. **Der Hub fragt nur Quellen auf diesem Rechner.** `scope` ist `machine` für 127.0.0.1, ::1 und
+    localhost, sonst `network`. Eine Quelle im Netz bekommt keine Anfrage vom Hub: kein Zustand, keine
+    Modell-Liste. Eine `compatible`-Quelle auf diesem Rechner fragt er wie `llama-server` an
+    `<basePath>/models`, nur `GET`, ohne Schlüssel; jede HTTP-Antwort, auch 401 oder 403, heißt `running`.
+21. **Modell.** Wo der Hub keine Liste hat, tippt der Nutzer den Namen des Modells im Profil. Regel 20 aus
+    Vertrag 0004 („Quelle läuft, Modell steht in der Liste") gilt dann nicht; ein Tippfehler zeigt sich
+    erst in der Sitzung.
+22. **Abrechnung.** Ein Profil mit einer Quelle im Netz ist `remote`, angezeigt als „Netz". Der Hub sieht
+    nicht, ob das Guthaben eines Abos reicht oder nach Verbrauch gezahlt wird; die Oberfläche sagt an der
+    Quelle, am Profil und an der Sitzung, dass dort **nicht das Abo der CLI** läuft.
+23. **Der Schlüssel** (V7). Die Quelle nennt den Namen einer Umgebungsvariable des Nutzers: Großbuchstaben,
+    Ziffern, `_`; keine der Schlüsselvariablen des Abo-Schutzes. Der Hub speichert nur den Namen. Beim
+    Start einer Sitzung prüft der Dienst, ob die Variable gesetzt ist; fehlt sie, ist das Profil nicht
+    startbar, mit Grund. Wie der Schlüssel zur CLI kommt:
+    - Kann die CLI einen **Namen** nehmen, gibt der Adapter ihr den Namen; die Variable bleibt in der
+      Umgebung der Sitzung.
+    - Braucht die CLI den Wert unter einem eigenen Namen (`{key}` in einer Beschreibung, bei Claude Code
+      `ANTHROPIC_AUTH_TOKEN`), setzt der Dienst diese Variable für genau diese Sitzung auf den Wert. Der
+      Wert steht nur im Speicher und in der Umgebung des gestarteten Prozesses: nie in Ablage, Protokoll,
+      Mitteilung, Aufzeichnung oder Startdatei.
+24. **Starten und Stoppen** gibt es für Quellen im Netz nicht; `program` ist dort immer `null`.
+25. **Welche CLI mit welcher Quelle** entscheidet wie bisher die Sprache: die CLI muss eine der `apis` der
+    Quelle sprechen. Für die genannten Dienste hieße das nach dem Befund: Mammouth (`openai-chat`) geht mit
+    OpenCode und mit beschriebenen CLIs dieser Sprache, nicht mit Codex (`openai-responses`) und nicht mit
+    Claude Code (`anthropic`). Die Bindung je eingebauter CLI an eine Quelle mit Grundpfad und Schlüssel
+    wird vor dem Bau belegt und als Nachtrag abgenommen, wie in Vertrag 0004.
+
+### Methoden (Client an Dienst)
+
+Zusätzlich zu den bisherigen. `protocol` bleibt `1`: es kommen nur Methoden und Felder dazu.
+
+| Methode | Parameter | Ergebnis |
+|---|---|---|
+| `harness.list` | – | `Harness[]` mit den neuen Feldern; auch abgeschaltete und nicht installierte |
+| `harness.describe` | `{ description: string }` (der Inhalt der Datei) | `Harness`; nimmt auf oder ersetzt die eigene Beschreibung dieser Kennung |
+| `harness.forget` | `{ harnessId }` | `{}` |
+| `harness.setEnabled` | `{ harnessId, enabled: bool }` | `Harness` |
+| `harness.setWay` | `{ harnessId, way }` (`null` nimmt die Angabe zurück) | `Harness` |
+| `harness.check` | `{ harnessId }` | `Harness` mit `latest` |
+| `harness.plan` | `{ harnessId, action, way? }` | `MaintenancePlan` |
+| `harness.run` | `{ harnessId, action, way, command: string[], cols, rows }` | `Session` |
+
+`source.add` und `source.update` bekommen `basePath?`, `keyVariable?`, `apis?` und `toolCalls?`; die
+letzten beiden zählen nur bei `compatible`.
+
+Neue Fehler: `-32016` Beschreibung oder Verwaltungsangabe ungültig (mit Feld und Grund, wie `-32010`),
+`-32017` Verwaltung gesperrt (laufende Sitzungen, kein Weg, CLI abgeschaltet; mit Grund), `-32018` Plan
+veraltet (die Befehlszeile ist nicht mehr die gezeigte).
+
+### Mitteilungen (Dienst an Client)
+
+| Mitteilung | Inhalt | Wann |
+|---|---|---|
+| `harness.changed` | `Harness` | nach jeder der Methoden oben, die etwas ändert, und nach dem Ende einer Verwaltungssitzung |
+| `harness.removed` | `{ harnessId }` | nach `harness.forget`, wenn kein Katalogeintrag bleibt |
+
+### Befehlszeile
+
+Jeder Befehl kennt `--json`.
+
+| Befehl | Wirkung |
+|---|---|
+| `tirnanog cli ls` | `harness.list`; Spalten CLI, HERKUNFT, AN, FASSUNG, WEG, NEU |
+| `tirnanog cli add <datei>` | `harness.describe` |
+| `tirnanog cli forget <cli>` | `harness.forget` |
+| `tirnanog cli enable <cli>` · `disable <cli>` | `harness.setEnabled` |
+| `tirnanog cli way <cli> <weg>` | `harness.setWay` |
+| `tirnanog cli check <cli>` | `harness.check` |
+| `tirnanog cli install <cli> [--way <weg>] [--yes]` · `update …` · `remove …` | zeigt den Plan, fragt „Ausführen? [j/N]", dann `harness.run`; nennt die Sitzung. Ohne Terminal und ohne `--yes` führt es nichts aus. |
+
+Quellen der Art `compatible` anlegen geht wie alle Quellen nur in der Oberfläche.
+
+### Oberfläche
+
+Eine Ansicht „CLIs": je CLI Herkunft, Fassung, Weg, ob sie an ist, was sie kann, und die Aktionen mit dem
+Plan vor der Freigabe. Die Ansicht „Quellen" bekommt die Art „kompatibel" mit Grundpfad, Sprachen und dem
+Namen der Schlüsselvariable. Wie beides aussieht, wird nach der Abnahme dieses Vertrags an zwei Varianten
+gewählt (V8); alle Farben stehen in `Theme.xaml`.
+
+### Module
+
+| Modul | Neu |
+|---|---|
+| `TirNaNog.Core` | `HarnessDescription` mit der Prüfung aus Regel 3; `MaintenanceRules` (Wege, Muster, Form der Paketnamen, Plan); die Regeln 19 bis 23 für Quellen; `Billing.Unknown` – alles ohne Ein- und Ausgabe |
+| `TirNaNog.Adapters` | ein Adapter, der sich aus einer Beschreibung füllt; die eingebauten nennen ihre Wege; `Bind` kennt Grundpfad und Schlüssel |
+| `TirNaNog.Protocol`, `TirNaNog` | Typen, Methoden, Mitteilungen, Fehler, der Befehl `cli` |
+| `TirNaNog.Dienst` | Ablage der eigenen Beschreibungen, von `enabled` und `way`; liest den Katalog; baut Pläne; startet Verwaltungssitzungen über `TirNaNog.Pty` |
+| `TirNaNog.App` | Ansicht „CLIs", Art „kompatibel" in „Quellen"; reiner Client |
+
+Tests und Architekturtests, die dazukommen:
+
+- Die Prüfung der Beschreibungen als reine Funktion: jede Regel aus 3 mit einem gültigen und einem
+  ungültigen Fall. Jede Datei des Katalogs besteht sie.
+- Die Muster je Weg gegen feste Erwartungen; kein Paketname mit Fassung, Adresse, Pfad oder Leerraum kommt
+  durch.
+- Verwaltungsbefehle startet genau eine Klasse, und nur mit einer Befehlszeile aus `MaintenanceRules`.
+- HTTP spricht der Dienst weiterhin nur an Adressen dieses Rechners (Regel 20).
+- Der Wert einer Schlüsselvariable erscheint in keiner Textdarstellung, keiner Ablage und keinem
+  Protokoll (Test mit einem erfundenen Wert, nach dem gesucht wird).
+- Getestet wird nur gegen erfundene Programme und einen umgelegten Katalog (`TIRNANOG_CLIS`); kein Test
+  und kein Probedienst installiert, aktualisiert oder entfernt etwas auf dem Rechner.
+
+## Änderungen an bestehenden Verträgen
+
+- **0001:** Begriff „Modell-Quelle": auch ein Endpunkt im Netz. Grenze 3: der Dienst darf nach Anzeige und
+  Freigabe den Befehl eines Paketverwalters oder den eigenen Befehl einer CLI zum Installieren,
+  Aktualisieren und Entfernen starten. Grenze 4: das geschieht als sichtbare Sitzung über `TirNaNog.Pty`;
+  als Auskunftsbefehl kommt der des Wegs für die neueste Fassung dazu. „Kein Zugriff über das Netz in
+  Meilenstein 1" meint weiter den Zugriff **auf** den Hub und bleibt.
+- **0002:** `Harness` mit den neuen Feldern; `harnessId` ist keine feste Liste mehr; `Session.maintenance`;
+  die Methoden, Mitteilungen, Fehler und Befehle oben.
+- **0003:** „Eine neue CLI aufzunehmen heißt, einen Adapter zu schreiben" gilt für CLIs mit Signalen; ohne
+  sie reicht eine Beschreibung. Der Satz über `generic` und „jedes Programm" entfällt zugunsten von Teil A.
+  `Billing` bekommt `unknown`. `HarnessCapabilities` bleibt.
+- **0004:** „Keine Quellen auf anderen Rechnern" entfällt für die Art `compatible`. Regel 12 geändert durch
+  Regel 19, Regel 13 ergänzt durch Regel 20, Regel 19 dort (Abrechnung) ergänzt durch die Regeln 6 und 22,
+  Regel 20 dort eingeschränkt durch Regel 21, Regel 21 dort ergänzt durch Regel 23. „Keine Zugangsdaten in
+  Profilen oder Quellen" bleibt: gespeichert wird nur ein Name. Offener Punkt 2 (Quellen mit Zugangsschutz)
+  ist damit beantwortet, offener Punkt 4 (weitere CLIs) durch Teil A.
+- **0005:** für eine abgeschaltete CLI liest der Dienst keinen Verbrauch und zeigt kein Feld.
+- **0006:** Ziele des Skill-Abgleichs sind auch beschriebene CLIs (Regel 4); abgeschaltete CLIs sind keine
+  Ziele und fehlen in der MCP-Übersicht.
+
+## Fehler und Grenzen
+
+- **Paketverwalter fehlt:** der Weg steht in `ways` mit `available: false` und Grund; der Plan ist gesperrt.
+- **Der Befehl scheitert oder wird abgebrochen:** die Sitzung endet als `failed`; der Dienst liest die CLI
+  neu und zeigt, was jetzt da ist. Ein halb installiertes Paket räumt der Hub nicht auf.
+- **Der Dienst endet während einer Verwaltungssitzung:** der Befehl endet mit (sein Pseudo-Terminal gehört
+  dem Dienst). Beim nächsten Start steht die Sitzung als `failed` da; fortsetzen lässt sie sich nicht.
+- **Rechte:** verlangt ein Paketverwalter erhöhte Rechte, fragt Windows den Nutzer. Der Dienst selbst läuft
+  nie erhöht und fordert das nicht an.
+- **Zwei CLIs, ein Programmname:** gewinnt, was die Shell zuerst fände; `path` zeigt es.
+- **Eine Beschreibung sagt etwas Falsches** (falscher Schalter, falsches Paket): der Hub merkt es nicht vor
+  dem Start. Er startet nur, was die Beschreibung nennt, und nur nach den Regeln 3 und 8.
+- **Fremder Code.** Eine installierte CLI läuft unter dem Login des Nutzers und darf, was er darf. Der Hub
+  ändert daran nichts und prüft kein Paket.
+- **Der Abo-Schutz ist für unbekannte CLIs schwächer.** Die Listen der Headless-Schalter sind an den vier
+  eingebauten CLIs gebaut. Eine beschriebene CLI startet der Hub nur interaktiv und ohne
+  Schlüsselvariablen; hat sie selbst einen Schlüssel gespeichert, benutzt sie ihn, und der Hub sieht es
+  nicht. Deshalb heißt ihre Abrechnung „eigene Anmeldung" und nie „Abo".
+- **Eine Quelle im Netz kostet, was ihr Anbieter berechnet.** Der Hub zeigt keinen Verbrauch dafür.
+
+### Nicht nachgewiesen
+
+- **Die Muster je Weg** an `npm` 11.12.1 und `winget` 1.30.320: nur aus Kenntnis geschrieben, an keinem
+  Hilfetext belegt. Offen ist auch der Auskunftsbefehl für die neueste Fassung bei `winget`.
+- **Ob `npm` und `winget` im Pseudo-Terminal des Dienstes laufen** wie in einer Konsole (`npm` ist hier ein
+  Skript, `winget` ein App-Alias) und wie ihre Rückfragen dort aussehen.
+- **Die Wege und Paketnamen der vier eingebauten CLIs** und ob sie einen eigenen Befehl zum Aktualisieren
+  haben. Wird vor dem Bau aus `--help` und `npm ls --global` gelesen und als Befund nachgetragen.
+- **Die Bindung an eine Quelle mit Schlüssel:** ob OpenCode in der Konfiguration aus der Umgebung einen
+  Variablennamen annimmt und ob Codex einen Anbieter mit dem Namen einer Schlüsselvariable nimmt. Beides
+  entscheidet, wo der Dienst nach Regel 23 einen Wert umsetzen müsste.
+- **Mammouth und Open WebUI:** Adressen, Sprachen und Guthaben stehen hier, wie die Dokumentation sie nennt.
+  An keinem der beiden ist etwas geprüft; die erste Sitzung darüber startet der Nutzer.
+- **Welche CLIs im Katalog stehen.** Das legt Plan 0003 fest; jede wird vorher an Hilfetext und
+  Dokumentation ihrer Fassung belegt, ohne sie mit einem Modell zu starten.
+
+## Offene Punkte
+
+**Entschieden mit der Abnahme am 2026-12-11: in V1 bis V7 gilt a).** Die anderen Fassungen sind verworfen
+und stehen nur noch zum Nachlesen da. Damit gilt: Beschreibungen kommen aus dem mitgelieferten Katalog und
+aus eigenen Dateien; installiert wird nur über feste Wege mit festen Mustern; Python-Werkzeuge installiert
+der Hub nicht; nach Updates sieht er nur auf Knopfdruck; „Entfernen" nimmt nur das Programm; Quellen im
+Netz sind erlaubt und als „Netz" gekennzeichnet; von einem Schlüssel kennt der Hub nur den Namen der
+Variable und setzt den Wert höchstens für eine Sitzung im Speicher um. Offen bleibt V8.
+
+1. **V1 Woher kommen Beschreibungen?**
+   a) Aus einem Katalog, der mit dem Hub ausgeliefert wird, und aus eigenen Dateien, die du aufnimmst.
+   Eine neue CLI geht damit ohne neue Fassung des Hubs.
+   b) Nur eigene Dateien; kein Katalog. Weniger zu pflegen, aber jede CLI musst du selbst beschreiben.
+   c) Zusätzlich ein Katalog aus dem Netz. Dann holte der Hub Dateien, die bestimmen, was er installiert;
+   das läuft gegen „der Hub lädt nichts herunter".
+2. **V2 Wie frei sind die Installationsbefehle?**
+   a) Feste Wege mit festen Mustern (`npm`, `winget`, eigener Befehl der CLI). Eine Beschreibung nennt nur
+   den Paketnamen. CLIs, die nur über ein Skript von ihrer Seite kommen, installierst du selbst; der Hub
+   zeigt die Seite und erkennt sie danach.
+   b) Beschreibungen dürfen ganze Befehlszeilen nennen. Damit geht jede CLI, aber eine Datei kann dann
+   jeden Befehl enthalten, und die Freigabe ist der einzige Schutz.
+3. **V3 Python-Werkzeuge über den Hub installieren?** Einige Coding-CLIs sind Python-Programme (etwa Aider).
+   a) Nicht in der ersten Fassung. Du installierst sie selbst, wenn du sie willst; der Hub führt sie
+   danach wie jede beschriebene CLI.
+   b) `uv` als vierter Weg (`uv tool install <paket>`). Das bringt Python-Werkzeuge auf den Rechner, nicht
+   in ein Projekt; ob dein Python-Verbot das trägt, ist deine Entscheidung.
+4. **V4 Wie erfährt der Hub von einem Update?**
+   a) Nur auf Knopfdruck je CLI, über den Auskunftsbefehl des Paketverwalters.
+   b) Gar nicht; „Aktualisieren" sagt selbst, ob es etwas gab.
+   c) Einmal beim Start des Dienstes für alle. Bequemer, aber der Hub fragt dann ungefragt ins Netz.
+5. **V5 Was nimmt „Entfernen" mit?**
+   a) Nur das Programm. Einstellungen, Anmeldung und Verlauf der CLI bleiben; den MCP-Eintrag des Hubs
+   bietet die Oberfläche vorher zum Entfernen an.
+   b) Nach einer zweiten Rückfrage auch den Einstellungsordner der CLI. Dann löscht der Hub Dateien mit
+   Anmeldung und Verlauf; das ist nicht umkehrbar.
+6. **V6 Quellen im Netz erlauben?**
+   a) Ja, als Art „kompatibel", gekennzeichnet als „Netz", und der Hub fragt sie nie selbst. Damit gehen
+   Mammouth, Open WebUI auf einem anderen Rechner und jeder ähnliche Dienst. Es ist dann möglich, über den
+   Hub eine Sitzung zu starten, die nach Verbrauch kostet; die Kennzeichnung ist der Schutz davor.
+   b) Nein; Quellen bleiben auf diesem Rechner. Dann geht Open WebUI nur lokal und Mammouth gar nicht.
+7. **V7 Wie kommt der Schlüssel einer geschützten Quelle zur CLI?**
+   a) Du setzt eine Umgebungsvariable, der Hub kennt ihren Namen. Kann die CLI einen Namen nehmen, bleibt
+   es dabei; braucht sie den Wert unter eigenem Namen, setzt der Dienst ihn für diese eine Sitzung um, nur
+   im Speicher.
+   b) Nur Namen. CLIs, die den Wert unter eigenem Namen brauchen, gehen mit geschützten Quellen nicht.
+   c) Der Hub kennt gar keinen Schlüssel; du trägst ihn in der CLI selbst ein. Dann schreibt die CLI ihn in
+   ihre Einstellungen, und sie kann ihn auch in einer Abo-Sitzung benutzen.
+8. **V8 Anzeige:** zwei Varianten der Ansicht „CLIs" zum Ansehen (1280 Pixel und die kleinste
+   Fenstergröße von 940 Pixel, Kontrast geprüft) folgen nach der Abnahme dieses Vertrags, vor dem Bau der Ansicht.
+
+## Befund zu Teil B – Nachträge N1 bis N5, zur Abnahme
+
+Gelesen am 2026-12-11 auf diesem Rechner, nur Hilfetexte (`--help`) und `npm ls --global --depth 0`. Nichts
+wurde installiert, aktualisiert oder entfernt, und keine CLI lief mit einem Modell. Der Befund beantwortet
+drei der Punkte unter „Nicht nachgewiesen"; wo er mehr festlegt, als der Vertrag sagt, steht ein Nachtrag.
+
+**Die Muster je Weg** stehen so in den Hilfetexten:
+
+| Weg | Belegt an | Ergebnis |
+|---|---|---|
+| `npm` 11.12.1 | `npm install --help`, `npm uninstall --help`, `npm view --help` | `install [<package-spec> ...]` mit `--global`, `uninstall [<@scope>/]<pkg>` mit `--global`, `view [<package-spec>] [<field>]`. Die Muster der Tabelle gelten. |
+| `winget` 1.30.320 | `winget install --help`, ebenso `upgrade`, `uninstall` und `list` | `--id`, `--exact` und `--source` gibt es bei allen dreien. Die Muster der Tabelle gelten. |
+
+**Die vier eingebauten CLIs:**
+
+| CLI | Paket | Eigener Befehl zum Aktualisieren | Eigener Befehl zum Entfernen |
+|---|---|---|---|
+| Claude Code 2.1.341 | keines gefunden (eigener Installer) | `claude update` („package-manager installs update through the package manager") | keiner im Hilfetext |
+| Codex 0.177.1 | `npm`: `@openai/codex` | `codex update` | keiner im Hilfetext |
+| OpenCode 2.2.5 | `npm`: `@opencode/cli` | `opencode upgrade` | `opencode uninstall` („keeping session data, configuration, and state"); fragt nach, `--force` überspringt die Rückfrage |
+| AGY 1.5.28 | keines gefunden (eigener Ordner) | keiner im Hilfetext | keiner im Hilfetext |
+
+- **N1 Auskunft bei `winget`.** Die neueste Fassung liest `harness.check` mit
+  `winget list --id <paket> --exact --upgrade-available --disable-interactivity --output-locale en-US`. Die
+  Schalter stehen im Hilfetext; wie die Ausgabe aussieht, ist nicht geprüft und wird beim Bau gegen eine
+  aufgezeichnete Ausgabe gedeutet.
+- **N2 Der eigene Befehl geht vor.** Hat eine CLI einen eigenen Befehl zum Aktualisieren oder Entfernen,
+  ist er der Vorschlag im Plan, auch wenn ihr Weg bekannt ist: die CLI weiß selbst, wie sie installiert
+  ist. Das Muster des Paketverwalters bleibt wählbar (`way` in `harness.plan`). Das ändert Regel 10, die
+  den eigenen Befehl nur als Ersatz für einen unbekannten Weg nennt.
+- **N3 Schalter, die eine Rückfrage überspringen, hängt der Hub nie an** – auch nicht die, die ein
+  Hilfetext anbietet: `--force` bei `opencode uninstall`, `--accept-package-agreements`,
+  `--accept-source-agreements` und `--silent` bei `winget`. Ein Architekturtest prüft die Muster darauf.
+  (Regel 9 sagt das allgemein; hier stehen die Namen.)
+- **N4 AGY und Claude Code ohne Weg.** Für AGY gibt es weder Paket noch eigenen Befehl: der Plan nennt für
+  jede Aktion `manual` mit der Seite der CLI. Claude Code lässt sich über den Hub aktualisieren
+  (`claude update`), aber nicht installieren oder entfernen; auch dort `manual`.
+- **N5 „Entfernen" bei OpenCode** benutzt nach N2 `opencode uninstall`. Laut Hilfetext bleiben
+  Sitzungsdaten, Einstellungen und Zustand; das passt zu V5 a). Ob es auch ein über `npm` installiertes
+  OpenCode entfernt, ist nicht geprüft; scheitert es, bleibt `npm uninstall --global @opencode/cli` wählbar.
+
+Weiter nicht nachgewiesen: ob `npm` und `winget` im Pseudo-Terminal des Dienstes laufen wie in einer
+Konsole, die Hilfetexte von `codex update` und `claude update` über die eine Zeile hinaus, und alles zu
+Teil C (Bindung mit Grundpfad und Schlüssel, Mammouth, Open WebUI).

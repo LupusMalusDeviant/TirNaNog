@@ -1,7 +1,9 @@
 # Vertrag 0005 – Verbrauch
 
 Status: **Abgenommen** · 2026-12-10 · V1 bis V6 entschieden: V1 a), V2 a), V3 b), V4 a), V5 a), V6 a) ·
-Anzeige: Variante A gewählt · Nachträge N1 bis N18 aus dem Bau von Schritt 22 abgenommen am 2026-12-10
+Anzeige: Variante A gewählt · Nachträge N1 bis N18 aus dem Bau von Schritt 22 abgenommen am 2026-12-10 ·
+ergänzt durch Vertrag 0008 (abgenommen am 2026-12-11): für eine abgeschaltete CLI liest der Dienst keinen
+Verbrauch und zeigt kein Feld
 
 Deckt Stufe D des Plans 0002 (Schritte 21 bis 23). Grundlage: ADR 0001 (echte CLI im Terminal, nur
 Auskunftsbefehle daneben) und Vertrag 0001, Grenze 4. Der Nutzer hat den Vertrag am 2026-12-10 abgenommen,

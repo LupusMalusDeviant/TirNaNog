@@ -133,6 +133,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   0002 nennt je Schritt, was geprüft ist und was beim Nutzer bleibt.
 - Vertrag 0005 „Verbrauch" für Stufe D: woher der Hub je CLI den Stand des Abos nimmt, ohne selbst einen
   Anbieter zu fragen. Abgenommen am 2026-12-10, V1 bis V6 entschieden.
+- Vertrag 0008 „CLI-Verzeichnis", abgenommen am 2026-12-11 (V1 bis V7 jeweils a): weitere CLIs über eine
+  Beschreibung aufnehmen, jede CLI über den Hub installieren, aktualisieren, entfernen und abschalten, und
+  Quellen im Netz (etwa Mammouth, Open WebUI) als Art „kompatibel". Die Verträge 0001 bis 0006 nennen die
+  Änderung in ihrer Statuszeile. Dazu Plan 0003 mit den Schritten in vier Stufen und der Befund zu den
+  Installationswegen (Nachträge N1 bis N5, zur Abnahme). Gebaut ist davon nichts.
 - Abnahme am Rechner, Station A (Claude Code) am 2026-12-11: Zustände aus den Hooks, Nachfrage unter
   „Braucht dich", Abo-Schutz und Verbrauch gegen `/usage` sind an einer echten Abo-Sitzung belegt; Plan 0002
   hält das Ergebnis fest. Der Ablaufzettel sagt jetzt, dass Claude Code im „auto mode" nicht nachfragt und

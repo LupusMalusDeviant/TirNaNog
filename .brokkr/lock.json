@@ -96,10 +96,12 @@
     "docs/contracts/0005-verbrauch.md": "sha256:3ff25edf0609f4a2f630d48c13c6050447f31588d0080e814ceb0bf0480e3ce1",
     "docs/contracts/0006-abgleich.md": "sha256:fb81b31ff39fceb8d196e36af6359186fd534970591c00fae266920a4ee91a88",
     "docs/contracts/0007-gates.md": "sha256:007cf421f92b0b2de666e54da232c00cad946d7b48b892730dde10e43524d83a",
+    "docs/contracts/0008-cli-verzeichnis.md": "sha256:384312c016740f596f1be0dbe341f7e402cce85a32a921869efe7845de349df3",
     "docs/contracts/README.md": "sha256:2b257506d747fa44e958ba78bb852eeed2ccb05a1a529c462847500bcef672e8",
     "docs/plans/0000-vorlage.md": "sha256:23ec61b443327f2539876a15d89c30d133f517013119d534944190b9df4d4a47",
     "docs/plans/0001-aufbau.md": "sha256:d349c6a17acf416ac635fb886abd206c3e28ce3e490c3a5eea90ec540a624c58",
     "docs/plans/0002-schaltpult.md": "sha256:62c70c6472a34a4d1e491ab1ad453ad2686bdc5f860fc8b7f3d7f8cfe162434e",
+    "docs/plans/0003-cli-verzeichnis.md": "sha256:fece16944a1d1e9a269edc1fa86244edb40dbaed6528d13f9182507f0af1915e",
     "docs/plans/README.md": "sha256:54c4c6e20a7a67e584a499e2eef3c68191902da53df453e69b7003a847e5954a",
     "docs/prd/README.md": "sha256:3b6ddfcf5dac51330acdc7e57ffddd5bb7d7219c82388587d414b35250189500",
     "docs/reviews/REVIEW_LOG.md": "sha256:426f3b758cbbd175da18818aff15f68d3f9050d25b9de1d6477f92d718511237",
@@ -535,6 +537,16 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "GateBoard"
+    },
+    {
+      "id": "contract",
+      "version": "1.0.0",
+      "name": "cli-verzeichnis"
+    },
+    {
+      "id": "plan",
+      "version": "1.0.1",
+      "name": "cli-verzeichnis"
     }
   ],
   "resolvedCatalog": [

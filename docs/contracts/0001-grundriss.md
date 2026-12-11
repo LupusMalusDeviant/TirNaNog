@@ -2,7 +2,8 @@
 
 Status: **Abgenommen** · 2026-12-09 · offene Punkte 1 und 3 entschieden am 2026-12-09 · Grenzen 3 und 4
 erweitert durch Vertrag 0004 (abgenommen am 2026-12-09) · Grenze 4 erweitert durch Vertrag 0006 (abgenommen
-am 2026-12-10)
+am 2026-12-10) · Grenzen 3 und 4 und der Begriff „Modell-Quelle" erweitert durch Vertrag 0008 (abgenommen
+am 2026-12-11)
 
 Das Projekt beginnt mit diesem Vertrag, nicht mit Code. Er legt fest, was TirNaNog tut und wo die Grenzen
 seiner Module liegen. Jede spätere Schnittstelle bekommt einen eigenen Vertrag (`brokkr add contract <Name>`).
@@ -73,6 +74,13 @@ Erweitert durch Vertrag 0006 (abgenommen am 2026-12-10): das Abgleich-Modul aus 
 nur unter den Zielordner `~/.agents/skills`; zu Grenze 4 führt es nach Freigabe die `mcp`-Befehle der CLIs
 aus (eintragen, entfernen) und auf Wunsch deren Lesebefehle. Einen Token fasst es dabei nie an.
 
+Erweitert durch Vertrag 0008 (abgenommen am 2026-12-11): eine Modell-Quelle kann auch ein Endpunkt im Netz
+sein; der Hub fragt ihn nie selbst. Zu Grenze 3 darf der Dienst nach Anzeige und Freigabe den Befehl eines
+Paketverwalters oder den eigenen Befehl einer CLI zum Installieren, Aktualisieren und Entfernen starten; zu
+Grenze 4 geschieht das als sichtbare Sitzung über `TirNaNog.Pty`, und als Auskunftsbefehl kommt der des
+Paketverwalters für die neueste Fassung dazu. „Kein Zugriff über das Netz in Meilenstein 1" meint weiter den
+Zugriff auf den Hub und bleibt.
+
 Eigener Datenordner: `%LOCALAPPDATA%\TirNaNog\` (Datenbank, Protokolle, Sitzungspuffer, Startdateien).
 
 ## Schnittstellen nach außen
@@ -87,6 +95,7 @@ Eigener Datenordner: `%LOCALAPPDATA%\TirNaNog\` (Datenbank, Protokolle, Sitzungs
 | Skill- und MCP-Abgleich | 0006 |
 | Git-Hooks für Hausregeln | Vertrag in Brokkr, vor Stufe F |
 | Anzeige der Gates an der Sitzung | 0007 |
+| Beschriebene CLIs, ihre Verwaltung, Quellen im Netz | 0008 |
 
 ## Fehler und Grenzen
 

@@ -9,7 +9,11 @@ und `statusline`, das Ereignis `statusline` in `signal.report` · ergänzt durch
 `mcp.set`, `mcp.apply`, `mcp.remove`, `mcp.changed`, die Befehle `skills` und `mcp`, die Fehler `-32013`
 bis `-32015`, `capabilities` mit `skills` und `mcp` · ergänzt durch Vertrag 0007 (abgenommen am
 2026-12-11): `Session.gates`, `session.clearGate`, der Befehl `gates` und die Spalte `GATE` in `ls`; das
-Ereignis `gate` in `signal.report` verarbeitet der Dienst selbst
+Ereignis `gate` in `signal.report` verarbeitet der Dienst selbst · ergänzt durch Vertrag 0008 (abgenommen am
+2026-12-11): `Harness` mit `origin`, `enabled`, `way`, `ways`, `latest`, `homepage` und `problem`;
+`harnessId` ist keine feste Liste mehr; `Session.maintenance`; `harness.describe`, `harness.forget`,
+`harness.setEnabled`, `harness.setWay`, `harness.check`, `harness.plan`, `harness.run`, `harness.changed`,
+`harness.removed`, der Befehl `cli` und die Fehler `-32016` bis `-32018`
 
 ## Zweck
 

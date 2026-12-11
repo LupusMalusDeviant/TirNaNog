@@ -4,7 +4,9 @@ Status: **Abgenommen** · 2026-12-10 · A1 bis A6 entschieden, jeweils a) · Nac
 von Schritt 25 abgenommen am 2026-12-10 · Ansicht „Abgleich": Variante A gewählt und gebaut · Nachträge N15
 bis N18 aus dem Bau der Ansicht abgenommen am 2026-12-10 · Nachträge N19 bis N27 aus dem Bau von Schritt 26
 (MCP) abgenommen am 2026-12-10 · MCP-Teil der Ansicht: Variante A gewählt (unter den Skills) und gebaut ·
-Nachträge N28 und N29 aus dem Bau des MCP-Teils der Ansicht abgenommen am 2026-12-10
+Nachträge N28 und N29 aus dem Bau des MCP-Teils der Ansicht abgenommen am 2026-12-10 · ergänzt durch
+Vertrag 0008 (abgenommen am 2026-12-11): Ziele des Skill-Abgleichs sind auch beschriebene CLIs;
+abgeschaltete CLIs sind keine Ziele und fehlen in der MCP-Übersicht
 
 Deckt Stufe E des Plans 0002 (Schritte 24 bis 27). Grundlage: ADR 0005 (ein MCP-Eintrag für Bifröst, Skills
 als abgeglichene Dateien, führend ist `~/.claude/skills`) und Vertrag 0001, Grenze 3 (dauerhafte Änderungen

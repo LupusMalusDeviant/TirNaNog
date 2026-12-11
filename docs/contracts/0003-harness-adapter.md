@@ -9,7 +9,10 @@ durch Vertrag 0006 (abgenommen am 2026-12-10): der Adapter nennt, woraus seine C
 MCP-Bindung (Befehlszeilen und Deutung der Leseausgabe); er schreibt weiter nichts und startet nichts ·
 Nachtrag S1 (Tasten vor dem Enter, `BeforeSubmit`) abgenommen am 2026-12-11 · ergänzt durch Vertrag 0007
 (abgenommen am 2026-12-11): der Ereignisname `gate` ist vergeben; kein Adapter deutet ihn, und er zählt
-nicht in die Rangfolge der Zustandsquellen
+nicht in die Rangfolge der Zustandsquellen · geändert durch Vertrag 0008 (abgenommen am 2026-12-11): eine
+CLI ohne Signale kommt über eine Beschreibung in den Hub statt über einen Adapter im Code; der Satz, der
+Adapter `generic` starte jedes Programm eines Profils, entfällt zugunsten dieser Beschreibungen; `Billing`
+bekommt `unknown`; die eingebauten Adapter nennen ihre Installationswege
 
 ## Zweck
 

@@ -4,7 +4,10 @@ Status: **Abgenommen** · 2026-12-09 · E1 bis E5 entschieden, jeweils a) · Nac
 von Schritt 17 und Befund B1 bis B7 zur Bindung je CLI abgenommen am 2026-12-09 (B7 in der Fassung a) ·
 Nachträge N11 bis N24 aus dem Bau von Schritt 18 abgenommen am 2026-12-09 · Nachträge N25 bis N43 aus dem
 Bau von Schritt 19 und Variante A der Ansicht „Profile" abgenommen am 2026-12-09, F1 und F2 entschieden,
-jeweils a) · F3 bleibt bis zur Abnahme in Schritt 20 offen
+jeweils a) · F3 bleibt bis zur Abnahme in Schritt 20 offen · geändert durch Vertrag 0008 (abgenommen am
+2026-12-11): eine vierte Art von Quelle (`compatible`) darf im Netz liegen und einen Schlüssel brauchen,
+von dem der Hub nur den Namen der Variable kennt; dafür gelten dort die Regeln 19 bis 25 statt der Regeln
+12, 13 und 20 hier, und die Regeln 19 und 21 hier sind ergänzt; die offenen Punkte 2 und 4 sind beantwortet
 
 Deckt Stufe C des Plans 0002 (Schritte 16 bis 20). Entscheidung dahinter: ADR 0004 (Profile aus CLI mal
 Modell-Quelle). Der Nutzer hat den Vertrag am 2026-12-09 abgenommen, mit den Änderungen an den Verträgen
