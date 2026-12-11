@@ -14,6 +14,12 @@ public sealed record HubOptions(string DataDir, string PipeName)
     /// <summary>Legt das Ziel des Skill-Abgleichs um (Vertrag 0006); für Tests und den Probedienst.</summary>
     public const string SkillTargetVariable = "TIRNANOG_SKILLS_TARGET";
 
+    /// <summary>Legt den Katalog der beschriebenen CLIs um (Vertrag 0008, Regel 2); für Tests und den Probedienst.</summary>
+    public const string CliCatalogVariable = "TIRNANOG_CLIS";
+
+    /// <summary>Der Ordner, in dem der Katalog neben dem Programm liegt: je CLI eine Datei <c>&lt;id&gt;.json</c>.</summary>
+    public const string CliCatalogFolder = "clis";
+
     /// <summary>
     /// Voller Pfad des Programms, das die Hooks der CLIs aufrufen: der Dienst selbst, denn er ist
     /// tirnanog.exe. Sein Ordner kommt vorn in den PATH jeder Sitzung (Vertrag 0003, Regel 6).
@@ -34,6 +40,12 @@ public sealed record HubOptions(string DataDir, string PipeName)
 
     /// <summary>Wohin der Abgleich Skills legt; null: <c>.agents\skills</c> im Benutzerordner.</summary>
     public string? SkillTarget { get; init; } = Set(SkillTargetVariable);
+
+    /// <summary>
+    /// Der Katalog der beschriebenen CLIs. Der Dienst liest ihn einmal beim Start und schreibt nie hinein.
+    /// </summary>
+    public string CliCatalog { get; init; } =
+        Set(CliCatalogVariable) ?? Path.Combine(AppContext.BaseDirectory, CliCatalogFolder);
 
     /// <summary>%LOCALAPPDATA%\TirNaNog und die Pipe des angemeldeten Nutzers (Vertrag 0001 und 0002).</summary>
     public static HubOptions Default() => new(DataPaths.Root(), PipeNames.Control());

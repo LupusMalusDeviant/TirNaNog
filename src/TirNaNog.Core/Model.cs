@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace TirNaNog.Core;
 
@@ -51,14 +52,46 @@ public sealed record Session(
 /// <summary>Was ein Harness kann; die Oberfläche richtet sich danach.</summary>
 public sealed record HarnessCapabilities(bool Signals, bool Resume, bool Usage, bool Skills = false, bool Mcp = false);
 
-/// <summary>Eine Agent-CLI auf diesem Rechner (Vertrag 0002, Datentyp Harness).</summary>
+/// <summary>Woher der Hub eine CLI kennt (Vertrag 0008).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<HarnessOrigin>))]
+public enum HarnessOrigin
+{
+    /// <summary>Ein Adapter im Code.</summary>
+    [JsonStringEnumMemberName("builtin")]
+    BuiltIn,
+
+    /// <summary>Eine Beschreibung aus dem Katalog, der neben dem Programm liegt.</summary>
+    [JsonStringEnumMemberName("catalog")]
+    Catalog,
+
+    /// <summary>Eine Beschreibung, die der Nutzer aufgenommen hat.</summary>
+    [JsonStringEnumMemberName("own")]
+    Own,
+}
+
+/// <summary>
+/// Eine Agent-CLI auf diesem Rechner (Vertrag 0002, Datentyp Harness; erweitert durch Vertrag 0008). Die
+/// Felder der Verwaltung (<c>way</c>, <c>ways</c>, <c>latest</c>) kommen mit Teil B dazu.
+/// </summary>
 public sealed record Harness(
     string Id,
     string Name,
     bool Installed,
     string? Version,
     string? Path,
-    HarnessCapabilities Capabilities);
+    HarnessCapabilities Capabilities)
+{
+    public HarnessOrigin Origin { get; init; }
+
+    /// <summary>false: abgeschaltet (Vertrag 0008, Regel 14). Der Dienst nennt das Feld immer.</summary>
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>Die Seite der CLI, wenn ihre Beschreibung eine nennt.</summary>
+    public string? Homepage { get; init; }
+
+    /// <summary>Warum die Beschreibung nicht benutzt wird; sonst null.</summary>
+    public string? Problem { get; init; }
+}
 
 /// <summary>
 /// Startbare Kombination aus Harness, Quelle und Modell (Vertrag 0004, Datentyp Profile; ersetzt die Fassung

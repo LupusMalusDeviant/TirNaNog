@@ -115,6 +115,7 @@
     "scripts/verify.ps1": "sha256:19af619b80ada1f4eb35d832dcb121d578897014920b863ceaf7f141631e003e",
     "scripts/verify.sh": "sha256:8338ed8faa9e320591e8c68d25ccef18680d63c12a08aa7b66b6a8d4343275f8",
     "src/TirNaNog/Cli.cs": "sha256:c3b7df5fc748ed73c769bf54696365a52b42f39a8658b287a30204258d64969b",
+    "src/TirNaNog/Commands/Clis.cs": "sha256:557f75043b0e1172ad6ce7033f7267d2ac82aebdbcec2db32d8b5ffcad5f1d6b",
     "src/TirNaNog/Commands/Gates.cs": "sha256:c7b91774b09c062906e5a9c37036d03cfa1feb4a8b6f73c4dc2bb7bf31a20edb",
     "src/TirNaNog/Commands/Greet.cs": "sha256:26be4430c4e06b40c63bc8d2211a07d988b7b4f42851c02249eb3ec71e7c37e3",
     "src/TirNaNog/Commands/Ls.cs": "sha256:7513955404b7433db7502f0cbbe5454a1377b1b9d03a90aef09d67998c0109ed",
@@ -139,6 +140,7 @@
     "tests/TirNaNog.Tests/AttentionWatchTests.cs": "sha256:684d694edeb4e22003f12a3b2dbee61d1e133714f75ada8445b32fc3a26ff735",
     "tests/TirNaNog.Tests/ClaudeAdapterTests.cs": "sha256:2b56ed217151f18b18fbdc64dc28cdfde0023c082d9490b9d13739077840c518",
     "tests/TirNaNog.Tests/CliTests.cs": "sha256:0aff8f0827c3481ea22622ba529538f76c6cdfc4c71436c9e17a66b7b7152b53",
+    "tests/TirNaNog.Tests/ClisCommandTests.cs": "sha256:de70aacb5ae6ab0c6fb132186d74576ce4491349440c3d4d23bd06467f937d65",
     "tests/TirNaNog.Tests/CodexAdapterTests.cs": "sha256:e331e200cb36d864fe29d6a74fce1e41bbb1a68feb2e46dc8150a8a9d648c446",
     "tests/TirNaNog.Tests/CommandLineTests.cs": "sha256:2f8ca9b3b95fe6105e90a34f89e7c08ba84139c36aead152074524e0757d7601",
     "tests/TirNaNog.Tests/ConPtyTests.cs": "sha256:174a4e54b7a1db733301c46593257d2feab112b5714912d1d400e389b11fef85",
@@ -149,6 +151,7 @@
     "tests/TirNaNog.Tests/GatesTests.cs": "sha256:6cb68956ded93e480b1e2d63fe3beac9f02591c60ffef54a81d1840215392829",
     "tests/TirNaNog.Tests/GitTests.cs": "sha256:44b197c00df8d8c08907f454c0ca1241d9a4f7838c50797453bf586a957f6a65",
     "tests/TirNaNog.Tests/HarnessDescriptionTests.cs": "sha256:5799a69f8cc9ab670792b7ac6f22b6f49e1175530a062fc577f4ddc4e1affc18",
+    "tests/TirNaNog.Tests/HarnessDirectoryTests.cs": "sha256:565a8aa4b735fd4a98e70dbf002c1778e4e050acebba19822819e87b2e42873f",
     "tests/TirNaNog.Tests/HubServiceTests.cs": "sha256:b9e64eae705dfbcfd92a821df702ca7300087edfda154a8985d1f0ebdf551479",
     "tests/TirNaNog.Tests/LineReaderTests.cs": "sha256:8df058b890dd2092d0823cff74eb18ea9a8c86ec783bd7fbadcd5ae0962f7cb3",
     "tests/TirNaNog.Tests/LsCommandTests.cs": "sha256:d60ee4f3aa45443f0acb83c2b535f760b444b121cdbc631a715be9ff776b7e89",
@@ -559,6 +562,16 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "DescribedAdapter"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "name": "Clis"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "HarnessDirectory"
     }
   ],
   "resolvedCatalog": [

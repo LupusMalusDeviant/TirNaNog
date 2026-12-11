@@ -32,7 +32,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 2. [erledigt] [Claude-prüfbar] `Adapters`: ein Adapter, der sich aus einer Beschreibung füllt – finden, Fassung lesen,
    interaktiv starten, fortsetzen, Modell-Schalter, Bindung an eine Quelle mit Platzhaltern, Skill-Ordner.
    Abo-Schutz wie bei jedem Adapter, dazu `keyVariables`. Tests gegen erfundene Programme.
-3. [Claude-prüfbar] `Protocol`, `Dienst`, Befehlszeile: Katalog neben dem Programm lesen (umlegbar mit
+3. [erledigt] [Claude-prüfbar] `Protocol`, `Dienst`, Befehlszeile: Katalog neben dem Programm lesen (umlegbar mit
    `TIRNANOG_CLIS`), eigene Beschreibungen in der Ablage, `harness.describe`, `harness.forget`,
    `harness.changed`, `harness.removed`, die neuen Felder von `Harness`; `tirnanog cli ls`, `add`, `forget`.
    Am Probedienst mit einer erfundenen CLI prüfen: aufnehmen, Profil anlegen, Sitzung starten, vergessen.

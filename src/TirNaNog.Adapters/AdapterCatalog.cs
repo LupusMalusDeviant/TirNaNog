@@ -27,15 +27,27 @@ public static class AdapterCatalog
     public static IHarnessAdapter Describe(HarnessDescription description, IHost host) =>
         new DescribedAdapter(description, host);
 
-    /// <summary>Je Adapter ein Profil: die CLIs über ihr Abo, die Shell lokal.</summary>
+    /// <summary>
+    /// Ob ein Adapter sein festes Profil zeigt: die eingebauten immer, auch nicht installiert; eine
+    /// beschriebene CLI erst, wenn sie auf dem Rechner ist. Sonst stünde jede CLI des Katalogs als nicht
+    /// startbares Profil in der Liste.
+    /// </summary>
+    public static bool HasProfile(IHarnessAdapter adapter, HarnessInfo info) =>
+        adapter is not DescribedAdapter || info.Installed;
+
+    /// <summary>
+    /// Je Adapter ein Profil: die eingebauten CLIs über ihr Abo, die Shell lokal, eine beschriebene CLI über
+    /// ihre eigene Anmeldung (Vertrag 0008, Regel 6).
+    /// </summary>
     public static Profile ProfileFor(IHarnessAdapter adapter, HarnessInfo info)
     {
         var local = adapter.Id == GenericId;
+        var described = adapter is DescribedAdapter;
         return new Profile(
-            Id: local ? "generic-shell" : adapter.Id + "-abo",
-            Name: local ? adapter.Name : adapter.Name + " (Abo)",
+            Id: local ? "generic-shell" : adapter.Id + (described ? "-eigen" : "-abo"),
+            Name: local ? adapter.Name : adapter.Name + (described ? " (eigene Anmeldung)" : " (Abo)"),
             HarnessId: adapter.Id,
-            Billing: local ? Billing.Local : Billing.Subscription,
+            Billing: ProfileRules.BillingOf(local, hasSource: false, remoteModel: false, described),
             Startable: info.Installed,
             Reason: info.Installed ? null : $"{adapter.Name} ist auf diesem Rechner nicht installiert.")
         {

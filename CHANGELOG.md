@@ -138,6 +138,13 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Quellen im Netz (etwa Mammouth, Open WebUI) als Art „kompatibel". Die Verträge 0001 bis 0006 nennen die
   Änderung in ihrer Statuszeile. Dazu Plan 0003 mit den Schritten in vier Stufen und der Befund zu den
   Installationswegen (Nachträge N1 bis N5, zur Abnahme). Gebaut ist davon nichts.
+- Plan 0003, Schritt 3: der Dienst führt ein Verzeichnis der CLIs. Er liest den Katalog neben dem Programm
+  (`clis\<id>.json`, umlegbar mit `TIRNANOG_CLIS`) und hält eigene Beschreibungen in der Ablage;
+  `harness.describe` nimmt eine auf, `harness.forget` nimmt sie wieder heraus, `harness.changed` und
+  `harness.removed` melden es. `Harness` nennt Herkunft, `enabled`, Webseite und bei einer ungültigen
+  Beschreibung den Grund. Eine installierte beschriebene CLI hat das Profil `<id>-eigen` („eigene Anmeldung
+  der CLI"). Neu in der Befehlszeile: `tirnanog cli ls | add <datei> | forget <cli>`. Installiert, aktualisiert
+  oder entfernt wird damit nichts. Vertrag 0008 bekommt die Nachträge N19 bis N27 (zur Abnahme).
 - Plan 0003, Schritt 2: ein Adapter, der sich aus einer Beschreibung füllt (`DescribedAdapter`,
   Vertrag 0008, Regeln 4 bis 7) – finden, Fassung mit den genannten Argumenten lesen, interaktiv starten,
   fortsetzen, Modell-Schalter, Bindung an eine Quelle mit Platzhaltern, Skill-Ordner. Der Abo-Schutz nimmt

@@ -47,7 +47,7 @@ public sealed class SessionManager : IAsyncDisposable
 
     private readonly HubOptions _options;
     private readonly IPtyFactory _ptyFactory;
-    private readonly IReadOnlyList<IHarnessAdapter> _adapters;
+    private IReadOnlyList<IHarnessAdapter> _adapters;
     private readonly ISessionStore _store;
     private readonly TimeProvider _time;
     private readonly HubLog _log;
@@ -126,8 +126,22 @@ public sealed class SessionManager : IAsyncDisposable
     /// <summary>Die Adapter mit dem, was über ihre CLI bekannt ist; höchstens eine Minute alt.</summary>
     public IReadOnlyList<(IHarnessAdapter Adapter, HarnessInfo Info)> Harnesses() => Detect();
 
+    /// <summary>
+    /// Eine CLI ist dazugekommen oder weggefallen (Vertrag 0008): von nun an gelten diese Adapter, und der
+    /// nächste Blick auf die CLIs liest sie neu. Laufende Sitzungen behalten den Adapter, mit dem sie starteten.
+    /// </summary>
+    public void SetAdapters(IReadOnlyList<IHarnessAdapter> adapters)
+    {
+        lock (_harnessLock)
+        {
+            _adapters = adapters;
+            _harnesses = null;
+        }
+    }
+
     public IReadOnlyList<Profile> ListProfiles() =>
-        Profiles?.List() ?? [.. Detect().Select(h => AdapterCatalog.ProfileFor(h.Adapter, h.Info))];
+        Profiles?.List()
+        ?? [.. Detect().Where(h => AdapterCatalog.HasProfile(h.Adapter, h.Info)).Select(h => AdapterCatalog.ProfileFor(h.Adapter, h.Info))];
 
     public IReadOnlyList<Session> List(bool includeEnded)
     {

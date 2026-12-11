@@ -22,6 +22,7 @@ public sealed class SkillSync
     private readonly Func<IReadOnlyList<(IHarnessAdapter Adapter, HarnessInfo Info)>> _harnesses;
     private readonly TimeProvider _time;
     private readonly HubLog _log;
+    private readonly string _home;
 
     public SkillSync(
         SqliteSyncStore store,
@@ -34,6 +35,7 @@ public sealed class SkillSync
         _harnesses = harnesses;
         _time = time;
         _log = log;
+        _home = options.HomeDir;
         Source = Path.GetFullPath(options.SkillSource ?? DefaultSource(options));
         Target = Path.GetFullPath(options.SkillTarget ?? Path.Combine(options.HomeDir, ".agents", "skills"));
     }
@@ -212,12 +214,44 @@ public sealed class SkillSync
         return steps;
     }
 
+    /// <summary>
+    /// Woraus eine CLI liest. Eine beschriebene nennt Ordner (Vertrag 0008, Regel 4): Ziel des Abgleichs ist
+    /// sie, wenn einer davon das Ziel ist, auch ein verlegtes.
+    /// </summary>
+    private SkillReads Reads(IHarnessAdapter adapter)
+    {
+        if (adapter is not DescribedAdapter described)
+        {
+            return adapter.Skills;
+        }
+
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var target = Path.TrimEndingDirectorySeparator(Target);
+        foreach (var folder in described.Description.Skills)
+        {
+            try
+            {
+                var full = folder.StartsWith('~') ? Path.Combine(_home, folder[1..].TrimStart('/', '\\')) : folder;
+                if (string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(full)), target, comparison))
+                {
+                    return SkillReads.Target;
+                }
+            }
+            catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                // Ein Ordner, der sich nicht lesen lässt wie ein Pfad, ist nicht das Ziel.
+            }
+        }
+
+        return SkillReads.None;
+    }
+
     /// <summary>Liest beide Seiten und das Verzeichnis und bestimmt je Skill Zustand und Aktion.</summary>
     private Reading Read()
     {
         var readers = _harnesses()
             .Where(h => h.Info.Installed && h.Adapter.Id != AdapterCatalog.GenericId)
-            .Select(h => new SkillReader(h.Adapter.Id, h.Adapter.Skills))
+            .Select(h => new SkillReader(h.Adapter.Id, Reads(h.Adapter)))
             .ToList();
         var manifest = ReadManifest(out var manifestProblem);
         var details = new Dictionary<string, Detail>(StringComparer.Ordinal);

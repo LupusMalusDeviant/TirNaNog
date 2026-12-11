@@ -53,8 +53,16 @@ public sealed class ProfileManager
     {
         var harnesses = _harnesses();
         var sources = _sources();
-        var profiles = harnesses.Select(h => AdapterCatalog.ProfileFor(h.Adapter, h.Info)).ToList();
-        foreach (var stored in Own().OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id, StringComparer.Ordinal))
+        var own = Own();
+
+        // Eine beschriebene CLI zeigt ihr festes Profil erst, wenn sie installiert ist. Trägt ein eigenes
+        // Profil schon dessen Kennung (es war vor der CLI da), gilt das eigene.
+        var profiles = harnesses
+            .Where(h => AdapterCatalog.HasProfile(h.Adapter, h.Info))
+            .Select(h => AdapterCatalog.ProfileFor(h.Adapter, h.Info))
+            .Where(profile => own.TrueForAll(o => o.Id != profile.Id))
+            .ToList();
+        foreach (var stored in own.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id, StringComparer.Ordinal))
         {
             var profile = Evaluate(stored, harnesses, sources);
             profiles.Add(profile);
@@ -324,7 +332,9 @@ public sealed class ProfileManager
         var adapter = harnesses.FirstOrDefault(h => h.Adapter.Id == harnessId).Adapter
             ?? throw Invalid("harnessId", $"Unbekannte CLI: {harnessId}. Es gibt {string.Join(", ", harnesses.Select(h => h.Adapter.Id))}.");
 
-        if (model is not null && ProfileRules.ModelProblem(model) is { } modelProblem)
+        var described = adapter is DescribedAdapter;
+        if (model is not null
+            && (described ? HarnessDescriptionRules.ModelProblem(model) : ProfileRules.ModelProblem(model)) is { } modelProblem)
         {
             throw Invalid("model", modelProblem);
         }
@@ -368,7 +378,7 @@ public sealed class ProfileManager
             id,
             name,
             adapter.Id,
-            ProfileRules.BillingOf(adapter.Id == AdapterCatalog.GenericId, source is not null, remote),
+            ProfileRules.BillingOf(adapter.Id == AdapterCatalog.GenericId, source is not null, remote, described),
             Startable: false,
             Reason: null)
         {
@@ -393,10 +403,15 @@ public sealed class ProfileManager
         var (adapter, info) = harnesses.FirstOrDefault(h => h.Adapter.Id == stored.HarnessId);
         if (adapter is null)
         {
-            return stored with { Startable = false, Reason = $"Die CLI {stored.HarnessId} kennt diese Fassung des Hubs nicht." };
+            return stored with
+            {
+                Startable = false,
+                Reason = $"Die CLI {stored.HarnessId} kennt der Hub nicht: es gibt für sie weder einen Adapter noch eine Beschreibung.",
+            };
         }
 
         var shell = adapter.Id == AdapterCatalog.GenericId;
+        var described = adapter is DescribedAdapter;
         var missing = info.Installed ? null : $"{adapter.Name} ist auf diesem Rechner nicht installiert.";
         if (stored.SourceId is null)
         {
@@ -405,7 +420,7 @@ public sealed class ProfileManager
                 : missing;
             return stored with
             {
-                Billing = ProfileRules.BillingOf(shell, hasSource: false, remoteModel: false),
+                Billing = ProfileRules.BillingOf(shell, hasSource: false, remoteModel: false, described),
                 Startable = reason is null,
                 Reason = reason,
             };
@@ -420,7 +435,7 @@ public sealed class ProfileManager
         // Ob das Modell im Netz rechnet, sagt nur die Quelle. Führt sie es gerade nicht, gilt, was zuletzt gesehen wurde.
         var model = source.Models.FirstOrDefault(m => m.Name == stored.Model);
         var remote = model?.Remote ?? stored.Billing == Billing.Remote;
-        var billing = ProfileRules.BillingOf(shell, hasSource: true, remote);
+        var billing = ProfileRules.BillingOf(shell, hasSource: true, remote, described);
         string? why;
         if (adapter.SourceApi is null)
         {

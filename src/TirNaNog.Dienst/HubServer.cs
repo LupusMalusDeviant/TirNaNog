@@ -41,6 +41,7 @@ public sealed class HubServer : IAsyncDisposable
     private readonly UsageManager _usage;
     private readonly SkillSync _skills;
     private readonly McpSync _mcp;
+    private readonly HarnessDirectory _harnesses;
     private readonly HubLog _log;
     private readonly string _version;
     private readonly DateTimeOffset _startedAt;
@@ -58,6 +59,7 @@ public sealed class HubServer : IAsyncDisposable
         UsageManager usage,
         SkillSync skills,
         McpSync mcp,
+        HarnessDirectory harnesses,
         HubLog log,
         string version,
         TimeProvider time,
@@ -72,6 +74,7 @@ public sealed class HubServer : IAsyncDisposable
         _usage = usage;
         _skills = skills;
         _mcp = mcp;
+        _harnesses = harnesses;
         _log = log;
         _version = version;
         _startedAt = time.GetUtcNow();
@@ -109,6 +112,11 @@ public sealed class HubServer : IAsyncDisposable
             Broadcast(Methods.SkillsChanged, RpcConnection.ToElement(report, ProtocolJson.Default.SkillReport));
         _mcp.OnChanged = report =>
             Broadcast(Methods.McpChanged, RpcConnection.ToElement(report, ProtocolJson.Default.McpReport));
+        _harnesses.OnChanged = harness =>
+            Broadcast(Methods.HarnessChanged, RpcConnection.ToElement(harness, ProtocolJson.Default.Harness));
+        _harnesses.OnRemoved = id => Broadcast(
+            Methods.HarnessRemoved,
+            RpcConnection.ToElement(new HarnessRemovedNotice(id), ProtocolJson.Default.HarnessRemovedNotice));
         _sessions.OnNotice = notice =>
             Broadcast(Methods.HubNotice, RpcConnection.ToElement(notice, ProtocolJson.Default.HubNotice));
     }
@@ -288,7 +296,26 @@ public sealed class HubServer : IAsyncDisposable
                 }
 
             case Methods.HarnessList:
-                return Result(_sessions.ListHarnesses(), ProtocolJson.Default.IReadOnlyListHarness);
+                return Result(_harnesses.List(), ProtocolJson.Default.IReadOnlyListHarness);
+
+            case Methods.HarnessDescribe:
+                {
+                    var describe = RpcConnection.ReadParams(parameters, ProtocolJson.Default.HarnessDescribeParams);
+                    Require(describe.Description, "description");
+
+                    // Nach dem Aufnehmen liest der Dienst die CLIs neu; das fragt jede nach ihrer Fassung.
+                    return Result(
+                        await Task.Run(() => _harnesses.Describe(describe.Description), CancellationToken.None).ConfigureAwait(false),
+                        ProtocolJson.Default.Harness);
+                }
+
+            case Methods.HarnessForget:
+                {
+                    var forget = RpcConnection.ReadParams(parameters, ProtocolJson.Default.HarnessIdParams);
+                    Require(forget.HarnessId, "harnessId");
+                    await Task.Run(() => _harnesses.Forget(forget.HarnessId), CancellationToken.None).ConfigureAwait(false);
+                    return Done();
+                }
 
             case Methods.ProfileList:
                 // Ob ein Profil startbar ist, hängt am Stand seiner Quelle; der soll nicht veraltet sein.

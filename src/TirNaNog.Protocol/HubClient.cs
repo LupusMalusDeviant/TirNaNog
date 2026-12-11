@@ -79,6 +79,18 @@ public sealed class HubClient : IAsyncDisposable
             Methods.HarnessList, new Empty(), ProtocolJson.Default.Empty,
             ProtocolJson.Default.IReadOnlyListHarness, cancellationToken);
 
+    /// <summary>Nimmt die Beschreibung einer CLI auf oder ersetzt die eigene dieser Kennung (Vertrag 0008).</summary>
+    public Task<Harness> DescribeHarnessAsync(string description, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.HarnessDescribe, new HarnessDescribeParams(description), ProtocolJson.Default.HarnessDescribeParams,
+            ProtocolJson.Default.Harness, cancellationToken);
+
+    /// <summary>Nimmt die eigene Beschreibung einer CLI aus der Ablage; das Programm bleibt.</summary>
+    public Task ForgetHarnessAsync(string harnessId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.HarnessForget, new HarnessIdParams(harnessId), ProtocolJson.Default.HarnessIdParams,
+            ProtocolJson.Default.Empty, cancellationToken);
+
     public Task<IReadOnlyList<Profile>> ListProfilesAsync(CancellationToken cancellationToken) =>
         _connection.CallAsync(
             Methods.ProfileList, new Empty(), ProtocolJson.Default.Empty,

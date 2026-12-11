@@ -42,6 +42,9 @@ internal static class Cli
         ("gates [<sitzung>] [--clear <gate>]",
             "zeigt, welche Hausregel in welcher Sitzung sperrt und warum; --clear nimmt eine Sperre aus der Anzeige, "
             + "am Gate ändert das nichts"),
+        ("cli ls | add <datei> | forget <cli>",
+            "zeigt alle CLIs, die der Hub kennt, mit Herkunft und Fassung; add nimmt die Beschreibung einer weiteren CLI "
+            + "aus einer Datei auf, forget nimmt eine eigene Beschreibung wieder heraus (das Programm bleibt)"),
         // <<< brokkr:usage
         ("--version", "Version"),
         ("--help", "diese Hilfe"),
@@ -116,6 +119,9 @@ internal static class Cli
                 return Mcp.Run([.. args.Skip(1)], output, error);
             case ["gates", ..]:
                 return Gates.Run([.. args.Skip(1)], output, error);
+            // Der Befehl heißt cli; die Klasse nicht, weil Cli schon diese hier ist.
+            case ["cli", ..]:
+                return Clis.Run([.. args.Skip(1)], output, error);
             // <<< brokkr:commands
             default:
                 error.WriteLine($"Unbekannter Aufruf: {string.Join(' ', args)}");

@@ -42,6 +42,7 @@ public sealed class HubFixture : IAsyncDisposable
             HomeDir = Path.Combine(DataDir, "home"),
             SkillSource = Path.Combine(DataDir, "home", ".claude", "skills"),
             SkillTarget = Path.Combine(DataDir, "home", ".agents", "skills"),
+            CliCatalog = Path.Combine(DataDir, "clis"),
             RecordSignals = recordSignals,
         };
         Host = host ?? new FakeHost().Install("claude", "2.1.340 (Claude Code)").Install("powershell", "5.1");

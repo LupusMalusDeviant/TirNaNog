@@ -12,6 +12,7 @@ public sealed class Hub : IAsyncDisposable
     private readonly SqliteProfileStore _profileStore;
     private readonly SqliteUsageStore _usageStore;
     private readonly SqliteSyncStore _syncStore;
+    private readonly SqliteHarnessStore _harnessStore;
     private HttpFeedTransport? _feeds;
     private HttpSourceProbe? _probe;
 
@@ -22,6 +23,8 @@ public sealed class Hub : IAsyncDisposable
         SqliteProfileStore profileStore,
         SqliteUsageStore usageStore,
         SqliteSyncStore syncStore,
+        SqliteHarnessStore harnessStore,
+        HarnessDirectory harnesses,
         SessionManager sessions,
         ProjectManager projects,
         SourceManager sources,
@@ -37,6 +40,8 @@ public sealed class Hub : IAsyncDisposable
         _profileStore = profileStore;
         _usageStore = usageStore;
         _syncStore = syncStore;
+        _harnessStore = harnessStore;
+        Harnesses = harnesses;
         Sessions = sessions;
         Projects = projects;
         Sources = sources;
@@ -46,6 +51,9 @@ public sealed class Hub : IAsyncDisposable
         Mcp = mcp;
         Server = server;
     }
+
+    /// <summary>Das Verzeichnis der CLIs: eingebaute und beschriebene (Vertrag 0008).</summary>
+    public HarnessDirectory Harnesses { get; }
 
     public SessionManager Sessions { get; }
 
@@ -67,7 +75,11 @@ public sealed class Hub : IAsyncDisposable
     /// Baut den Dienst und belegt die Pipe. Läuft dort schon einer, ist das eine
     /// <see cref="HubAlreadyRunningException"/>, und nichts wurde angefasst.
     /// </summary>
-    /// <param name="sourceServices">Womit Quellen gefragt und gestartet werden; ohne das bleibt jede Quelle stumm.</param>
+    /// <param name="adapters">Die Adapter im Code; die beschriebenen CLIs kommen aus Katalog und Ablage dazu.</param>
+    /// <param name="sourceServices">
+    /// Womit Quellen gefragt und gestartet werden; ohne das bleibt jede Quelle stumm, und keine beschriebene CLI
+    /// gilt als installiert.
+    /// </param>
     public static Hub Open(
         HubOptions options,
         IPtyFactory ptyFactory,
@@ -86,6 +98,7 @@ public sealed class Hub : IAsyncDisposable
         SqliteProfileStore? profileStore = null;
         SqliteUsageStore? usageStore = null;
         SqliteSyncStore? syncStore = null;
+        SqliteHarnessStore? harnessStore = null;
         SourceManager? sources = null;
         try
         {
@@ -93,7 +106,12 @@ public sealed class Hub : IAsyncDisposable
             store = new SqliteSessionStore(options.DataDir);
             projectStore = new SqliteProjectStore(options.DataDir);
             sourceStore = new SqliteSourceStore(options.DataDir);
-            var sessions = new SessionManager(options, ptyFactory, adapters, store, time, log, feedTransport);
+            harnessStore = new SqliteHarnessStore(options.DataDir);
+            var harnesses = new HarnessDirectory(harnessStore, adapters, sourceServices?.Host, options, log);
+            var sessions = new SessionManager(options, ptyFactory, harnesses.Adapters, store, time, log, feedTransport);
+            harnesses.AdaptersChanged = sessions.SetAdapters;
+            harnesses.Detected = sessions.Harnesses;
+            harnesses.Running = () => sessions.List(includeEnded: false);
             var projects = new ProjectManager(projectStore, new Git(), time, log, () => sessions.List(includeEnded: false));
             sessions.Projects = projects;
             sources = new SourceManager(
@@ -120,6 +138,8 @@ public sealed class Hub : IAsyncDisposable
                 profileStore,
                 usageStore,
                 syncStore,
+                harnessStore,
+                harnesses,
                 sessions,
                 projects,
                 sources,
@@ -127,11 +147,13 @@ public sealed class Hub : IAsyncDisposable
                 usage,
                 skills,
                 mcp,
-                new HubServer(options, sessions, projects, sources, profiles, usage, skills, mcp, log, version, time, listener));
+                new HubServer(
+                    options, sessions, projects, sources, profiles, usage, skills, mcp, harnesses, log, version, time, listener));
         }
         catch
         {
             sources?.Dispose();
+            harnessStore?.Dispose();
             syncStore?.Dispose();
             usageStore?.Dispose();
             profileStore?.Dispose();
@@ -186,6 +208,7 @@ public sealed class Hub : IAsyncDisposable
         await Server.DisposeAsync().ConfigureAwait(false);
         await Sessions.DisposeAsync().ConfigureAwait(false);
         Sources.Dispose();
+        _harnessStore.Dispose();
         _syncStore.Dispose();
         _usageStore.Dispose();
         _profileStore.Dispose();

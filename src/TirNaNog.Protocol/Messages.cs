@@ -66,6 +66,12 @@ public static class Methods
     // Vertrag 0007
     public const string SessionClearGate = "session.clearGate";
 
+    // Vertrag 0008
+    public const string HarnessDescribe = "harness.describe";
+    public const string HarnessForget = "harness.forget";
+    public const string HarnessChanged = "harness.changed";
+    public const string HarnessRemoved = "harness.removed";
+
     public const string SessionChanged = "session.changed";
     public const string SessionRemoved = "session.removed";
     public const string HubNotice = "hub.notice";
@@ -119,6 +125,13 @@ public static class ErrorCodes
 
     /// <summary>Der Abgleich ließ sich nicht ausführen.</summary>
     public const int SyncFailed = -32015;
+
+    // Vertrag 0008
+    /// <summary>Beschreibung oder Angabe zu einer CLI ungültig (data.field, data.reason).</summary>
+    public const int HarnessInvalid = -32016;
+
+    /// <summary>Gesperrt, solange etwas dagegen steht, etwa laufende Sitzungen der CLI (data.reason).</summary>
+    public const int HarnessBlocked = -32017;
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<StopMode>))]
@@ -260,6 +273,16 @@ public sealed record McpRemoveParams(string HarnessId);
 /// <summary>Fehlerdaten zu -32014: das Feld, das nicht taugt, und warum.</summary>
 public sealed record SyncErrorData(string? Field, string Reason);
 
+/// <param name="Description">Der Inhalt der Datei, die eine CLI beschreibt (Vertrag 0008, Teil A).</param>
+public sealed record HarnessDescribeParams(string Description);
+
+public sealed record HarnessIdParams(string HarnessId);
+
+public sealed record HarnessRemovedNotice(string HarnessId);
+
+/// <summary>Fehlerdaten zu -32016: das Feld, das nicht taugt, und warum.</summary>
+public sealed record HarnessErrorData(string? Field, string Reason);
+
 public sealed record SessionAttachParams(string SessionId, int Cols, int Rows);
 
 public sealed record SessionAttachResult(string DataPipe, int ReplayBytes);
@@ -387,4 +410,9 @@ public sealed record RpcError(int Code, string Message)
 [JsonSerializable(typeof(McpCheckParams))]
 [JsonSerializable(typeof(McpApplyParams))]
 [JsonSerializable(typeof(McpRemoveParams))]
+[JsonSerializable(typeof(Harness))]
+[JsonSerializable(typeof(HarnessDescribeParams))]
+[JsonSerializable(typeof(HarnessIdParams))]
+[JsonSerializable(typeof(HarnessRemovedNotice))]
+[JsonSerializable(typeof(HarnessErrorData))]
 public sealed partial class ProtocolJson : JsonSerializerContext;

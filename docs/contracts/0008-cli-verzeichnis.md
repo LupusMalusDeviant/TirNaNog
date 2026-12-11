@@ -627,3 +627,70 @@ keine abweichende Hauptfassung, weil es keine geprüfte gibt (Regel 7).
   in den Tests ist nachgestellt. Der Dienst kennt den Adapter noch nicht: keine Beschreibung wird geladen,
   kein Profil einer beschriebenen CLI lässt sich anlegen, und `billing: "unknown"` vergibt noch niemand
   (Schritt 3).
+
+## Nachträge aus dem Bau von Schritt 3 (Dienst und Befehlszeile) – N19 bis N27, zur Abnahme
+
+Beim Bau des Verzeichnisses im Dienst (2026-12-11) war an diesen Stellen etwas festzulegen, das die Regeln 2,
+3, 6 und 16 offen lassen.
+
+- **N19 Das feste Profil einer beschriebenen CLI.** Ist ihr Programm auf dem Rechner, bekommt sie von selbst
+  ein Profil wie die eingebauten: Kennung `<id>-eigen`, Name „<Name> (eigene Anmeldung)", Abrechnung
+  `unknown`, nicht änderbar. Ist sie nicht installiert, gibt es das Profil nicht – sonst stünde jede CLI des
+  Katalogs als nicht startbares Profil in der Liste. Trägt ein eigenes Profil schon diese Kennung, gilt das
+  eigene.
+- **N20 Der Katalog wird einmal gelesen, beim Start des Dienstes.** Eine Datei gilt nur als `<id>.json`: der
+  Name ist die Kennung, und die `id` darin muss dieselbe sein, sonst steht die CLI mit diesem Grund in der
+  Liste. Eine Datei, deren Name keine Kennung ist oder die einer eingebauten CLI, wird übergangen und im
+  Protokoll des Dienstes genannt. Fehlt der Ordner, ist der Katalog leer. Gelesen werden höchstens 200
+  Dateien; eigene Beschreibungen nimmt der Dienst höchstens 100 auf.
+- **N21 Von den neuen Feldern von `Harness` gibt es erst vier:** `origin` (`builtin`, `catalog`, `own`),
+  `enabled` (bis Schritt 4 immer `true`), `homepage` und `problem`. `way`, `ways`, `latest` und
+  `latestCheckedAt` kommen mit der Verwaltung (Stufe B). Das weicht vom Wortlaut des Plans ab („die neuen
+  Felder"): die vier fehlenden hätten heute keinen Inhalt.
+- **N22 Fehler beim Vergessen.** Läuft eine Sitzung der CLI: `-32017` mit Grund; der Hub beendet sie nicht.
+  Ist die Kennung eingebaut, steht sie nur im Katalog oder kennt der Hub sie nicht: `-32016` mit dem Feld
+  `harnessId` und je einem eigenen Text.
+- **N23 Ersetzen bei laufender Sitzung ist erlaubt.** `harness.describe` für eine Kennung, die schon eine
+  eigene Beschreibung hat, ersetzt sie auch dann, wenn eine Sitzung läuft. Die laufende Sitzung behält, womit
+  sie gestartet ist; der nächste Start und das Fortsetzen nehmen die neue Beschreibung.
+- **N24 Eine abgelegte Beschreibung, die die Prüfung nicht mehr besteht** (etwa nach einer strengeren Fassung
+  des Hubs), steht wie eine ungültige aus dem Katalog mit ihrem Grund in der Liste, wird nicht benutzt und
+  lässt sich vergessen.
+- **N25 Nach dem Vergessen.** Die eigenen Profile der CLI bleiben, sind nicht startbar und sagen, dass der
+  Hub die CLI nicht kennt. Ihre beendeten Sitzungen bleiben in der Liste und lassen sich nicht fortsetzen.
+  Das feste Profil `<id>-eigen` verschwindet mit der CLI.
+- **N26 `tirnanog cli ls` zeigt heute die Spalten CLI, HERKUNFT, AN, FASSUNG, NAME.** WEG und NEU kommen mit
+  der Verwaltung (Stufe B). Unter FASSUNG steht „nicht installiert" oder „ungültig"; der Grund einer
+  ungültigen Beschreibung steht in Klammern hinter dem Namen. `cli add` liest die Datei selbst, lehnt mehr
+  als 64 KiB ab, ohne den Dienst zu fragen, und nennt nach dem Aufnehmen das Profil zum Starten.
+- **N27 Reihenfolge der Liste.** Erst die eingebauten in ihrer festen Folge, dann die beschriebenen nach
+  Namen, zuletzt die mit ungültiger Beschreibung.
+
+Aus N18 eingelöst: ist das Ziel des Skill-Abgleichs verlegt, vergleicht der Dienst die Ordner aus `skills`
+selbst mit dem Ziel (`~` steht für den Ordner des Nutzers). Außerdem gebaut, ohne dass der Vertrag etwas
+anderes sagt: das Protokoll des Dienstes nennt beim Aufnehmen und Vergessen nur die Kennung, nie den Inhalt
+der Beschreibung; und wer für eine beschriebene CLI ein Profil mit einem Modell anlegt (`profile.create`),
+bekommt die Prüfung aus N17 schon dort (`-32010`, Feld `model`).
+
+### Nachweis zu Schritt 3
+
+- `scripts/verify.ps1` am 2026-12-11: 1747 Tests, 1747 bestanden, 0 fehlgeschlagen, 0 übersprungen. Davon
+  neu: `HarnessDirectoryTests` (33 Fälle) am ganzen Dienst mit nachgestelltem Rechner und nachgestellten
+  Pseudo-Terminals – aufnehmen, ablehnen mit Feld und Grund, Neustart des Dienstes, Katalog, eigene vor
+  Katalog, festes Profil, Start ohne Schlüsselvariablen, Fortsetzen, eigenes Profil mit Modell und mit
+  Quelle, vergessen, Sperre bei laufender Sitzung, Verbrauch, MCP, Skill-Abgleich, Protokoll – und
+  `ClisCommandTests` (19 Fälle) für `cli ls`, `add`, `forget`.
+- **Am Probedienst** (eigener Datenordner, eigene Pipe, Katalog über `TIRNANOG_CLIS`, Skill-Ordner verlegt)
+  mit der erfundenen „Probe-CLI", deren Programm `cmd` ist (Fassung über `cmd /c ver`, Start mit einer
+  Meldung; kein Modell, keine Anmeldung, nichts installiert): `cli ls` zeigt den Katalogeintrag ohne
+  Programm als „nicht installiert" und den mit `exec` im Start als „ungültig" mit Grund; `cli add` lehnt
+  eine Beschreibung mit `--print` ab; nach dem Aufnehmen steht „probe" als „eigen" mit Fassung da und
+  `profile ls` zeigt `probe-eigen` mit „eigene Anmeldung der CLI"; `new --profile probe-eigen` startet die
+  Sitzung im Pseudo-Terminal (Zustand `working`, Abrechnung `unknown`); `cli forget` wird abgelehnt, solange
+  sie läuft, und geht nach `stop --kill`; `cli forget` eines Katalogeintrags wird abgelehnt.
+- **Nicht gebaut und nicht geprüft:** die Oberfläche zeigt die neuen CLIs nur dort, wo sie Profile zeigt; die
+  Mitteilungen `harness.changed` und `harness.removed` liest sie noch nicht, und eine Ansicht „CLIs" gibt
+  es nicht (Schritte 16 und 17). Ein mitgelieferter Katalog fehlt, `scripts/publish.ps1` legt keinen Ordner
+  `clis` neben das Programm (Schritte 18 und 19). Abschalten (`enabled`) ist Schritt 4. Geprüft ist an der
+  gebauten Befehlszeile aus `dotnet build`, nicht an der Native-AOT-Fassung in `dist\`; die ist seit
+  `64e7e4b` nicht neu gebaut. Keine echte weitere Agent-CLI wurde beschrieben oder gestartet.
