@@ -185,6 +185,10 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 4. Layout-Variante wählen.
 5. Nach Stufe A und Stufe B jeweils am Bildschirm abnehmen (Schritte 9 und 15).
 
+Für die Schritte 15, 20 und 23 gibt es einen Ablaufzettel, der sie in einem Durchgang am Rechner abarbeitet:
+`docs/runbooks/abnahme-am-rechner.md`. Er nimmt die offenen Punkte der Listen unten in der Reihenfolge, in
+der sie am wenigsten Wege machen, und sagt, was zurückgemeldet werden muss.
+
 ### Abnahme Stufe A am Bildschirm (Schritt 9)
 
 Vorher `scripts\publish.ps1` laufen lassen (siehe `docs/runbooks/bauen-und-starten.md`).

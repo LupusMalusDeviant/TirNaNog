@@ -125,6 +125,9 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 - Stufe F, Schritte 28 und 29: die Git-Hooks und die Meldung an den Hub sind in Brokkr gebaut (Vertrag 0011
   dort). Vertrag 0007 hält den Stand fest und klärt mit Nachtrag N14, dass `pre-commit` für `policy-guard`
   ein `allow` meldet. Plan 0002 bekommt die Prüfliste für die Abnahme in Schritt 31.
+- Runbook `docs/runbooks/abnahme-am-rechner.md`: ein Ablaufzettel, der die Abnahmen der Schritte 15, 20 und
+  23 (vier CLIs mit Zustand, Sitzungen mit lokaler Quelle, Verbrauch gegen die Anzeige der CLI) in einem
+  Durchgang am Rechner abarbeitet.
 - Prüfung am Probedienst vom 2026-12-11: ein Trockenlauf der Git-Hooks von Brokkr gegen den Hub (Vertrag
   0007) und die Punkte der Abnahmen zu den Schritten 9, 15, 17 und 19, die ohne Abo-Sitzung gehen. Plan
   0002 nennt je Schritt, was geprüft ist und was beim Nutzer bleibt.
