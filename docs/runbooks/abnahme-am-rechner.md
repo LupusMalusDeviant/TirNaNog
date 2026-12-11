@@ -41,7 +41,12 @@ Marke und einem Satz; die Liste am Ende sagt, was sonst noch gebraucht wird.
    startbereit (Programm, Argumente und ein freier Port sind bekannt; auf 8080 lauscht hier Docker).
 
 **Die Probeaufgabe** in den Stationen A bis D ist immer dieselbe: `lege die Datei probe-<cli>.txt an`. Sie
-braucht ein Werkzeug, das nachfragt.
+braucht ein Werkzeug, das nachfragt. Läuft die CLI in einer Betriebsart, die Schreiben ohne Nachfrage
+erlaubt (bei Claude Code „auto mode" oder „accept edits", umschaltbar mit Umschalt+Tab), fragt sie nicht,
+und „wartet auf dich" kommt nicht vor. Dann für die Probe in die Betriebsart mit Nachfrage wechseln.
+
+**„fertig" oder „bereit":** „fertig" steht nur an einer Sitzung, die gerade nicht angezeigt wird. Ist sie
+in der Mitte zu sehen, gilt sie als angesehen und steht nach dem Ende des Zuges gleich als „bereit" da.
 
 ## Station A – Claude Code
 
@@ -92,7 +97,7 @@ Jetzt läuft je eine Sitzung aller vier CLIs.
 | Marke | Tun | Erwartet |
 |---|---|---|
 | E1 | Einer Sitzung eine Aufgabe geben, die eine halbe Minute dauert, und in ein anderes Programm wechseln. | Wird sie fertig oder fragt nach, blinkt das Symbol in der Taskleiste, und der Fenstertitel beginnt mit „(1)". Fenster nach vorn: das Blinken endet. Die Sitzung ansehen: die Zahl verschwindet. |
-| E2 | „Mitte teilen", links eine Sitzung, rechts eine andere CLI wählen. | Beide lassen sich bedienen; die aktive trägt den blauen Strich. |
+| E2 | „Mitte teilen", links eine Sitzung, rechts eine andere CLI wählen. | Beide lassen sich bedienen; die Karte der aktiven trägt den blauen Rand. |
 | E3 | Die Oberfläche schließen und wieder öffnen. | Alle vier sind da, mit ihrem Zustand, und lassen sich bedienen. Je CLI ansehen, ob der Bildschirm nach dem Wiederanhängen stimmt. Das ist das Abnahmekriterium des Meilensteins. |
 
 ## Station F – Beenden und Fortsetzen
@@ -115,7 +120,7 @@ und das Feld der CLI im Kopf hat sich nicht bewegt.
 | Marke | Tun | Erwartet |
 |---|---|---|
 | G1 | Ansicht „Profile", „+ Profil": CLI OpenCode, Quelle Ollama, ein Modell von diesem Rechner (kein `:cloud`). | Das Profil nennt „lokal" und steht nicht als „nicht startbar" da. |
-| G2 | „Neue Sitzung mit diesem Profil", die Probeaufgabe geben. | OpenCode nennt das Modell von Ollama. Die Datei entsteht. In einer Konsole zeigt `ollama ps` das Modell als geladen. |
+| G2 | Auf der Seite des Profils „Neue Sitzung", die Probeaufgabe geben. | OpenCode nennt das Modell von Ollama. Die Datei entsteht. In einer Konsole zeigt `ollama ps` das Modell als geladen. |
 | G3 | Ollama beenden (Symbol im Infobereich), 15 Sekunden warten. | Das Profil wird von selbst „nicht startbar", mit Grund (Schritt 19, Punkt 5). Danach Ollama wieder starten. |
 
 **Claude Code mit Strata**
@@ -162,8 +167,9 @@ Die Abnahme ist durch, wenn zurückgemeldet ist:
 2. Zu A3, B4 und C2 die Zahlenpaare (Hub und CLI), auch wenn sie übereinstimmen.
 3. Zu B3 und F3 aus Station G je ein Satz.
 4. Welche Aufzeichnungen freigegeben sind.
-5. Ein Urteil zum Aussehen, falls etwas stört. Die Oberfläche wird gerade überarbeitet; was auffällt, geht
-   dort ein.
+5. Ein Urteil zum Aussehen, falls etwas stört. Die Oberfläche ist seit dem 2026-12-11 im Entwurf „Ruhige
+   Karten" umgebaut; dieses Urteil ist zugleich Punkt 6 der Prüfliste in Plan 0002. Dafür das Fenster einmal
+   auf etwa 940 Pixel Breite ziehen und die fünf Ansichten und die Dialoge ansehen.
 
 Danach übernimmt Claude: die Befunde in die Verträge 0003, 0004 und 0005 eintragen (als Nachträge zur
 Abnahme), die freigegebenen Aufzeichnungen zu Testdaten machen, Abweichungen beheben und die Schritte 15,

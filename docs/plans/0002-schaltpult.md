@@ -338,8 +338,30 @@ nicht gezeigten Sitzung; nach dem Ansehen ist beides weg. Das Blinken in der Tas
 sehen. Zu Punkt 10: `serve --stop` nennt die Zahl der laufenden Sitzungen, nach dem nächsten Start stehen
 sie als fehlgeschlagen in der Liste; das Fortsetzen ist nicht geprüft.
 
+Stand 2026-12-11, Station A des Ablaufzettels am Rechner des Nutzers (Claude Code 2.1.341, echte
+Abo-Sitzung, `dist\` aus `64e7e4b`, Dienst mit Aufzeichnung). Belegt durch Bilder des Nutzers und die
+Aufzeichnung der Sitzung:
+
+- Zustände (Punkt 2): die Signale kommen über den Hook in der Folge `UserPromptSubmit`, `PreToolUse Write`,
+  `PermissionRequest Write`, `Notification permission_prompt`, `PostToolUse Write`, `Stop`. Bei der
+  Nachfrage steht die Sitzung unter „Braucht dich" mit „wartet auf dich: Write", nach der Freigabe läuft
+  sie weiter, im Kontext steht „Signal der CLI". Am Ende steht „bereit" statt „fertig", weil die Sitzung
+  dabei in der Mitte zu sehen war und damit als angesehen gilt. Die spätere Meldung `idle_prompt` von
+  Claude Code („waiting for your input") macht aus der Sitzung kein „wartet auf dich".
+- Ohne Nachfrage geht es auch: läuft Claude Code im „auto mode", schreibt es die Datei, ohne zu fragen;
+  dann fehlen `PermissionRequest` und „wartet auf dich". Der Ablaufzettel sagt das jetzt.
+- Abo-Schutz (Punkt 11): `/status` nennt als Anmeldung das Abo-Konto, keinen API-Schlüssel; als Quellen
+  der Einstellungen „User settings, Command line arguments". Eine Schlüsselvariable war nicht gesetzt.
+- Verbrauch (Schritt 23, Claude Code): Hub „Woche 29 %", zurück ab 15.12. 00:00; `/usage` „Current week
+  (all models) 29 % used, resets Dec 15, 12am". Feld im Kopf, Statuszeile der Sitzung und `tirnanog usage`
+  zeigen dasselbe. Befund für Vertrag 0005: `/usage` nennt daneben ein zweites Wochenfenster für ein
+  einzelnes Modell (26 %); die Statuszeile liefert dem Hub nur `seven_day`, deshalb zeigt er es nicht.
+  Ein 5-Stunden-Fenster nennt Claude Code bei diesem Tarif nicht, weder in `/usage` noch in der
+  Statuszeile. Den Tarif nennt die Statuszeile nicht; in `tirnanog usage` steht dort „-".
+- Terminal (Schritt 9, Punkt 3): Kopieren mit Strg+C, Einfügen mit Strg+V und Rollen gehen.
+
 1. [erledigt am 2026-12-09] **Vertrag 0003, B8:** die acht Punkte aus dem Bau sind abgenommen.
-2. **Claude Code:** neue Sitzung, eine kurze Aufgabe geben, die ein Werkzeug braucht, das nachfragt (etwa
+2. [erledigt am 2026-12-11, siehe Stand oben] **Claude Code:** neue Sitzung, eine kurze Aufgabe geben, die ein Werkzeug braucht, das nachfragt (etwa
    „lege die Datei probe.txt an"). Erwartet: „arbeitet" mit dem Namen des Werkzeugs, bei der Nachfrage
    „wartet auf dich" unter „Braucht dich", nach der Freigabe wieder „arbeitet", am Ende „fertig". Im Kontext
    steht hinter der Dauer „Signal der CLI".
@@ -361,7 +383,8 @@ sie als fehlgeschlagen in der Liste; das Fortsetzen ist nicht geprüft.
    der Liste), dann „Fortsetzen". Erwartet: dieselbe Unterhaltung geht weiter.
 10. **Dienst beenden:** `dist\tirnanog.exe serve --stop` nennt die Zahl der laufenden Sitzungen. Nach dem
     nächsten Start stehen sie als „fehlgeschlagen: Dienst beendet" da und lassen sich fortsetzen.
-11. **Abo-Schutz ansehen:** in einer der Sitzungen `/status` (oder was die CLI dafür hat) zeigt das Abo,
+11. [erledigt am 2026-12-11 für Claude Code, siehe Stand oben; der Fall mit gesetzter Schlüsselvariable
+    kam nicht vor] **Abo-Schutz ansehen:** in einer der Sitzungen `/status` (oder was die CLI dafür hat) zeigt das Abo,
     nicht einen API-Schlüssel. Ist auf dem Rechner eine Schlüsselvariable gesetzt, meldet der Hub beim
     Start, dass er sie für die Sitzung entfernt hat.
 12. **Aufzeichnungen:** die Dateien `%LOCALAPPDATA%\TirNaNog\sessions\<Sitzung>\signale.jsonl` ansehen (sie
