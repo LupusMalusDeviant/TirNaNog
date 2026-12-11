@@ -133,6 +133,9 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   0002 nennt je Schritt, was geprüft ist und was beim Nutzer bleibt.
 - Vertrag 0005 „Verbrauch" für Stufe D: woher der Hub je CLI den Stand des Abos nimmt, ohne selbst einen
   Anbieter zu fragen. Abgenommen am 2026-12-10, V1 bis V6 entschieden.
+- Programmsymbol der Oberfläche: zwei Terminals nebeneinander auf blauer Kachel (gewählte Variante 1). Es
+  steht an der Exe, in der Taskleiste und in der Titelleiste jedes Fensters. Vorlage ist
+  `src/TirNaNog.App/tirnanog.svg`; `scripts/icon.ps1` erzeugt daraus `tirnanog.ico` mit 16 bis 256 Pixel.
 
 ### Geändert
 

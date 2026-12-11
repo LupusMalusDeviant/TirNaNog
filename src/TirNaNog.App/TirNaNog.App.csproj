@@ -9,6 +9,9 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>TirNaNog.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Das Programmsymbol: an der Exe, in der Taskleiste und in der Titelleiste jedes Fensters.
+         Erzeugt aus tirnanog.svg mit scripts\icon.ps1; eingecheckt, damit der Bau kein Edge braucht. -->
+    <ApplicationIcon>tirnanog.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
