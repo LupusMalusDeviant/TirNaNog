@@ -297,4 +297,47 @@ public sealed class SessionTrackerTests
 
         tracker.Detail.ShouldBeNull();
     }
+
+    [Fact]
+    public void A_call_for_attention_outlives_the_state_changes_that_follow_it()
+    {
+        // Nach einer Abweisung schreibt die CLI etwas: die Sitzung arbeitet kurz und ruht wieder. Der Hinweis
+        // muss das überstehen, sonst ist er weg, bevor ihn jemand sieht (Vertrag 0007, Regel 6 und N4).
+        var tracker = new SessionTracker(T0);
+        tracker.Apply(new StateChange(SessionState.Idle), StateSource.Signal, T0);
+
+        tracker.CallAttention().ShouldBeTrue();
+        tracker.Apply(new StateChange(SessionState.Working), StateSource.Signal, T0.AddSeconds(1));
+        tracker.Apply(new StateChange(SessionState.Idle), StateSource.Signal, T0.AddSeconds(2));
+
+        tracker.State.ShouldBe(SessionState.Idle);
+        tracker.Attention.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Looking_at_the_session_ends_a_call_for_attention_for_good()
+    {
+        var tracker = new SessionTracker(T0);
+        tracker.Apply(new StateChange(SessionState.Idle), StateSource.Signal, T0);
+        tracker.CallAttention();
+
+        tracker.MarkSeen(T0.AddSeconds(1)).ShouldBeTrue();
+        tracker.Apply(new StateChange(SessionState.Working), StateSource.Signal, T0.AddSeconds(2));
+        tracker.Apply(new StateChange(SessionState.Idle), StateSource.Signal, T0.AddSeconds(3));
+
+        tracker.Attention.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_call_for_attention_while_the_state_already_asks_stays_after_the_state_moves_on()
+    {
+        var tracker = new SessionTracker(T0);
+        tracker.Apply(new StateChange(SessionState.Working), StateSource.Signal, T0);
+        tracker.Apply(new StateChange(SessionState.Blocked), StateSource.Signal, T0.AddSeconds(1));
+
+        tracker.CallAttention().ShouldBeFalse();
+        tracker.Apply(new StateChange(SessionState.Working), StateSource.Signal, T0.AddSeconds(2));
+
+        tracker.Attention.ShouldBeTrue();
+    }
 }

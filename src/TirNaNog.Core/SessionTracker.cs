@@ -36,6 +36,13 @@ public sealed class SessionTracker
 
     private DateTimeOffset _sourceAt;
 
+    /// <summary>
+    /// Ein Hinweis von außerhalb des Zustands (<see cref="CallAttention"/>). Er übersteht Zustandswechsel, bis
+    /// der Nutzer hinsieht: nach einer Abweisung schreibt die CLI immer etwas, und der Wechsel dabei nähme
+    /// den Hinweis sonst sofort wieder weg.
+    /// </summary>
+    private bool _called;
+
     public SessionTracker(DateTimeOffset now)
     {
         State = SessionState.Starting;
@@ -118,7 +125,7 @@ public sealed class SessionTracker
         Detail = change.Detail;
         Source = source;
         _sourceAt = now;
-        Attention = StateMachine.NeedsAttention(State);
+        Attention = _called || StateMachine.NeedsAttention(State);
         NoteHarnessSession(change.HarnessSessionId);
         return ApplyResult.Changed;
     }
@@ -141,6 +148,7 @@ public sealed class SessionTracker
     /// </summary>
     public bool CallAttention()
     {
+        _called = true;
         if (Attention)
         {
             return false;
@@ -153,6 +161,7 @@ public sealed class SessionTracker
     /// <summary>Der Nutzer hat die Sitzung angesehen. Liefert true, wenn sich dadurch etwas geändert hat.</summary>
     public bool MarkSeen(DateTimeOffset now)
     {
+        _called = false;
         if (!Attention)
         {
             return false;

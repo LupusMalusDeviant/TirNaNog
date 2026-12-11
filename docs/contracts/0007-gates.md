@@ -278,9 +278,16 @@ Nachweis am 2026-12-11, am Fenster gegen einen Probedienst (eigene Daten, eigene
 - Nach einem Neustart des Dienstes standen die beendeten Sitzungen mit ihren Sperren in der Liste (Regel 5).
 - Bilder bei 1280 × 800 und bei der kleinsten Fenstergröße 940 × 540 angesehen.
 - `scripts/verify.ps1` danach: 1538 Tests, 1538 bestanden, 0 fehlgeschlagen, 0 übersprungen.
-- **Nicht geprüft:** der Zähler im Fenstertitel und das Blinken in der Taskleiste nach einem `deny` (die
-  gezeigte Sitzung gilt sofort als gesehen), und ein wirkliches Vorleseprogramm – geprüft sind die Namen,
-  die UI Automation nennt.
+- **Nicht geprüft:** das Blinken in der Taskleiste nach einem `deny` und ein wirkliches Vorleseprogramm –
+  geprüft sind die Namen, die UI Automation nennt.
+- **Nachgeholt am 2026-12-11, mit einem Fehler:** der Hinweis nach einem `deny` (Regel 6) hielt nicht. Der
+  nächste Zustandswechsel der Sitzung nahm `attention` wieder weg, und nach einer Abweisung schreibt die
+  CLI immer etwas – der Hinweis war nach Sekunden fort, auch ohne Oberfläche. Behoben in `SessionTracker`:
+  ein Hinweis von außerhalb des Zustands bleibt, bis der Nutzer die Sitzung ansieht (so steht es in N4).
+  Drei Tests dazu, zwei davon ohne die Korrektur rot. Am Fenster danach: die nicht gezeigte Sitzung steht
+  unter „Braucht dich", der Fenstertitel beginnt mit „(1)"; nach dem Ansehen ist beides weg, die Sperre
+  bleibt, und spätere Ausgabe bringt den Hinweis nicht zurück. `scripts/verify.ps1`: 1541 Tests, 1541
+  bestanden, 0 fehlgeschlagen.
 
 ## Stand in Brokkr (2026-12-11)
 
