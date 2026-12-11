@@ -167,6 +167,35 @@ public sealed class ArchitectureTests
     }
 
     [Fact]
+    public void No_maintenance_pattern_carries_a_switch_that_skips_a_prompt()
+    {
+        // Vertrag 0008, Regel 9 und Nachtrag N3: Lizenz, Quellenvereinbarung und „wirklich entfernen?"
+        // beantwortet der Nutzer in der Sitzung. Der Hub hängt keinen Schalter an, der das überspringt –
+        // auch nicht die, die ein Hilfetext anbietet. Die Namen aus N3 stehen hier noch einmal fest, damit
+        // niemand sie aus der Liste der Regeln nimmt und der Test trotzdem grün bleibt.
+        string[] named = ["--force", "--accept-package-agreements", "--accept-source-agreements", "--silent"];
+        named.ShouldBeSubsetOf(MaintenanceRules.PromptSkippingSwitches);
+
+        var patterns = 0;
+        foreach (var way in MaintenanceWays.Packaged)
+        {
+            foreach (var action in Enum.GetValues<MaintenanceAction>())
+            {
+                var command = MaintenanceRules.Command(way, action, "paket");
+
+                command[0].ShouldBe(way);
+                MaintenanceRules.FindPromptSkipping(command).ShouldBeNull($"{way} {action}");
+                command.ShouldNotContain(argument => named.Contains(argument), $"{way} {action}");
+                patterns++;
+            }
+        }
+
+        // Je Weg und Aktion genau ein Muster; ein neuer Weg muss erst in den Vertrag.
+        patterns.ShouldBe(6);
+        MaintenanceWays.Packaged.ShouldBe(["npm", "winget"]);
+    }
+
+    [Fact]
     public void The_only_command_asked_for_a_quota_is_the_one_the_contract_names()
     {
         // Vertrag 0005, Regel 1: fest benannte Auskunftsbefehle ohne Modell. Ein zweiter müsste erst in den

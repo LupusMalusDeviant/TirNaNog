@@ -1,8 +1,8 @@
 # Vertrag 0008 – CLI-Verzeichnis: beschriebene CLIs, ihre Verwaltung und Quellen im Netz
 
-Status: **Abgenommen** · 2026-12-11 · V1 bis V7 entschieden, jeweils a) · offen: V8 (die Anzeige, an zwei
-Varianten), die Nachträge N1 bis N5 aus dem Befund zu Teil B und N6 bis N18 aus dem Bau der Schritte 1
-und 2 (alle zur Abnahme, unten)
+Status: **Abgenommen** · 2026-12-11 · V1 bis V7 entschieden, jeweils a) · die Nachträge N1 bis N5 aus dem
+Befund zu Teil B abgenommen am 2026-12-11 · offen: V8 (die Anzeige, an zwei Varianten) und die Nachträge
+N6 bis N41 aus dem Bau der Schritte 1 bis 4 und 7 (zur Abnahme, unten)
 
 Der Nutzer will jede Coding-CLI frei führen können: weitere CLIs über den Hub installieren, deaktivieren,
 aktualisieren und löschen, und sie mit beliebigen Modell-Quellen verbinden (genannt: Ollama, Open WebUI,
@@ -493,7 +493,10 @@ Variable und setzt den Wert höchstens für eine Sitzung im Speicher um. Offen b
 8. **V8 Anzeige:** zwei Varianten der Ansicht „CLIs" zum Ansehen (1280 Pixel und die kleinste
    Fenstergröße von 940 Pixel, Kontrast geprüft) folgen nach der Abnahme dieses Vertrags, vor dem Bau der Ansicht.
 
-## Befund zu Teil B – Nachträge N1 bis N5, zur Abnahme
+## Befund zu Teil B – Nachträge N1 bis N5, abgenommen am 2026-12-11
+
+Der Nutzer hat N1 bis N5 am 2026-12-11 abgenommen („N1 bis N5 sind abgenommen"). Sie gelten damit wie die
+Regeln 8 bis 18; N2 ändert Regel 10.
 
 Gelesen am 2026-12-11 auf diesem Rechner, nur Hilfetexte (`--help`) und `npm ls --global --depth 0`. Nichts
 wurde installiert, aktualisiert oder entfernt, und keine CLI lief mit einem Modell. Der Befund beantwortet
@@ -748,3 +751,56 @@ ungültiger Beschreibung nicht mehr zur Wahl (seit Schritt 3 stand sie in `harne
 - **Nicht gebaut und nicht geprüft:** einen Schalter in der Oberfläche gibt es nicht, nur die Befehlszeile
   (Ansicht „CLIs", Schritte 16 und 17). Am Fenster geprüft ist nur der Kopf, nicht die Ansicht „Profile".
   Geprüft ist an den Fassungen aus `dotnet build`, nicht an `dist\`.
+
+## Nachträge aus dem Bau von Schritt 7 (Regeln der Verwaltung im Kern) – N34 bis N41, zur Abnahme
+
+Beim Bau von `MaintenanceRules` (2026-12-11) war an diesen Stellen etwas festzulegen, das die Regeln 8 bis
+12 und 15 offen lassen.
+
+- **N34 Ein Plan sagt genau eines:** die Befehlszeile (`command`), warum jetzt nichts läuft (`blocked`) oder
+  was der Nutzer selbst tut (`manual`). Ist er gesperrt, ist `command` `null`, auch wenn nur eine laufende
+  Sitzung im Weg steht. `sessions` nennt die Kennungen der laufenden Sitzungen der CLI.
+- **N35 Welchen Weg „Installieren" nimmt.** Ohne Vorgabe den ersten Weg der CLI, in der Reihenfolge ihrer
+  Beschreibung, den der Hub ausführen kann: der Paketverwalter ist auf dem Rechner, und der Paketname passt
+  zur Form. Nennt die CLI Wege, aber keinen ausführbaren, ist der Plan gesperrt mit dem Grund des ersten;
+  nennt sie keinen, steht `manual` da. Für eine CLI, die schon da ist, ist „Installieren" gesperrt.
+- **N36 Ein Paketverwalter beim Aktualisieren und Entfernen nur, wenn er der bekannte Weg ist** (Regel 10
+  beim Wort genommen): ist ein Paket für `npm` genannt, der Weg der installierten CLI aber unbekannt, führt
+  der Hub `npm` nicht aus und nennt `tirnanog cli way <cli> npm`. Ohne eigenen Befehl und ohne bekannten
+  Weg steht `manual` da.
+- **N37 Was `stays` zusagt.** Installieren und Aktualisieren: „Einstellungen und Anmeldung der CLI".
+  Entfernen über einen Paketverwalter: dazu „Verlauf der CLI" und „Profile im Hub für diese CLI". Entfernen
+  über den eigenen Befehl der CLI: nur „Profile im Hub für diese CLI" – was dieser Befehl mitnimmt,
+  entscheidet die CLI, und der Hub sagt nichts zu, was er nicht hält. Das schränkt Regel 15 für den Weg
+  `eigen` ein; N5 nennt, was der Hilfetext von OpenCode verspricht, der Plan wiederholt es nicht.
+- **N38 Die Schalter, die eine Rückfrage überspringen** (N3 nennt vier): `--force`, `-f`, `--yes`, `-y`,
+  `--assume-yes`, `--no-confirm`, `--noconfirm`, `--non-interactive`, `--silent`,
+  `--accept-package-agreements`, `--accept-source-agreements`, `--disable-interactivity`; auch mit `=wert`
+  und in jeder Schreibweise. Kein Muster enthält einen. Trägt der eigene Befehl einer CLI einen, führt der
+  Hub ihn nicht aus: der Plan ist gesperrt, und der Weg `eigen` gilt als nicht verfügbar. Ausgenommen ist
+  nur der Auskunftsbefehl bei `winget` aus N1, der ohne Terminal läuft.
+- **N39 Form der Paketnamen, genauer.** `npm`: höchstens 214 Zeichen; Bereich und Name aus Kleinbuchstaben,
+  Ziffern, `-`, `.`, `_`, `~`, keiner beginnt mit `.`, `_` oder `-`. `winget`: höchstens 255 Zeichen, vorn
+  ein Buchstabe oder eine Ziffer. Damit kann kein Paketname wie ein Schalter aussehen.
+- **N40 Der Weg aus dem Fundort.** `npm` gilt als erkannt, wenn das Programm unmittelbar im Ordner der
+  globalen npm-Pakete liegt, nicht in einem Unterordner. Woher der Dienst diesen Ordner kennt, legt
+  Schritt 8 fest.
+- **N41 Sonst.** Für eine abgeschaltete CLI ist jeder Plan gesperrt. „Installieren" über den eigenen Befehl
+  gibt es nicht. Die Verwaltungssitzung heißt „Installieren: <Name>", „Aktualisieren: <Name>" oder
+  „Entfernen: <Name>". Ein Weg, den der Hub nicht kennt (etwa `uv`), steht in `ways` mit diesem Grund.
+
+### Nachweis zu Schritt 7
+
+- `scripts/verify.ps1` am 2026-12-11: 1872 Tests, 1872 bestanden, 0 fehlgeschlagen, 0 übersprungen. Davon
+  neu 101: `MaintenanceRulesTests` (100 Fälle) – die sechs Muster und die beiden Auskunftsbefehle wörtlich,
+  gültige und ungültige Paketnamen je Weg, der Weg aus dem Fundort, die Wege einer CLI, und der Plan für
+  jede Aktion mit `blocked`, `manual`, `sessions` und `stays`; ein Fall geht alle Verbindungen aus acht
+  CLIs, drei Aktionen, fünf Wegen und mit und ohne laufende Sitzung durch und hält N34 fest. Dazu der
+  Architekturtest `No_maintenance_pattern_carries_a_switch_that_skips_a_prompt` (N3).
+- **Geprüft ist, welche Befehlszeile der Hub zeigen würde, nicht ein Lauf.** Kein Paketverwalter wurde
+  gestartet, nichts installiert, aktualisiert oder entfernt. Die Muster sind an den Hilfetexten belegt
+  (Befund oben), nicht daran, was sie tun.
+- **Nicht gebaut:** niemand benutzt die Regeln. Dienst, Protokoll und Befehlszeile kennen weder Plan noch
+  Wege (`harness.plan`, `harness.run`, `harness.setWay`, `harness.check`, `Session.maintenance`,
+  `Harness.way` und `ways`: Schritte 8 und 9); die eingebauten Adapter nennen ihre Wege noch nicht; die
+  Ausgabe der Auskunftsbefehle deutet noch niemand.

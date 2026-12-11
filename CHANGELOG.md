@@ -138,6 +138,12 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Quellen im Netz (etwa Mammouth, Open WebUI) als Art „kompatibel". Die Verträge 0001 bis 0006 nennen die
   Änderung in ihrer Statuszeile. Dazu Plan 0003 mit den Schritten in vier Stufen und der Befund zu den
   Installationswegen (Nachträge N1 bis N5, zur Abnahme). Gebaut ist davon nichts.
+- Plan 0003, Schritt 7: die Regeln der Verwaltung im Kern (`MaintenanceRules`, Vertrag 0008, Regeln 8 bis
+  12 und 15) – je Weg (`npm`, `winget`, eigener Befehl) genau ein Muster zum Installieren, Aktualisieren
+  und Entfernen, die Form der Paketnamen und der Plan, der die Befehlszeile zeigt oder sagt, warum der Hub
+  nichts ausführt. Kein Muster trägt einen Schalter, der eine Rückfrage überspringt; ein Architekturtest
+  hält das fest. Ausgeführt wird davon noch nichts. Die Nachträge N1 bis N5 hat der Nutzer am 2026-12-11
+  abgenommen; Vertrag 0008 bekommt N34 bis N41 (zur Abnahme).
 - Plan 0003, Schritt 4: eine CLI lässt sich im Hub ab- und wieder anschalten (`harness.setEnabled`,
   `tirnanog cli enable <cli>` und `disable <cli>`; Vertrag 0008, Regel 14). Abgeschaltet wird sie nicht
   gesucht und nicht gefragt, ihre Profile starten nicht und sagen warum, sie hat kein Feld im Kopf, ist kein

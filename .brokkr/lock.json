@@ -156,6 +156,7 @@
     "tests/TirNaNog.Tests/HubServiceTests.cs": "sha256:b9e64eae705dfbcfd92a821df702ca7300087edfda154a8985d1f0ebdf551479",
     "tests/TirNaNog.Tests/LineReaderTests.cs": "sha256:8df058b890dd2092d0823cff74eb18ea9a8c86ec783bd7fbadcd5ae0962f7cb3",
     "tests/TirNaNog.Tests/LsCommandTests.cs": "sha256:d60ee4f3aa45443f0acb83c2b535f760b444b121cdbc631a715be9ff776b7e89",
+    "tests/TirNaNog.Tests/MaintenanceRulesTests.cs": "sha256:cd80a2ec59f52c88577cafbe56b37de1b52bbcf7de2ecb87b771ab314bc5c9f1",
     "tests/TirNaNog.Tests/McpBindingTests.cs": "sha256:42ee5c62b2f0d84e06422c34c5da23a6fcfe1be69db9949f5b2db884cb9de644",
     "tests/TirNaNog.Tests/McpBoardTests.cs": "sha256:69274fcc9b1584dc247a20e542ee29db0b11142c22c796b22bd482a1aa8df3f5",
     "tests/TirNaNog.Tests/McpCommandTests.cs": "sha256:96ff41c44cee2c40b61bf0fbe422d8cd8d83441f8a268c9e55fd5996be4d2a94",
@@ -578,6 +579,11 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "HarnessEnabled"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "MaintenanceRules"
     }
   ],
   "resolvedCatalog": [

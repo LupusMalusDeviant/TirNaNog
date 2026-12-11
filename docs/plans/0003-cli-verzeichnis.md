@@ -45,8 +45,8 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 5. [erledigt] [Claude-prüfbar] Befund vor dem Bau: die Muster von `npm` und `winget` und die eigenen
    Befehle der vier eingebauten CLIs an den Hilfetexten belegen. Ergebnis: Vertrag 0008, „Befund zu Teil B",
    mit den Nachträgen N1 bis N5 (Abnahme in Schritt 6).
-6. [braucht Nutzer/Unreal/Hardware] Die Nachträge N1 bis N5 aus dem Befund abnehmen.
-7. [Claude-prüfbar] `Core`: `MaintenanceRules` – Wege, je Weg ein Muster, Form der Paketnamen, der Plan mit
+6. [erledigt] [braucht Nutzer/Unreal/Hardware] Die Nachträge N1 bis N5 aus dem Befund abnehmen.
+7. [erledigt] [Claude-prüfbar] `Core`: `MaintenanceRules` – Wege, je Weg ein Muster, Form der Paketnamen, der Plan mit
    `blocked`, `manual`, `sessions` und `stays`. Tests gegen feste Erwartungen; ein Architekturtest hält
    fest, dass kein Muster einen Schalter enthält, der eine Rückfrage überspringt (N3).
 8. [Claude-prüfbar] `Dienst`: `harness.plan`, `harness.run` als sichtbare Sitzung über `TirNaNog.Pty`,
@@ -114,7 +114,8 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 ## Prüfliste für den Nutzer
 
-1. **Nachträge N1 bis N5** in Vertrag 0008 abnehmen (Schritt 6).
+1. **Nachträge N1 bis N5** in Vertrag 0008 abnehmen (Schritt 6). Erledigt am 2026-12-11. Zur Abnahme
+   stehen dort jetzt N6 bis N41 aus dem Bau der Schritte 1 bis 4 und 7.
 2. **Katalog:** sagen, welche CLIs hinein sollen (Schritt 18).
 3. **Ansicht „CLIs":** aus zwei Varianten wählen (Schritt 16).
 4. **Verwaltung wirklich ausführen** (Schritt 11), mit einer CLI aus dem Katalog, die du haben willst:
