@@ -53,7 +53,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
    `Session.maintenance`, die Sperre bei laufenden Sitzungen, Neu-Lesen nach dem Ende, `harness.setWay`,
    `harness.check`. Die eingebauten Adapter nennen ihre Wege. Tests mit erfundenen Programmen anstelle der
    Paketverwalter; am Probedienst nur mit einem harmlosen Ersatzbefehl.
-9. [Claude-prüfbar] Befehlszeile: `tirnanog cli install`, `update`, `remove`, `check`, `way`, jeweils mit
+9. [erledigt] [Claude-prüfbar] Befehlszeile: `tirnanog cli install`, `update`, `remove`, `check`, `way`, jeweils mit
    Plan, Rückfrage und `--yes`.
 10. [Claude-prüfbar] Am Probedienst ohne Installation prüfen, ob `npm` und `winget` im Pseudo-Terminal
     laufen wie in einer Konsole: nur `npm --version` und `winget --version` als Verwaltungssitzung.

@@ -361,7 +361,13 @@ public static class MaintenanceRules
         plan = plan with { Way = chosen, Stays = Stays(action, chosen) };
         if (chosen is null)
         {
-            return plan with { Manual = Manual(subject, action, "Der Hub weiß nicht, auf welchem Weg sie installiert ist") };
+            // Nennt die CLI ein Paket, kann der Nutzer dem Hub den Weg sagen; dann führt der Hub es aus.
+            var named = NameableWays(subject);
+            var hint = named.Count == 0
+                ? string.Empty
+                : $" Ist sie über {string.Join(" oder ", named)} installiert, nenne dem Hub den Weg: "
+                    + $"tirnanog cli way {subject.HarnessId} {(named.Count == 1 ? named[0] : $"<{string.Join('|', named)}>")}";
+            return plan with { Manual = Manual(subject, action, "Der Hub weiß nicht, auf welchem Weg sie installiert ist") + hint };
         }
 
         IReadOnlyList<string> command;
@@ -472,6 +478,17 @@ public static class MaintenanceRules
         arguments is not null && FindPromptSkipping(arguments) is { } skipping
             ? $"{skipping} überspringt eine Rückfrage. Einen solchen Befehl führt der Hub nicht aus."
             : null;
+
+    /// <summary>
+    /// Die Wege, die der Nutzer für diese CLI nennen kann (<c>harness.setWay</c>): ein Paketverwalter, für
+    /// den sie ein Paket mit gültigem Namen nennt. Leer: es gibt nichts zu nennen.
+    /// </summary>
+    public static IReadOnlyList<string> NameableWays(MaintenanceSubject subject) =>
+        [.. subject.Ways
+            .Where(described => MaintenanceWays.Packaged.Contains(described.Way, StringComparer.Ordinal)
+                && PackageProblem(described.Way, described.Package) is null)
+            .Select(described => described.Way)
+            .Distinct(StringComparer.Ordinal)];
 
     private static string Manual(MaintenanceSubject subject, MaintenanceAction action, string because) =>
         $"{because}. {Sentence(action)} {subject.Name} selbst"

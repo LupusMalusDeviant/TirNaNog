@@ -186,9 +186,13 @@ public sealed class HarnessMaintenance
         var subject = Subject(adapter, info, Tools());
         if (subject.KnownWay is not { } way)
         {
-            throw Blocked(
-                $"Der Hub weiß nicht, auf welchem Weg {adapter.Name} installiert ist; ohne Weg gibt es keine Auskunft. "
-                + $"Nennen mit: tirnanog cli way {harnessId} <npm|winget>");
+            // Regel 17: ohne Paketverwalter gibt es keine Auskunft; „Aktualisieren" sagt dann selbst, ob es etwas gab.
+            var nameable = MaintenanceRules.NameableWays(subject);
+            throw Blocked(nameable.Count == 0
+                ? $"{adapter.Name} nennt kein Paket bei npm oder winget; nach der neuesten Fassung kann der Hub dort nicht "
+                    + "fragen. Ob es etwas Neues gibt, sagt das Aktualisieren selbst."
+                : $"Der Hub weiß nicht, auf welchem Weg {adapter.Name} installiert ist; ohne Weg gibt es keine Auskunft. "
+                    + $"Nennen mit: tirnanog cli way {harnessId} {(nameable.Count == 1 ? nameable[0] : $"<{string.Join('|', nameable)}>")}");
         }
 
         if (MaintenanceRules.Ways(subject).FirstOrDefault(candidate => candidate.Way == way) is not { Package: { } package } named)

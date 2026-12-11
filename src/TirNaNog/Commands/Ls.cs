@@ -35,7 +35,9 @@ internal static class Ls
         {
             // Das Ausrufezeichen heißt: diese Sitzung wartet auf den Nutzer.
             var state = Text(session, "state") + (session.GetProperty("attention").GetBoolean() ? " !" : string.Empty);
-            rows.Add([Text(session, "id"), state, Text(session, "profileId"), Gates.Names(session), Text(session, "title")]);
+            // Eine Verwaltungssitzung (Vertrag 0008, Regel 9) hat kein Profil.
+            var profile = Text(session, "profileId") is { Length: > 0 } id ? id : "-";
+            rows.Add([Text(session, "id"), state, profile, Gates.Names(session), Text(session, "title")]);
         }
 
         var widths = Enumerable.Range(0, 4).Select(column => rows.Max(row => row[column].Length)).ToArray();

@@ -43,9 +43,13 @@ internal static class Cli
             "zeigt, welche Hausregel in welcher Sitzung sperrt und warum; --clear nimmt eine Sperre aus der Anzeige, "
             + "am Gate ändert das nichts"),
         ("cli ls | add <datei> | forget <cli> | enable <cli> | disable <cli>",
-            "zeigt alle CLIs, die der Hub kennt, mit Herkunft und Fassung; add nimmt die Beschreibung einer weiteren CLI "
-            + "aus einer Datei auf, forget nimmt eine eigene Beschreibung wieder heraus (das Programm bleibt); disable "
+            "zeigt alle CLIs, die der Hub kennt, mit Herkunft, Fassung und Weg; add nimmt die Beschreibung einer weiteren "
+            + "CLI aus einer Datei auf, forget nimmt eine eigene Beschreibung wieder heraus (das Programm bleibt); disable "
             + "schaltet eine CLI im Hub ab, enable wieder an"),
+        ("cli install <cli> [--way <weg>] [--yes] | update <cli> … | remove <cli> … | check <cli> | way <cli> <weg> | way <cli> --clear",
+            "install, update und remove zeigen die Befehlszeile, fragen nach und lassen sie als sichtbare Sitzung im Hub "
+            + "laufen; check fragt den Paketverwalter nach der neuesten Fassung; way nennt dem Hub, ob eine CLI über npm "
+            + "oder winget installiert ist, --clear nimmt die Angabe zurück"),
         // <<< brokkr:usage
         ("--version", "Version"),
         ("--help", "diese Hilfe"),

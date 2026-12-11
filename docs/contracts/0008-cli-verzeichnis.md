@@ -2,7 +2,7 @@
 
 Status: **Abgenommen** · 2026-12-11 · V1 bis V7 entschieden, jeweils a) · die Nachträge N1 bis N5 aus dem
 Befund zu Teil B abgenommen am 2026-12-11 · offen: V8 (die Anzeige, an zwei Varianten) und die Nachträge
-N6 bis N50 aus dem Bau der Schritte 1 bis 4, 7 und 8 (zur Abnahme, unten)
+N6 bis N56 aus dem Bau der Schritte 1 bis 4 und 7 bis 9 (zur Abnahme, unten)
 
 Der Nutzer will jede Coding-CLI frei führen können: weitere CLIs über den Hub installieren, deaktivieren,
 aktualisieren und löschen, und sie mit beliebigen Modell-Quellen verbinden (genannt: Ollama, Open WebUI,
@@ -350,7 +350,7 @@ Jeder Befehl kennt `--json`.
 | `tirnanog cli add <datei>` | `harness.describe` |
 | `tirnanog cli forget <cli>` | `harness.forget` |
 | `tirnanog cli enable <cli>` · `disable <cli>` | `harness.setEnabled` |
-| `tirnanog cli way <cli> <weg>` | `harness.setWay` |
+| `tirnanog cli way <cli> <weg>` · `way <cli> --clear` | `harness.setWay`; `--clear` nimmt die Angabe zurück (N54) |
 | `tirnanog cli check <cli>` | `harness.check` |
 | `tirnanog cli install <cli> [--way <weg>] [--yes]` · `update …` · `remove …` | zeigt den Plan, fragt „Ausführen? [j/N]", dann `harness.run`; nennt die Sitzung. Ohne Terminal und ohne `--yes` führt es nichts aus. |
 
@@ -882,5 +882,59 @@ Stellen etwas festzulegen, das die Regeln 8 bis 13, 15 und 17 offen lassen.
   die neueste. Nach einem Installieren über `winget` findet der laufende Dienst das Programm womöglich erst
   nach seinem Neustart, weil er den Suchpfad von seinem Start hat.
 - **Nicht gebaut:** die Befehle `tirnanog cli install`, `update`, `remove`, `check` und `way` und die
-  Spalten WEG und NEU (Schritt 9); alte und neue Fassung nach dem Aktualisieren zeigen (Regel 18, Schritt
-  9). Die Oberfläche kennt Verwaltungssitzungen nicht eigens: sie zeigt sie als Sitzung ohne Profilnamen.
+  Spalten WEG und NEU (Schritt 9); alte und neue Fassung nach dem Aktualisieren zeigen (Regel 18, mit der
+  Ansicht „CLIs"). Die Oberfläche kennt Verwaltungssitzungen nicht eigens: sie zeigt sie als Sitzung ohne
+  Profilnamen.
+
+## Nachträge aus dem Bau von Schritt 9 (Befehlszeile zur Verwaltung) – N51 bis N56, zur Abnahme
+
+Beim Bau der Befehle `tirnanog cli install`, `update`, `remove`, `check` und `way` (2026-12-11) war an
+diesen Stellen etwas festzulegen, das der Abschnitt „Befehlszeile" offen lässt.
+
+- **N51 Was `install`, `update` und `remove` zeigen.** Vor der Rückfrage stehen der Weg, die Befehlszeile
+  zum Kopieren, was bleibt (`stays`) und der Satz, dass der Befehl als Sitzung im Hub läuft und Rückfragen
+  dort im Terminal zu beantworten sind. Nach der Freigabe nennt der Befehl die Kennung und den Titel der
+  Sitzung und endet; er wartet nicht auf ihr Ende. Ob sie durch ist, zeigt `tirnanog ls --all`.
+- **N52 Rückfrage und Endcodes.** „Ausführen? [j/N]": nur `j`, `ja`, `y` oder `yes` gibt frei. Abgelehnt
+  an der Tastatur ist Endcode 0 mit „Nichts ausgeführt."; ohne Terminal und ohne `--yes` Endcode 1. Führt
+  der Hub nichts aus (`blocked` oder `manual`), steht der Grund auf der Fehlerausgabe, dazu die Kennungen
+  der laufenden Sitzungen, Endcode 1, und es wird nicht gefragt.
+- **N53 `--json`.** Mit `--json` wird nicht gefragt; ohne `--yes` ist das ein falscher Aufruf (Endcode 2),
+  wie bei `mcp apply`. Mit `--yes` ist die Ausgabe die Sitzung, oder – führt der Hub nichts aus – der Plan,
+  wie der Dienst ihn gebaut hat, mit Endcode 1.
+- **N54 `cli way <cli> --clear`** nimmt die Angabe zurück (`harness.setWay` mit `null`) und nennt den Weg,
+  der danach gilt. `--way` und `--yes` gehören nur zu `install`, `update` und `remove`, `--clear` nur zu
+  `way`; sonst ist der Aufruf falsch.
+- **N55 `cli check` und die Spalte NEU.** `cli check` nennt die installierte und die neueste Fassung und,
+  wenn sie sich unterscheiden, den Befehl zum Aktualisieren. In `cli ls` steht unter WEG der bekannte Weg
+  oder `-`, unter NEU die neueste Fassung der letzten Auskunft, `aktuell`, wenn sie die installierte ist,
+  oder `-` ohne Auskunft. Der Hub vergleicht nur auf Gleichheit, er ordnet Fassungen nicht. `tirnanog ls`
+  zeigt bei einer Verwaltungssitzung `-` als Profil.
+- **N56 Hinweis auf `cli way`, wo er hilft** (ergänzt N36 und N49). Ist der Weg unbekannt und nennt die CLI
+  ein Paket mit gültigem Namen, nennt der Plan hinter dem „selbst" den Befehl `tirnanog cli way <cli> …`
+  mit genau den Wegen, die sich nennen lassen. Nennt die CLI kein Paket (Claude Code), rät weder der Plan
+  noch `harness.check` zu einem Weg; die Auskunft sagt dann, dass das Aktualisieren selbst zeigt, ob es
+  etwas Neues gibt.
+
+### Nachweis zu Schritt 9
+
+- `scripts/verify.ps1` am 2026-12-11: 1969 Tests, 1969 bestanden, 0 fehlgeschlagen, 0 übersprungen. Davon
+  neu 44: `ClisMaintenanceCommandTests` (43 Fälle am ganzen Dienst) – falsche Aufrufe ohne Dienst, Plan,
+  Rückfrage und Start genau der gezeigten Befehlszeile, jede andere Antwort als Ja, ohne Terminal, `--yes`,
+  `--json`, gesperrte und „selbst"-Pläne ohne Rückfrage, die laufende Sitzung, `way`, `check` und die
+  Spalten von `cli ls` und `ls`; ein Fall in `MaintenanceRulesTests` zu N56. Geändert: eine Erwartung in
+  `ClisCommandTests` (zwei Spalten mehr) und eine in `MaintenanceRulesTests` (der Text mit dem Hinweis).
+- **Probe am eigenen Probedienst** (2026-12-11, eigener Datenordner und eigene Pipe, Entwicklungsstand aus
+  `bin\Release`, nicht die ausgelieferte Fassung), mit der erfundenen „Probe-CLI" (`cmd`, eigener
+  Aktualisierungsbefehl `/c ver`): `cli update probe` ohne Terminal zeigte den Plan, führte nichts aus
+  (Endcode 1), und `ls --all` nannte keine Sitzung; erst danach `cli update probe --yes`, das die Sitzung
+  „Aktualisieren: Probe-CLI" nannte, die `ls --all` als `exited` mit Profil `-` zeigte. Für Codex,
+  OpenCode, Claude Code und AGY liefen die Befehle ohne `--yes`: Plan oder Grund gezeigt, nichts
+  ausgeführt. `cli way codex npm` und `--clear` schrieben nur in die Ablage des Probedienstes. `cli check
+  codex` fragte `npm` und meldete „aktuell"; `cli ls` zeigte danach `npm` und `aktuell`. Nichts wurde
+  installiert, aktualisiert oder entfernt.
+- **Nicht nachgewiesen:** die Rückfrage an einer echten Tastatur (in Tests über eine Eingabe-Attrappe, in
+  der Probe gab es kein Terminal); die ausgelieferte Native-AOT-Fassung der Befehlszeile; ein Befehl, der
+  auf einem echten Rechner wirklich etwas ändert (Schritt 11, beim Nutzer).
+- **Nicht gebaut:** von der Befehlszeile aus lässt sich die Ausgabe einer Verwaltungssitzung nicht ansehen
+  und eine Rückfrage nicht beantworten; das geht in der Oberfläche. Die Ansicht „CLIs" fehlt (V8).

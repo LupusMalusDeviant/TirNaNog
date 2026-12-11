@@ -138,6 +138,14 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Quellen im Netz (etwa Mammouth, Open WebUI) als Art „kompatibel". Die Verträge 0001 bis 0006 nennen die
   Änderung in ihrer Statuszeile. Dazu Plan 0003 mit den Schritten in vier Stufen und der Befund zu den
   Installationswegen (Nachträge N1 bis N5, zur Abnahme). Gebaut ist davon nichts.
+- Plan 0003, Schritt 9: die Befehle zur Verwaltung. `tirnanog cli install <cli>`, `update <cli>` und
+  `remove <cli>` zeigen Weg, Befehlszeile und was bleibt, fragen „Ausführen? [j/N]" und lassen genau die
+  gezeigte Zeile als sichtbare Sitzung im Hub laufen; ohne Terminal und ohne `--yes` läuft nichts.
+  `--way <weg>` wählt den Weg. `cli check <cli>` fragt den Paketverwalter nach der neuesten Fassung,
+  `cli way <cli> <weg>` nennt dem Hub den Weg, `cli way <cli> --clear` nimmt die Angabe zurück. `cli ls`
+  hat die Spalten WEG und NEU; `ls` zeigt bei einer Verwaltungssitzung `-` als Profil. Ist der Weg
+  unbekannt, nennt der Plan `cli way` nur, wenn die CLI ein Paket nennt. Vertrag 0008 bekommt N51 bis N56
+  (zur Abnahme).
 - Plan 0003, Schritt 8: die Verwaltung im Dienst (Vertrag 0008, Regeln 8 bis 13, 15 und 17). `harness.plan`
   zeigt die Befehlszeile und führt nichts aus; `harness.run` startet sie nur, wenn sie Wort für Wort die
   gezeigte ist, als sichtbare Sitzung im Benutzerordner (`Session.maintenance`), ohne Schlüsselvariablen

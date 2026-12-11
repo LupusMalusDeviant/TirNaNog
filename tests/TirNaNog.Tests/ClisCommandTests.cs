@@ -209,7 +209,8 @@ public sealed class ClisCommandTests
         off.Code.ShouldBe(ExitCode.Ok);
         off.Out.Trim().ShouldBe("claude  abgeschaltet; laufende Sitzungen laufen weiter, das Programm bleibt auf dem Rechner");
         var row = Lines(list).Single(line => line.StartsWith("claude ", StringComparison.Ordinal));
-        row.Split(' ', StringSplitOptions.RemoveEmptyEntries).ShouldBe(["claude", "eingebaut", "nein", "-", "Claude", "Code"]);
+        // Fassung, Weg und neueste Fassung: von einer abgeschalteten CLI weiß der Dienst nichts davon.
+        row.Split(' ', StringSplitOptions.RemoveEmptyEntries).ShouldBe(["claude", "eingebaut", "nein", "-", "-", "-", "Claude", "Code"]);
         Lines(profiles).Single(line => line.StartsWith("claude-abo ", StringComparison.Ordinal)).ShouldContain("abgeschaltet");
         on.Code.ShouldBe(ExitCode.Ok);
         on.Out.Trim().ShouldBe("claude  angeschaltet");

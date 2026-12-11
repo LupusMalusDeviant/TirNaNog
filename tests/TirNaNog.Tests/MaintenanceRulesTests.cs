@@ -408,7 +408,9 @@ public sealed class MaintenanceRulesTests
 
         byDefault.Command.ShouldBeNull();
         byDefault.Way.ShouldBeNull();
-        byDefault.Manual.ShouldNotBeNull().ShouldContain("https://beispiel.example/cli");
+        byDefault.Manual.ShouldBe(
+            "Der Hub weiß nicht, auf welchem Weg sie installiert ist. Aktualisiere Beispiel-CLI selbst, nach der Anleitung auf "
+            + "https://beispiel.example/cli. Ist sie über npm installiert, nenne dem Hub den Weg: tirnanog cli way beispiel npm");
         asked.Command.ShouldBeNull();
         asked.Blocked.ShouldBe(
             "Der Hub weiß nicht, dass Beispiel-CLI über npm installiert ist. Nennen mit: tirnanog cli way beispiel npm");
@@ -527,6 +529,20 @@ public sealed class MaintenanceRulesTests
                 }
             }
         }
+    }
+
+    [Fact]
+    public void An_unknown_way_names_only_the_ways_the_user_could_name()
+    {
+        // Zwei Pakete: beide Wege zur Wahl. Kein Paket, oder eines mit ungültigem Namen: kein Hinweis.
+        var both = Subject(installed: true, ways: [new DescribedWay("npm", Package), new DescribedWay("winget", "Beispiel.Cli")]);
+        var none = Subject(installed: true, ways: []);
+        var invalid = Subject(installed: true, ways: [new DescribedWay("npm", "--force"), new DescribedWay("uv", "beispiel")]);
+
+        Plan(both, MaintenanceAction.Remove).Manual.ShouldNotBeNull()
+            .ShouldEndWith("Ist sie über npm oder winget installiert, nenne dem Hub den Weg: tirnanog cli way beispiel <npm|winget>");
+        Plan(none, MaintenanceAction.Remove).Manual.ShouldNotBeNull().ShouldEndWith("https://beispiel.example/cli.");
+        Plan(invalid, MaintenanceAction.Remove).Manual.ShouldNotBeNull().ShouldEndWith("https://beispiel.example/cli.");
     }
 
     [Theory]
