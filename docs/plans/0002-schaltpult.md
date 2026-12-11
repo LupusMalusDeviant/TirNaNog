@@ -189,6 +189,14 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 Vorher `scripts\publish.ps1` laufen lassen (siehe `docs/runbooks/bauen-und-starten.md`).
 
+Stand 2026-12-11: die Punkte 1, 2 und 4 bis 8 hat Claude am Probedienst geprüft (`dist\` an eigener Pipe und
+eigenen Daten, nur PowerShell-Sitzungen, Knöpfe über UI Automation, Bilder des Fensters): Dienst startet mit
+der Oberfläche und hat kein Fenster; Dialog „Neue Sitzung" mit Profil „PowerShell" startet im gewählten
+Ordner; Umbruch bei 1280 und 940 Pixel Breite; „Mitte teilen" mit dem Strich am aktiven Terminal; nach
+Schließen und Öffnen sind die Sitzungen mit ihrer Ausgabe da; `tirnanog ls` und `send` (auch `echo äöüß`);
+„Beenden" und „Aus der Liste entfernen". Dabei gesehen: der Dialog wählt „Claude Code (Abo)" vor. **Beim
+Nutzer bleiben Punkt 3 mit Maus und Tastatur und das Urteil in Punkt 9.**
+
 1. `dist\TirNaNog.App.exe` starten, ohne dass ein Dienst läuft. Oben steht nach kurzer Zeit „Dienst 0.1.0 ·
    Prozess …"; kein Konsolenfenster blitzt auf.
 2. „Neue Sitzung" → Profil „PowerShell", Ordner eines Projekts, „Starten". Das Terminal zeigt die
@@ -211,6 +219,15 @@ Vorher `scripts\publish.ps1` laufen lassen (siehe `docs/runbooks/bauen-und-start
 Stand 2026-12-09. Am Probe-Dienst gesehen (Bild des Fensters, Wegwerf-Repo, PowerShell-Sitzungen): Leiste,
 Liste, Seite des Projekts, Tabelle der Worktrees, Sprung von einer Sitzung des Projekts in ihr Terminal,
 Dialog „Neue Sitzung" mit Vorschau von Zweig und Ordner. **Nicht geklickt** und deshalb hier zu prüfen:
+
+Stand 2026-12-11: die Punkte 2 bis 6 hat Claude am Probedienst über UI Automation gedrückt, in einem
+Wegwerf-Repo: Sitzung im neuen Worktree (Ordner `<Projekt>.worktrees\<name>`, Zweig `tnn/<name>`, im
+Kontext „eigener Worktree"); „Sitzung darin" bei einem freien Worktree; „Entfernen …" mit ungesicherter
+Datei (erst die Rückfrage, dann die zweite mit der Datei; danach ist der Ordner weg, der Zweig steht);
+kein „Entfernen …" bei laufender Sitzung („Sitzung läuft darin") und beim von Hand angelegten („nicht vom
+Hub angelegt"); „Umbenennen" und „Aus der Liste nehmen" (Ordner und Sitzungen bleiben). Zwei Lücken für
+Vorleseprogramme sind dabei behoben (Zeilen der Worktree-Tabelle, Eingabefeld im Umbenennen-Dialog).
+**Beim Nutzer bleiben Punkt 1 (der Ordnerdialog von „+ Projekt") und das Urteil in Punkt 7.**
 
 1. „+ Projekt": einen Ordner wählen. Erwartet: er steht in der Liste, mit Zweig oder „kein Git-Repo"; im
    Ordner selbst ist nichts dazugekommen.
@@ -259,6 +276,15 @@ der Ansicht „Quellen" (links in der Leiste): dort mit den Knöpfen „Starten"
 
 ### Abnahme Profile (Schritt 19)
 
+Stand 2026-12-11: die Punkte 4 und 6 bis 9 hat Claude am Probedienst geprüft: `profile ls` mit den fünf
+eingebauten Profilen; im Dialog sperren `--dangerously-skip-permissions` und `GITHUB_TOKEN=x` das Anlegen,
+je mit einem Satz, und bei AGY ist die Quelle gesperrt („AGY lässt sich an keine lokale Quelle binden");
+„Neue Sitzung mit diesem Profil" belegt das Profil vor; ein eigenes Profil mit laufender Sitzung lässt
+sich nicht löschen, nach ihrem Ende schon, und die beendete Sitzung hat dann kein „Fortsetzen"; beim
+eingebauten Profil sind „Bearbeiten" und „Löschen …" gesperrt, „Kopieren" legt ein eigenes an. Nicht
+gelesen: ob der Grund am gesperrten „Löschen …" die Sitzung nennt. **Beim Nutzer bleiben Punkt 5 (braucht
+Ollama), das Urteil in Punkt 10 und Schritt 20.**
+
 1. [erledigt am 2026-12-09] Variante A der Ansicht „Profile" gewählt (Liste und Seite, wie „Projekte" und
    „Quellen").
 2. [erledigt am 2026-12-09] Nachträge N25 bis N42 in Vertrag 0004 abgenommen.
@@ -293,6 +319,12 @@ der Nutzer.
 Vorher: `dist\tirnanog.exe serve --stop`, `scripts\publish.ps1`, dann in einer Konsole
 `$env:TIRNANOG_RECORD_SIGNALS = "1"; dist\tirnanog.exe serve` (zeichnet die Signale auf, siehe Runbook) und
 `dist\TirNaNog.App.exe` starten.
+
+Stand 2026-12-11, am Probedienst mit PowerShell-Sitzungen vorab geprüft: zu Punkt 6 der Zähler im
+Fenstertitel („(1)") und die Gruppe „Braucht dich", ausgelöst durch die Abweisung eines Gates in einer
+nicht gezeigten Sitzung; nach dem Ansehen ist beides weg. Das Blinken in der Taskleiste ist so nicht zu
+sehen. Zu Punkt 10: `serve --stop` nennt die Zahl der laufenden Sitzungen, nach dem nächsten Start stehen
+sie als fehlgeschlagen in der Liste; das Fortsetzen ist nicht geprüft.
 
 1. [erledigt am 2026-12-09] **Vertrag 0003, B8:** die acht Punkte aus dem Bau sind abgenommen.
 2. **Claude Code:** neue Sitzung, eine kurze Aufgabe geben, die ein Werkzeug braucht, das nachfragt (etwa
@@ -415,10 +447,17 @@ Zu Schritt 26 gehört weiter, ebenfalls beim Nutzer:
 
 ### Abnahme Stufe F (Schritt 31)
 
-Stand 2026-12-11. Der Hub ist gebaut (`dist\` aus Commit `1b840cf`, beide Programme signiert). Brokkr hat
+Stand 2026-12-11. Der Hub ist gebaut (`dist\`, beide Programme signiert). Brokkr hat
 die Git-Hooks und die Meldung auf `main` (Merge-Commit `c24ac95`), aber noch kein Release: installiert ist
 `brokkr 0.2.0`, und das kennt `githook` nicht. Alles hier kann nur der Nutzer – Abo-Sitzungen startet nur
 er, und Hooks in einem echten Repository richtet Claude nicht ohne sein Wort ein.
+
+Trockenlauf am 2026-12-11 (Einzelheiten in Vertrag 0007, „Stand in Brokkr"): mit Brokkr von `main` als
+Build-Ausgabe, einem Wegwerf-Repo und einer PowerShell-Sitzung des Probedienstes weist `pre-commit` über
+echtes Git ab, die Sperre steht im Hub und verschwindet nach dem nächsten Commit; `pre-push`, direkt mit
+der Zeile von Git aufgerufen, weist ohne Markierung ab und lässt mit ihr durch. Hook, Meldung und Anzeige
+passen also zusammen. Offen bleibt, was nur ein echter `git push` und nur Codex zeigen: die Punkte 4 bis 6.
+`dist\` ist am 2026-12-11 nach einer Korrektur am Hinweis „braucht dich" neu gebaut und signiert.
 
 Vorbereiten:
 

@@ -306,6 +306,23 @@ des Vertrags dort („Meldung an den Hub") deckt B1 bis B5:
   keine. Der Hub zeigt ihn nur in der eigenen Oberfläche und Befehlszeile und schreibt ihn in kein
   Protokoll (Regel 7, N9).
 
+**Trockenlauf am 2026-12-11**, ohne Release und ohne Modell: Brokkr von `main` (`c24ac95`) als gewöhnliche
+Build-Ausgabe im Scratchpad, sein Benutzerverzeichnis über den Testschalter `BROKKR_TEST_HOME` auf einen
+Probeordner gelenkt, ein Wegwerf-Repository mit `brokkr githooks install`, darin eine PowerShell-Sitzung
+eines Probedienstes aus `dist\`.
+
+- `git commit` mit einer Python-Datei: der Hook weist ab, an der Sitzung steht `policy-guard`, „abgewiesen",
+  Weg „Git-Hook", Grund „Python-Verbot: zwei.py im Commit.", Gegenstand „git commit (1 Datei)".
+- Derselbe Commit ohne die Datei geht durch, und die Sperre ist weg (N14).
+- `pre-push` ohne Markierung: `codex-gate`, „Für refs/heads/main (99115b124) liegt kein Codex-Review vor.",
+  Gegenstand „git push origin refs/heads/main". Mit einer Markierung im Probeordner: Exit 0, Sperre weg.
+  Das echte `~/.claude/codex-reviews` blieb unberührt (758 Dateien vorher und nachher).
+- **Grenzen dieses Laufs:** `pre-push` lief nicht über `git push`, sondern direkt mit der Zeile, die Git ihm
+  gäbe – der `codex-gate` der CLI hält in dieser Sitzung jeden Befehl mit einem Push an, auch in ein
+  lokales Wegwerf-Remote, und daran wurde nicht vorbeigearbeitet. Geprüft ist eine Build-Ausgabe, nicht
+  das veröffentlichte Binary. Brokkr nimmt Repositories unter dem Temp-Ordner vom Python-Verbot aus; für
+  die Probe zeigte `TEMP` deshalb auf einen anderen Ordner.
+
 **Noch nicht wirksam:** auf diesem Rechner ist `brokkr 0.2.0` installiert, und das kennt `githook` nicht
 (`brokkr help` nennt es nicht). Die Meldungen gibt es erst nach einem Release von Brokkr und
 `brokkr self-update`; die Git-Hooks je Repository erst nach `brokkr githooks install` dort.
