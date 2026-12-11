@@ -96,7 +96,9 @@ public sealed partial class TerminalPane : UserControl, IDisposable
             return;
         }
 
-        if (StateMachine.IsFinal(session.State))
+        // Eine beendete Verwaltungssitzung zeigt, was in ihrem Terminal stand (Vertrag 0008, Regel 13 und N57):
+        // der Dienst liefert die Ausgabe und schließt den Kanal.
+        if (StateMachine.IsFinal(session.State) && session.Maintenance is null)
         {
             Notice($"Diese Sitzung ist {Labels.StateWithDetail(session)}. Ihre Ausgabe hält der Dienst nur, solange sie läuft.");
             return;

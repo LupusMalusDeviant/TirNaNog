@@ -55,7 +55,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
    Paketverwalter; am Probedienst nur mit einem harmlosen Ersatzbefehl.
 9. [erledigt] [Claude-prüfbar] Befehlszeile: `tirnanog cli install`, `update`, `remove`, `check`, `way`, jeweils mit
    Plan, Rückfrage und `--yes`.
-10. [Claude-prüfbar] Am Probedienst ohne Installation prüfen, ob `npm` und `winget` im Pseudo-Terminal
+10. [erledigt] [Claude-prüfbar] Am Probedienst ohne Installation prüfen, ob `npm` und `winget` im Pseudo-Terminal
     laufen wie in einer Konsole: nur `npm --version` und `winget --version` als Verwaltungssitzung.
 11. [braucht Nutzer/Unreal/Hardware] Abnahme Verwaltung: eine CLI wirklich installieren, aktualisieren und
     entfernen (Prüfliste unten).
@@ -96,9 +96,10 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
   eine falsche Bindung im schlimmsten Fall als Sitzung, die still über einen anderen Anbieter läuft.
   Gegenmittel: die Schlüsselvariablen fallen immer weg, die Abrechnung heißt nie „Abo", und Schritt 19
   lässt leer, was nicht belegt ist.
-- **Paketverwalter im Pseudo-Terminal.** `npm` ist hier ein Skript, `winget` ein App-Alias; ob beide im
-  Terminal des Dienstes laufen und ihre Rückfragen dort bedienbar sind, zeigt erst Schritt 10. Scheitert
-  es, braucht Regel 9 eine Änderung, und die geht zuerst in den Vertrag.
+- **Paketverwalter im Pseudo-Terminal.** `npm` ist hier ein Skript, `winget` ein App-Alias. Schritt 10 hat
+  gezeigt (2026-12-11), dass beide im Terminal des Dienstes laufen wie in einer Konsole (`--version`,
+  Befund in Vertrag 0008). Offen bleibt, ob ihre Rückfragen dort bedienbar sind: das zeigt erst der echte
+  Lauf in Schritt 11. Scheitert es, braucht Regel 9 eine Änderung, und die geht zuerst in den Vertrag.
 - **Die Muster hängen an Fassungen.** Belegt sind `npm` 11.12.1 und `winget` 1.30.320. Ändert ein
   Paketverwalter einen Schalter, scheitert der Befehl sichtbar im Terminal; der Hub tut nichts von selbst.
 - **Der Schlüssel.** Regel 23 erlaubt, einen Wert für eine Sitzung im Speicher umzusetzen. Jede Stelle, an
@@ -115,7 +116,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 ## Prüfliste für den Nutzer
 
 1. **Nachträge N1 bis N5** in Vertrag 0008 abnehmen (Schritt 6). Erledigt am 2026-12-11. Zur Abnahme
-   stehen dort jetzt N6 bis N41 aus dem Bau der Schritte 1 bis 4 und 7.
+   stehen dort jetzt N6 bis N57 aus dem Bau der Schritte 1 bis 4 und 7 bis 10.
 2. **Katalog:** sagen, welche CLIs hinein sollen (Schritt 18).
 3. **Ansicht „CLIs":** aus zwei Varianten wählen (Schritt 16).
 4. **Verwaltung wirklich ausführen** (Schritt 11), mit einer CLI aus dem Katalog, die du haben willst:

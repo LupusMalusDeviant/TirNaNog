@@ -2,7 +2,7 @@
 
 Status: **Abgenommen** · 2026-12-11 · V1 bis V7 entschieden, jeweils a) · die Nachträge N1 bis N5 aus dem
 Befund zu Teil B abgenommen am 2026-12-11 · offen: V8 (die Anzeige, an zwei Varianten) und die Nachträge
-N6 bis N56 aus dem Bau der Schritte 1 bis 4 und 7 bis 9 (zur Abnahme, unten)
+N6 bis N57 aus dem Bau der Schritte 1 bis 4 und 7 bis 10 (zur Abnahme, unten)
 
 Der Nutzer will jede Coding-CLI frei führen können: weitere CLIs über den Hub installieren, deaktivieren,
 aktualisieren und löschen, und sie mit beliebigen Modell-Quellen verbinden (genannt: Ollama, Open WebUI,
@@ -394,7 +394,8 @@ Tests und Architekturtests, die dazukommen:
   als Auskunftsbefehl kommt der des Wegs für die neueste Fassung dazu. „Kein Zugriff über das Netz in
   Meilenstein 1" meint weiter den Zugriff **auf** den Hub und bleibt.
 - **0002:** `Harness` mit den neuen Feldern; `harnessId` ist keine feste Liste mehr; `Session.maintenance`;
-  die Methoden, Mitteilungen, Fehler und Befehle oben.
+  die Methoden, Mitteilungen, Fehler und Befehle oben. `session.attach` geht auch an eine beendete
+  Verwaltungssitzung und liefert dann nur, was in ihrem Terminal stand (N57, zur Abnahme).
 - **0003:** „Eine neue CLI aufzunehmen heißt, einen Adapter zu schreiben" gilt für CLIs mit Signalen; ohne
   sie reicht eine Beschreibung. Der Satz über `generic` und „jedes Programm" entfällt zugunsten von Teil A.
   `Billing` bekommt `unknown`. `HarnessCapabilities` bleibt.
@@ -938,3 +939,48 @@ diesen Stellen etwas festzulegen, das der Abschnitt „Befehlszeile" offen läss
   auf einem echten Rechner wirklich etwas ändert (Schritt 11, beim Nutzer).
 - **Nicht gebaut:** von der Befehlszeile aus lässt sich die Ausgabe einer Verwaltungssitzung nicht ansehen
   und eine Rückfrage nicht beantworten; das geht in der Oberfläche. Die Ansicht „CLIs" fehlt (V8).
+
+## Nachtrag und Befund aus Schritt 10 (Paketverwalter im Pseudo-Terminal) – N57, zur Abnahme
+
+- **N57 Die Ausgabe einer beendeten Verwaltungssitzung** (zu Regel 13, ändert `session.attach` aus Vertrag
+  0002). Regel 13 sagt, eine gescheiterte Verwaltungssitzung stehe „mit ihrer Ausgabe" da. Der Bau von
+  Schritt 8 hielt das nicht: der Dienst warf den Puffer am Ende der Sitzung weg, und wer nicht gerade
+  zusah, bekam die Ausgabe nicht mehr. Jetzt behält der Dienst, was im Terminal einer Verwaltungssitzung
+  stand, gleich wie sie endete. `session.attach` an eine beendete Verwaltungssitzung liefert diese Ausgabe
+  (`replayBytes` nennt ihre Länge) und schließt den Datenkanal; Eingaben nimmt er nicht an. Die Ausgabe
+  liegt nur im Speicher des Dienstes, höchstens so groß wie der Puffer einer Sitzung: sie geht mit
+  `session.remove` und mit dem Ende des Dienstes. Für Sitzungen mit einer CLI ändert sich nichts;
+  `session.attach` an eine solche beendete Sitzung bleibt `-32005`. Die Oberfläche zeigt für eine beendete
+  Verwaltungssitzung diese Ausgabe statt des Hinweises, der Dienst halte sie nur, solange die Sitzung läuft.
+
+### Befund zu Schritt 10
+
+Probe am eigenen Probedienst (2026-12-11, eigener Datenordner und eigene Pipe, Entwicklungsstand aus
+`bin\Release`, nicht die ausgelieferte Fassung), `npm` 11.12.1 und `winget` 1.30.320. Zwei erfundene
+Beschreibungen mit dem Programm `npm` und `winget`, deren eigener Aktualisierungsbefehl `--version` ist;
+freigegeben wurden nur `npm --version` und `winget --version`.
+
+| Befehl | Was der Dienst startet | Ende | Im Terminal der Sitzung | In der Konsole |
+|---|---|---|---|---|
+| `npm --version` | ein Skript (`npm.cmd`; der Fenstertitel `npm` stammt daraus) | `exited`, Code 0, unter 1 s | `11.12.1` | `11.12.1` |
+| `winget --version` | ein App-Alias (`winget.exe`, das auf das Paket des App-Installers zeigt) | `exited`, Code 0, unter 1 s | `v1.30.320` | `v1.30.320` |
+
+Beide laufen im Pseudo-Terminal des Dienstes wie in einer Konsole: sie starten, schreiben ihre Ausgabe ins
+Terminal und enden mit Code 0. Regel 9 braucht dafür keine Änderung. Die Ausgabe wurde nach dem Ende über
+`session.attach` gelesen (N57). Nichts wurde installiert, aktualisiert oder entfernt.
+
+### Nachweis zu Schritt 10
+
+- `scripts/verify.ps1` am 2026-12-11: 1971 Tests, 1971 bestanden, 0 fehlgeschlagen, 0 übersprungen. Davon
+  neu 2 in `HarnessMaintenanceTests`: die beendete Verwaltungssitzung liefert ihre Ausgabe und verliert sie
+  mit `session.remove`; eine beendete Sitzung einer CLI behält keine.
+- **Oberfläche am eigenen Probedienst** (2026-12-11, Entwicklungsstand): eine erfundene „Probe-CLI", deren
+  Aktualisierungsbefehl `cmd /c dir` auf einen Ordner ist, den es nicht gibt. Die Sitzung endete `failed`
+  mit Code 1, bevor die Oberfläche gestartet war. Danach gewählt, zeigte ihr Terminal „Datei nicht
+  gefunden" und „[Die Sitzung ist beendet.]", der Kopf „fehlgeschlagen: Exit-Code 1" (Bild des Fensters,
+  nicht im Repository). „Starten" wurde nicht gedrückt.
+- **Nicht nachgewiesen:** ob eine **Rückfrage** eines Paketverwalters im Terminal der Sitzung bedienbar ist
+  (Lizenz, Quellenvereinbarung, Benutzerkontensteuerung) – `--version` fragt nichts; das zeigt erst ein
+  echter Lauf (Schritt 11, beim Nutzer). Ebenso ein langer Lauf mit Fortschrittsanzeige.
+- **Bekannt:** die Oberfläche zeigt bei einer Verwaltungssitzung noch einen leeren Profilnamen (in der
+  Liste und im Feld „Profil"); das gehört zur Ansicht „CLIs".

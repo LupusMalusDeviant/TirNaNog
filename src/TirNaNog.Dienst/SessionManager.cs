@@ -55,6 +55,9 @@ public sealed class SessionManager : IAsyncDisposable
     private readonly HubLog _log;
     private readonly ConcurrentDictionary<string, LiveSession> _live = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Session> _ended = new(StringComparer.Ordinal);
+
+    /// <summary>Was im Terminal beendeter Verwaltungssitzungen stand (Vertrag 0008, Regel 13); nur im Speicher.</summary>
+    private readonly ConcurrentDictionary<string, byte[]> _keptOutput = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, FeedListener> _feeds = new(StringComparer.Ordinal);
     private readonly IFeedTransport? _feedTransport;
     private readonly Lock _harnessLock = new();
@@ -417,6 +420,11 @@ public sealed class SessionManager : IAsyncDisposable
     public SessionAttachResult Attach(SessionAttachParams parameters, object owner)
     {
         CheckSize(parameters.Cols, parameters.Rows);
+        if (!_live.ContainsKey(parameters.SessionId) && _keptOutput.TryGetValue(parameters.SessionId, out var kept))
+        {
+            return Replay(kept, owner);
+        }
+
         var live = RequireLive(parameters.SessionId);
         DataChannel channel;
         int replayBytes;
@@ -448,6 +456,22 @@ public sealed class SessionManager : IAsyncDisposable
             channel.Dispose();
         });
         return new SessionAttachResult(channel.PipeName, replayBytes);
+    }
+
+    /// <summary>
+    /// Eine beendete Verwaltungssitzung ansehen (Vertrag 0008, Regel 13): der Kanal liefert, was in ihrem
+    /// Terminal stand, und schließt. Eingaben nimmt er nicht an; es läuft nichts mehr.
+    /// </summary>
+    private SessionAttachResult Replay(byte[] output, object owner)
+    {
+        var channel = new DataChannel(PipeNames.Data(_options.PipeName), owner, output, _ => Task.CompletedTask);
+        channel.Complete();
+        _ = Task.Run(async () =>
+        {
+            await channel.RunAsync().ConfigureAwait(false);
+            channel.Dispose();
+        });
+        return new SessionAttachResult(channel.PipeName, output.Length);
     }
 
     public void Detach(string sessionId, object owner)
@@ -638,6 +662,7 @@ public sealed class SessionManager : IAsyncDisposable
             throw UnknownSession(sessionId);
         }
 
+        _keptOutput.TryRemove(sessionId, out _);
         _store.Delete(sessionId);
         DeleteSessionDir(sessionId);
         OnSessionRemoved?.Invoke(sessionId);
@@ -1106,6 +1131,13 @@ public sealed class SessionManager : IAsyncDisposable
             foreach (var channel in live.Channels)
             {
                 channel.Complete();
+            }
+
+            if (live.Maintenance is not null)
+            {
+                // Regel 13: eine beendete Verwaltungssitzung steht mit ihrer Ausgabe da, auch für den, der
+                // nicht zusah. Im Speicher, bis sie entfernt wird oder der Dienst endet.
+                _keptOutput[live.Id] = live.Buffer.Snapshot();
             }
 
             snapshot = live.Snapshot();

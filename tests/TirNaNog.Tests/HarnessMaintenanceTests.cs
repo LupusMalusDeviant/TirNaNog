@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using TirNaNog.Core;
 using TirNaNog.Protocol;
@@ -304,10 +305,54 @@ public sealed class HarnessMaintenanceTests
         told.Way.ShouldBeNull();
         hub.Ptys.Started.Count.ShouldBe(1);
 
-        // Die Sitzung bleibt mit ihrer Ausgabe stehen, und der Weg ist nicht gemerkt.
+        // Die Sitzung bleibt stehen, und der Weg ist nicht gemerkt.
         (await client.ListSessionsAsync(includeEnded: true, Cancel)).ShouldContain(s => s.Id == session.Id);
         WithBeispiel(hub.Host, inNpmFolder: false);
         (await PlanAsync(client, MaintenanceAction.Remove)).Command.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task An_ended_maintenance_session_still_shows_what_stood_in_its_terminal()
+    {
+        // Regel 13: „mit ihrer Ausgabe" – auch für den, der nicht zusah, als der Befehl scheiterte.
+        const string Output = "npm error code E404\r\nnpm error 404 Not Found\r\n";
+        await using var hub = new HubFixture(host: Machine());
+        var client = await StartAsync(hub);
+        var session = await RunAsync(client, await PlanAsync(client, MaintenanceAction.Install));
+        await hub.Ptys.Last.WriteAsync(Output);
+        hub.Ptys.Last.Exit(1);
+        await hub.Notifications.WaitForSessionAsync(s => s.Id == session.Id && s.EndedAt is not null);
+
+        var attached = await client.AttachAsync(session.Id, 80, 24, Cancel);
+        string shown;
+        await using (var data = await HubClient.OpenDataPipeAsync(attached.DataPipe, HubFixture.Limit, Cancel))
+        {
+            // Der Kanal liefert die Ausgabe und schließt: es läuft nichts mehr.
+            using var reader = new StreamReader(data, Encoding.UTF8);
+            shown = await reader.ReadToEndAsync(Cancel);
+        }
+
+        attached.ReplayBytes.ShouldBe(Encoding.UTF8.GetByteCount(Output));
+        shown.ShouldBe(Output);
+        hub.Ptys.Last.Typed.ShouldBeEmpty();
+
+        // Mit der Sitzung geht auch ihre Ausgabe.
+        await client.RemoveAsync(session.Id, Cancel);
+        (await FailsAsync(() => client.AttachAsync(session.Id, 80, 24, Cancel))).Code.ShouldBe(ErrorCodes.UnknownSession);
+    }
+
+    [Fact]
+    public async Task An_ended_session_of_a_cli_keeps_no_output()
+    {
+        // Nur Verwaltungssitzungen: bei einer Sitzung mit einer CLI bleibt Vertrag 0002, wie er ist.
+        await using var hub = new HubFixture(host: WithBeispiel(Machine()));
+        var client = await StartAsync(hub);
+        var session = await hub.CreateAsync(client, "beispiel-eigen");
+        await hub.Ptys.Last.WriteAsync("Ausgabe der CLI\r\n");
+        hub.Ptys.Last.Exit(0);
+        await hub.Notifications.WaitForSessionAsync(s => s.Id == session.Id && s.EndedAt is not null);
+
+        (await FailsAsync(() => client.AttachAsync(session.Id, 80, 24, Cancel))).Code.ShouldBe(ErrorCodes.StateForbids);
     }
 
     [Fact]

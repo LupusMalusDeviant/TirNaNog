@@ -138,6 +138,13 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Quellen im Netz (etwa Mammouth, Open WebUI) als Art „kompatibel". Die Verträge 0001 bis 0006 nennen die
   Änderung in ihrer Statuszeile. Dazu Plan 0003 mit den Schritten in vier Stufen und der Befund zu den
   Installationswegen (Nachträge N1 bis N5, zur Abnahme). Gebaut ist davon nichts.
+- Plan 0003, Schritt 10: am Probedienst belegt, dass `npm` (ein Skript) und `winget` (ein App-Alias) im
+  Pseudo-Terminal des Dienstes laufen wie in einer Konsole – als Verwaltungssitzung liefen nur
+  `npm --version` und `winget --version`. Der Befund steht in Vertrag 0008.
+- Korrektur zu Schritt 8: eine beendete Verwaltungssitzung behält, was in ihrem Terminal stand (Vertrag
+  0008, Regel 13). `session.attach` an eine solche Sitzung liefert die Ausgabe und schließt den Kanal, und
+  die Oberfläche zeigt sie. Die Ausgabe liegt im Speicher des Dienstes, bis die Sitzung entfernt wird oder
+  der Dienst endet. Vertrag 0008 bekommt N57 (zur Abnahme).
 - Plan 0003, Schritt 9: die Befehle zur Verwaltung. `tirnanog cli install <cli>`, `update <cli>` und
   `remove <cli>` zeigen Weg, Befehlszeile und was bleibt, fragen „Ausführen? [j/N]" und lassen genau die
   gezeigte Zeile als sichtbare Sitzung im Hub laufen; ohne Terminal und ohne `--yes` läuft nichts.
