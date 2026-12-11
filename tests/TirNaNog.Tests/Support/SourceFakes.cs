@@ -168,6 +168,7 @@ public sealed class LoopbackServer : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly Dictionary<string, (int Status, string Body, TimeSpan Delay)> _answers = new(StringComparer.Ordinal);
     private readonly List<string> _requests = [];
+    private readonly List<string> _heads = [];
     private readonly Task _loop;
 
     public LoopbackServer()
@@ -189,6 +190,18 @@ public sealed class LoopbackServer : IAsyncDisposable
             lock (_requests)
             {
                 return [.. _requests];
+            }
+        }
+    }
+
+    /// <summary>Jede Anfrage mit ihren Kopfzeilen, wie sie ankam.</summary>
+    public IReadOnlyList<string> Heads
+    {
+        get
+        {
+            lock (_requests)
+            {
+                return [.. _heads];
             }
         }
     }
@@ -252,6 +265,7 @@ public sealed class LoopbackServer : IAsyncDisposable
                 lock (_requests)
                 {
                     _requests.Add(line);
+                    _heads.Add(text.ToString());
                 }
 
                 (int Status, string Body, TimeSpan Delay) answer;

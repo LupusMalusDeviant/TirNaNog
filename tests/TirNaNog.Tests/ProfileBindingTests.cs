@@ -95,7 +95,7 @@ public sealed class ProfileBindingTests
         ClaudeAdapter.ModelVariables.ShouldBe(
         [
             "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL",
-            "ANTHROPIC_DEFAULT_FABLE_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL",
+            "ANTHROPIC_DEFAULT_FABLE_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_CODE_AUTO_MODE_MODEL",
         ]);
         binding.Environment.Count.ShouldBe(2 + ClaudeAdapter.ModelVariables.Count);
     }

@@ -38,9 +38,24 @@ public sealed class HttpSourceProbe : ISourceProbe, IDisposable
 
     public async Task<SourceAnswer?> GetAsync(string endpoint, string path, CancellationToken cancellationToken)
     {
-        var address = SourceRules.NormalizeEndpoint(endpoint, out var problem)
-            ?? throw new InvalidOperationException($"Die Quelle wird nicht gefragt: {problem}");
-        if (!SourceCatalog.Paths.Contains(path, StringComparer.Ordinal))
+        // Vertrag 0008, Regel 20: gefragt wird nur auf diesem Rechner. Die Adresse einer compatible-Quelle
+        // darf dort auch https sein oder ohne Port stehen – aber nur für ihren einen Pfad, die Modell-Liste;
+        // alles andere bleibt bei Regel 12.
+        var address = SourceRules.NormalizeEndpoint(endpoint, out var problem);
+        if (address is null
+            && SourceRules.IsModelsPath(path)
+            && SourceRules.NormalizeCompatibleEndpoint(endpoint, out _) is { } compatible
+            && SourceRules.ScopeOf(compatible) == SourceScopes.Machine)
+        {
+            address = compatible;
+        }
+
+        if (address is null)
+        {
+            throw new InvalidOperationException($"Die Quelle wird nicht gefragt: {problem}");
+        }
+
+        if (!SourceCatalog.Paths.Contains(path, StringComparer.Ordinal) && !SourceRules.IsModelsPath(path))
         {
             throw new InvalidOperationException($"Die Quelle wird nicht gefragt: der Pfad {path} steht nicht in Regel 13.");
         }

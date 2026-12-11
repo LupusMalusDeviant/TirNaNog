@@ -20,6 +20,7 @@ public sealed class ProfileManager
     private readonly Func<IReadOnlyList<(IHarnessAdapter Adapter, HarnessInfo Info)>> _harnesses;
     private readonly Func<IReadOnlyList<ModelSource>> _sources;
     private readonly Func<IReadOnlyList<Session>> _running;
+    private readonly Func<string, string?> _variable;
     private readonly Dictionary<string, Profile> _own = new(StringComparer.Ordinal);
 
     /// <summary>Was die Clients von jedem eigenen Profil zuletzt gehört haben; daran hängt profile.changed.</summary>
@@ -28,16 +29,22 @@ public sealed class ProfileManager
     /// <param name="harnesses">Die Adapter mit dem, was über ihre CLI bekannt ist.</param>
     /// <param name="sources">Die Quellen mit ihrem letzten Stand.</param>
     /// <param name="running">Die laufenden Sitzungen; ein Profil in Benutzung lässt sich nicht löschen.</param>
+    /// <param name="variable">
+    /// Liest eine Umgebungsvariable des Dienstes. Gebraucht wird nur, ob die Schlüsselvariable einer Quelle
+    /// gesetzt ist (Vertrag 0008, Regel 23); der Wert wird hier weder gemerkt noch weitergegeben.
+    /// </param>
     public ProfileManager(
         SqliteProfileStore store,
         Func<IReadOnlyList<(IHarnessAdapter Adapter, HarnessInfo Info)>> harnesses,
         Func<IReadOnlyList<ModelSource>> sources,
-        Func<IReadOnlyList<Session>> running)
+        Func<IReadOnlyList<Session>> running,
+        Func<string, string?>? variable = null)
     {
         _store = store;
         _harnesses = harnesses;
         _sources = sources;
         _running = running;
+        _variable = variable ?? Environment.GetEnvironmentVariable;
         foreach (var profile in store.LoadAll())
         {
             _own[profile.Id] = profile;
@@ -267,7 +274,13 @@ public sealed class ProfileManager
         _ => api,
     };
 
-    private static SourceInfo Info(ModelSource source) => new(source.Kind, new Uri(source.Endpoint), source.Apis);
+    private static SourceInfo Info(ModelSource source) =>
+        new(source.Kind, new Uri(source.Endpoint), source.Apis, source.BasePath, source.KeyVariable);
+
+    /// <summary>Der Grund, wenn die Schlüsselvariable einer Quelle nicht gesetzt ist (Vertrag 0008, Regel 23).</summary>
+    public static string KeyMissing(string variable, string sourceName) =>
+        $"Die Variable {variable} mit dem Schlüssel der Quelle {sourceName} ist nicht gesetzt. Setze sie und starte den Dienst neu: "
+        + "er kennt nur, was bei seinem Start gesetzt war.";
 
     private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
@@ -373,7 +386,9 @@ public sealed class ProfileManager
             throw Invalid("environment", environmentProblem);
         }
 
-        var remote = source?.Models.FirstOrDefault(m => m.Name == model)?.Remote == true;
+        // Vertrag 0008, Regel 22: über eine Quelle im Netz läuft ein Profil immer „remote".
+        var remote = source?.Scope == SourceScopes.Network
+            || source?.Models.FirstOrDefault(m => m.Name == model)?.Remote == true;
         return new Profile(
             id,
             name,
@@ -395,7 +410,7 @@ public sealed class ProfileManager
     /// Rechnet aus, worüber ein eigenes Profil läuft und ob es startbar ist (Regeln 19 und 20). Der Grund
     /// nennt zuerst, was sich nie von selbst ändert, dann, was der Nutzer beheben kann.
     /// </summary>
-    private static Profile Evaluate(
+    private Profile Evaluate(
         Profile stored,
         IReadOnlyList<(IHarnessAdapter Adapter, HarnessInfo Info)> harnesses,
         IReadOnlyList<ModelSource> sources)
@@ -439,21 +454,40 @@ public sealed class ProfileManager
         }
 
         // Ob das Modell im Netz rechnet, sagt nur die Quelle. Führt sie es gerade nicht, gilt, was zuletzt gesehen wurde.
+        // Über eine Quelle im Netz läuft ein Profil immer „remote" (Vertrag 0008, Regel 22).
+        var network = source.Scope == SourceScopes.Network;
         var model = source.Models.FirstOrDefault(m => m.Name == stored.Model);
-        var remote = model?.Remote ?? stored.Billing == Billing.Remote;
+        var remote = network || (model?.Remote ?? stored.Billing == Billing.Remote);
         var billing = ProfileRules.BillingOf(shell, hasSource: true, remote, described);
+        var bound = Info(source);
+
+        // Wo der Hub keine Liste hat, gilt der getippte Name (Vertrag 0008, Regel 21): im Netz immer, auf
+        // diesem Rechner bei einer compatible-Quelle, die keine Liste herausgibt.
+        var listed = !network && !(source.Kind == SourceRules.CompatibleKind && source.Models.Count == 0);
         string? why;
         if (adapter.SourceApi is null)
         {
-            why = $"{adapter.Name} lässt sich an keine lokale Quelle binden.";
+            why = network
+                ? $"{adapter.Name} lässt sich an keine Quelle binden."
+                : $"{adapter.Name} lässt sich an keine lokale Quelle binden.";
         }
-        else if (stored.Model is null || adapter.Bind(Info(source), stored.Model) is null)
+        else if (stored.Model is null || adapter.Bind(bound, stored.Model) is null)
         {
-            why = $"{adapter.Name} braucht {ApiName(adapter.SourceApi)}; das spricht die Quelle {source.Name} nicht.";
+            why = adapter.BindProblem(bound)
+                ?? $"{adapter.Name} braucht {ApiName(adapter.SourceApi)}; das spricht die Quelle {source.Name} nicht.";
         }
         else if (missing is not null)
         {
             why = missing;
+        }
+        else if (source.KeyVariable is { } key && string.IsNullOrEmpty(_variable(key)))
+        {
+            why = KeyMissing(key, source.Name);
+        }
+        else if (network)
+        {
+            // Regel 20: der Hub fragt eine Quelle im Netz nicht; ob sie läuft, zeigt erst die Sitzung.
+            why = null;
         }
         else if (source.State != SourceState.Running)
         {
@@ -464,7 +498,7 @@ public sealed class ProfileManager
                 _ => $"Die Quelle {source.Name} läuft nicht.",
             };
         }
-        else if (model is null)
+        else if (model is null && listed)
         {
             why = $"Die Quelle {source.Name} führt das Modell {stored.Model} nicht.";
         }

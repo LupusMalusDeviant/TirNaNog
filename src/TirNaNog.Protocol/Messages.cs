@@ -217,16 +217,36 @@ public sealed record SourceIdParams(string SourceId);
 public sealed record SourceRefreshParams(string? SourceId = null);
 
 /// <param name="Program">Fehlt: der Hub kann die Quelle nicht starten, nur anzeigen.</param>
+/// <param name="BasePath">Nur bei <c>compatible</c>; fehlt: <c>/v1</c> (Vertrag 0008, Teil C).</param>
+/// <param name="KeyVariable">Nur bei <c>compatible</c>: der Name der Variable mit dem Schlüssel; fehlt: ohne Schlüssel.</param>
+/// <param name="Apis">Nur bei <c>compatible</c>, dort Pflicht: was die Quelle spricht.</param>
+/// <param name="ToolCalls">Nur bei <c>compatible</c>; fehlt: true.</param>
 public sealed record SourceAddParams(
-    string Kind, string Name, string Endpoint, string? Program = null, IReadOnlyList<string>? Arguments = null);
+    string Kind,
+    string Name,
+    string Endpoint,
+    string? Program = null,
+    IReadOnlyList<string>? Arguments = null,
+    string? BasePath = null,
+    string? KeyVariable = null,
+    IReadOnlyList<string>? Apis = null,
+    bool? ToolCalls = null);
 
 /// <param name="Program">Fehlt: unverändert. Leer: kein Programm mehr.</param>
+/// <param name="BasePath">Fehlt: unverändert.</param>
+/// <param name="KeyVariable">Fehlt: unverändert. Leer: ohne Schlüssel.</param>
+/// <param name="Apis">Fehlt: unverändert.</param>
+/// <param name="ToolCalls">Fehlt: unverändert.</param>
 public sealed record SourceUpdateParams(
     string SourceId,
     string? Name = null,
     string? Endpoint = null,
     string? Program = null,
-    IReadOnlyList<string>? Arguments = null);
+    IReadOnlyList<string>? Arguments = null,
+    string? BasePath = null,
+    string? KeyVariable = null,
+    IReadOnlyList<string>? Apis = null,
+    bool? ToolCalls = null);
 
 public sealed record SourceRemovedNotice(string SourceId);
 

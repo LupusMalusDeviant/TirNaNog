@@ -164,6 +164,7 @@
     "tests/TirNaNog.Tests/McpCommandTests.cs": "sha256:96ff41c44cee2c40b61bf0fbe422d8cd8d83441f8a268c9e55fd5996be4d2a94",
     "tests/TirNaNog.Tests/McpRulesTests.cs": "sha256:6374f2627abdf2f0a3a32dba56f0fa32b5a6622fb20de94c58c2601a630a4c91",
     "tests/TirNaNog.Tests/McpSyncTests.cs": "sha256:f91f050cf328adf3ef39182f3c7e8045277bec6d5164146a9a03893ce612301c",
+    "tests/TirNaNog.Tests/NetworkSourceTests.cs": "sha256:e6e86ef02a32d300417288a4661efb2ebdf17fc84630bf1d0b0c719d3d3b807c",
     "tests/TirNaNog.Tests/NewCommandTests.cs": "sha256:d1aaa3e5bdff4708789a3d1bcc2382e5567fc496e6e43a0e8a0c7714b804e76a",
     "tests/TirNaNog.Tests/OpenCodeAdapterTests.cs": "sha256:0580356e49dec35511d892062003601e0250573c32070ef2a1363851522f10fc",
     "tests/TirNaNog.Tests/OutputBufferTests.cs": "sha256:99dd53b98dcd558c3da67702d52f68ebbe011bcf6a4c8d6e96b0a39da6fdf827",
@@ -596,6 +597,11 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "ClisMaintenanceCommand"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "NetworkSource"
     }
   ],
   "resolvedCatalog": [

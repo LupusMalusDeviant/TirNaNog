@@ -128,9 +128,14 @@ public sealed class Hub : IAsyncDisposable
                 time,
                 log);
             profileStore = new SqliteProfileStore(options.DataDir);
+            // Dieselbe Sicht auf die Umgebung wie die Adapter beim Abo-Schutz; ohne sie die des Dienstes.
+            Func<string, string?> variable = sourceServices?.Host is { } machine
+                ? machine.GetVariable
+                : Environment.GetEnvironmentVariable;
             var profiles = new ProfileManager(
-                profileStore, sessions.Harnesses, sources.List, () => sessions.List(includeEnded: false));
+                profileStore, sessions.Harnesses, sources.List, () => sessions.List(includeEnded: false), variable);
             sessions.Profiles = profiles;
+            sessions.ReadVariable = variable;
             sources.UsedByProfile = profiles.UsesSource;
             usageStore = new SqliteUsageStore(options.DataDir);
             var usage = new UsageManager(usageStore, sessions.Harnesses, options, sourceServices?.Host, time, log);

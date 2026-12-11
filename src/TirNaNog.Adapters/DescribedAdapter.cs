@@ -85,22 +85,47 @@ public sealed class DescribedAdapter : CliAdapter
             return null;
         }
 
+        // {base} ist die Adresse, hinter die die CLI ihre Aufrufe hängt (Vertrag 0004, B1; Vertrag 0008, N58).
+        var address = described.Api == SourceApis.Anthropic ? source.AnthropicBase : source.OpenAiBase;
+        if (address is null)
+        {
+            return null;
+        }
+
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [HarnessDescriptionRules.ModelPlaceholder] = model,
             [HarnessDescriptionRules.EndpointPlaceholder] = source.Address,
-            [HarnessDescriptionRules.BasePlaceholder] = source.Address + BasePath(described.Api),
+            [HarnessDescriptionRules.BasePlaceholder] = address,
             [HarnessDescriptionRules.KeyPlaceholder] = HarnessDescriptionRules.NoKey,
         };
 
+        // Wo {key} steht, setzt der Dienst beim Start den Wert der Schlüsselvariable ein (Vertrag 0008, N62);
+        // hier steht nur ihr Name. Ohne Schlüsselvariable bleibt der Platzhalter.
         var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        var secrets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, value) in described.Environment)
         {
-            environment[name] = HarnessDescriptionRules.Fill(value, values);
+            if (source.KeyVariable is { } key && HarnessDescriptionRules.IsKeyValue(value))
+            {
+                secrets[name] = key;
+            }
+            else
+            {
+                environment[name] = HarnessDescriptionRules.Fill(value, values);
+            }
         }
 
-        return new SourceBinding([.. described.Arguments.Select(a => HarnessDescriptionRules.Fill(a, values))], environment, []);
+        return new SourceBinding([.. described.Arguments.Select(a => HarnessDescriptionRules.Fill(a, values))], environment, [])
+        {
+            Secrets = secrets,
+        };
     }
+
+    public override string? BindProblem(SourceInfo source) =>
+        Description.Source is { Api: SourceApis.Anthropic } && source.Apis.Contains(SourceApis.Anthropic) && source.AnthropicBase is null
+            ? $"{Name} hängt /v1/messages selbst an die Adresse: der Grundpfad der Quelle muss auf /v1 enden, er ist {source.BasePath}."
+            : null;
 
     public override IReadOnlyList<string>? ModelArguments(string model)
     {
@@ -122,13 +147,6 @@ public sealed class DescribedAdapter : CliAdapter
         Description.ResumeArguments is { } resume
             ? Start(request) with { Arguments = [.. resume, .. Extra(request)] }
             : null;
-
-    /// <summary>
-    /// Der Grundpfad, den <c>{base}</c> an die Adresse einer Quelle auf diesem Rechner hängt: dieselben wie bei
-    /// den eingebauten Adaptern (Vertrag 0004, B1) – nichts für die Sprache von Anthropic, <c>/v1</c> für die
-    /// beiden von OpenAI.
-    /// </summary>
-    public static string BasePath(string api) => api == SourceApis.Anthropic ? string.Empty : "/v1";
 
     /// <summary><c>~/.agents/skills</c> in jeder Schreibweise der Trenner, mit oder ohne Trenner am Ende.</summary>
     public static bool IsStandardSkillFolder(string folder) =>

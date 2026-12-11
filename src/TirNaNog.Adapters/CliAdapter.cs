@@ -65,6 +65,8 @@ public partial class CliAdapter : IHarnessAdapter
 
     public virtual SourceBinding? Bind(SourceInfo source, string model) => null;
 
+    public virtual string? BindProblem(SourceInfo source) => null;
+
     public virtual IReadOnlyList<string>? ModelArguments(string model) => null;
 
     public virtual UsageSource? Usage => null;
@@ -124,7 +126,10 @@ public partial class CliAdapter : IHarnessAdapter
 
         environment["TIRNANOG_SESSION"] = request.SessionId;
         environment["TIRNANOG_TOKEN"] = request.Token;
-        return new LaunchSpec(_program, _arguments, environment, notices, binding?.Files ?? [], null);
+        return new LaunchSpec(_program, _arguments, environment, notices, binding?.Files ?? [], null)
+        {
+            Secrets = binding?.Secrets ?? SourceBinding.NoSecrets,
+        };
     }
 
     /// <summary>

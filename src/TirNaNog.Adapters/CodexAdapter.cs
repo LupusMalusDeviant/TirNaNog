@@ -132,11 +132,16 @@ public sealed class CodexAdapter(IHost host) : CliAdapter("codex", "Codex", "cod
             return new SourceBinding(["--oss", "--local-provider", "ollama", "-m", model], ProfileRules.NoEnvironment, []);
         }
 
+        // Der Schlüssel (Vertrag 0008, N60): Codex bekommt nur den Namen der Variable und liest sie selbst.
+        IReadOnlyList<string> key = source.KeyVariable is { } name
+            ? ["-c", $"model_providers.{ProviderId}.env_key='{name}'"]
+            : [];
         return new SourceBinding(
             [
                 "-c", $"model_providers.{ProviderId}.name='Tir na nOg'",
-                "-c", $"model_providers.{ProviderId}.base_url='{source.Address}/v1'",
+                "-c", $"model_providers.{ProviderId}.base_url='{source.OpenAiBase}'",
                 "-c", $"model_providers.{ProviderId}.wire_api='responses'",
+                .. key,
                 "-c", $"model_provider='{ProviderId}'",
                 "-m", model,
             ],

@@ -65,8 +65,8 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 12. [erledigt] [Claude-prüfbar] Befund vor dem Bau: wie Claude Code, Codex und OpenCode auf eine Quelle mit Grundpfad
     und Schlüssel zeigen – nimmt die CLI den Namen einer Variable, oder braucht sie den Wert unter eigenem
     Namen (Regel 23)? An Hilfetexten und Dokumentation, ohne Modell. Ergebnis als Nachtrag zur Abnahme.
-13. [braucht Nutzer/Unreal/Hardware] Den Nachtrag zur Bindung abnehmen.
-14. [Claude-prüfbar] `Core`, `Adapters`, `Dienst`: die Art `compatible` mit den Regeln 19 bis 25 –
+13. [erledigt] [braucht Nutzer/Unreal/Hardware] Den Nachtrag zur Bindung abnehmen.
+14. [erledigt] [Claude-prüfbar] `Core`, `Adapters`, `Dienst`: die Art `compatible` mit den Regeln 19 bis 25 –
     Adresse und Grundpfad, `scope`, keine Anfrage ins Netz, Modell von Hand, Abrechnung `remote`,
     `keyVariable`, `Bind` mit Grundpfad und Schlüssel. Tests: der Wert einer Schlüsselvariable erscheint in
     keiner Textdarstellung, Ablage, Mitteilung, Aufzeichnung oder Startdatei; HTTP geht nur an diesen
@@ -119,9 +119,9 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 ## Prüfliste für den Nutzer
 
-1. **Nachträge N1 bis N5** in Vertrag 0008 abnehmen (Schritt 6). Erledigt am 2026-12-11. Zur Abnahme
-   stehen dort jetzt N6 bis N57 aus dem Bau der Schritte 1 bis 4 und 7 bis 10 und N58 bis N63 aus dem
-   Befund zur Bindung (Schritt 13).
+1. **Nachträge N1 bis N5** in Vertrag 0008 abnehmen (Schritt 6). Erledigt am 2026-12-11, ebenso N58 bis
+   N63 aus dem Befund zur Bindung (Schritt 13). Zur Abnahme stehen dort jetzt N6 bis N57 aus dem Bau der
+   Schritte 1 bis 4 und 7 bis 10 und N64 bis N72 aus dem Bau von Schritt 14.
 2. **Katalog:** sagen, welche CLIs hinein sollen (Schritt 18).
 3. **Ansicht „CLIs":** aus zwei Varianten wählen (Schritt 16).
 4. **Verwaltung wirklich ausführen** (Schritt 11), mit einer CLI aus dem Katalog, die du haben willst:
@@ -131,6 +131,8 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 5. **Abschalten** an einer der vier eingebauten CLIs: Profil nicht startbar, kein Feld im Kopf, eine
    laufende Sitzung läuft weiter; nach dem Anschalten ist alles wie vorher.
 6. **Quellen im Netz** (Schritt 15): den Schlüssel als Umgebungsvariable setzen (der Hub fragt nur nach
-   ihrem Namen), die Quelle eintragen, ein Profil anlegen, eine Sitzung starten. Erwartet: die Sitzung
+   ihrem Namen) und danach den Dienst neu starten – er kennt nur, was bei seinem Start gesetzt war. Die
+   Quelle eintragen (das geht erst, wenn die Oberfläche die Art „kompatibel" anbietet, Schritt 17, oder
+   ein Befehl dafür abgenommen ist), ein Profil anlegen, eine Sitzung starten. Erwartet: die Sitzung
    trägt „Netz", das Feld der CLI im Kopf bewegt sich nicht, und beim Anbieter steht die Anfrage.
 7. **Abnahme des Plans** nach dem Kriterium oben (Schritt 20).

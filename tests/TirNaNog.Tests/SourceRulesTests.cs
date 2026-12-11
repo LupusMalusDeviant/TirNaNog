@@ -83,9 +83,12 @@ public sealed class SourceRulesTests
     }
 
     [Fact]
-    public void The_catalog_knows_three_kinds_with_exactly_the_paths_of_rule_13()
+    public void The_catalog_knows_its_kinds_with_exactly_the_paths_of_rule_13()
     {
-        SourceCatalog.All.Select(k => k.Id).ShouldBe(["ollama", "llama-server", "strata"]);
+        SourceCatalog.All.Select(k => k.Id).ShouldBe(["ollama", "llama-server", "strata", "compatible"]);
+
+        // compatible hat keinen festen Pfad: seiner hängt am Grundpfad der Quelle (Vertrag 0008, Regel 20).
+        SourceCatalog.Find("compatible")!.Paths.ShouldBeEmpty();
         SourceCatalog.Find("ollama")!.Paths.ShouldBe(["/api/version", "/api/tags", "/api/ps"]);
         SourceCatalog.Find("llama-server")!.Paths.ShouldBe(["/health", "/v1/models"]);
         SourceCatalog.Find("strata")!.Paths.ShouldBe(["/v1/models"]);

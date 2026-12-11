@@ -54,6 +54,12 @@ public interface IHarnessAdapter
     SourceBinding? Bind(SourceInfo source, string model);
 
     /// <summary>
+    /// Warum die CLI mit dieser Quelle nicht kann, obwohl die Quelle ihre Sprache spricht; null, wenn der
+    /// Adapter keinen eigenen Grund nennt.
+    /// </summary>
+    string? BindProblem(SourceInfo source) => null;
+
+    /// <summary>
     /// Der eigene Schalter der CLI für ein Modell, wenn das Profil eines nennt und keine Quelle (E5 a);
     /// null, wenn sie keinen hat.
     /// </summary>
@@ -101,13 +107,44 @@ public sealed record HarnessUpkeep(
 }
 
 /// <summary>Eine Modell-Quelle, wie ein Adapter sie zum Binden sieht (Vertrag 0004).</summary>
-/// <param name="Kind">"ollama", "llama-server" oder "strata".</param>
-/// <param name="Endpoint">http auf diesem Rechner, ohne Pfad.</param>
+/// <param name="Kind">"ollama", "llama-server", "strata" oder "compatible".</param>
+/// <param name="Endpoint">Ohne Pfad; http auf diesem Rechner, bei <c>compatible</c> auch im Netz.</param>
 /// <param name="Apis">Was die Quelle spricht.</param>
-public sealed record SourceInfo(string Kind, Uri Endpoint, IReadOnlyList<string> Apis)
+/// <param name="BasePath">Der Grundpfad einer <c>compatible</c>-Quelle; null bei den anderen Arten.</param>
+/// <param name="KeyVariable">
+/// Der Name der Variable mit dem Schlüssel; null: ohne Schlüssel. Den Wert bekommt kein Adapter zu sehen
+/// (Vertrag 0008, N62).
+/// </param>
+public sealed record SourceInfo(
+    string Kind, Uri Endpoint, IReadOnlyList<string> Apis, string? BasePath = null, string? KeyVariable = null)
 {
     /// <summary>Die Adresse ohne Schrägstrich am Ende, etwa <c>http://127.0.0.1:11434</c>.</summary>
     public string Address => Endpoint.GetLeftPart(UriPartial.Authority);
+
+    /// <summary>
+    /// Die Adresse mit dem Pfad, hinter den eine CLI für die Sprachen von OpenAI ihre Aufrufe hängt: der
+    /// Grundpfad der Quelle, sonst <c>/v1</c> wie bei den Quellen auf diesem Rechner (Vertrag 0004, B1).
+    /// </summary>
+    public string OpenAiBase => SourceRules.BaseUrl(Address, BasePath ?? SourceRules.DefaultBasePath);
+
+    /// <summary>
+    /// Die Adresse, hinter die eine CLI für die Sprache von Anthropic selbst <c>/v1/messages</c> hängt
+    /// (Vertrag 0008, N58): ohne Grundpfad die bloße Adresse, sonst Adresse und Grundpfad ohne das
+    /// <c>/v1</c> am Ende. null, wenn der Grundpfad nicht auf <c>/v1</c> endet.
+    /// </summary>
+    public string? AnthropicBase
+    {
+        get
+        {
+            const string Version = "/v1";
+            if (BasePath is null)
+            {
+                return Address;
+            }
+
+            return BasePath.EndsWith(Version, StringComparison.Ordinal) ? Address + BasePath[..^Version.Length] : null;
+        }
+    }
 }
 
 /// <summary>Was ein Adapter zum Start beiträgt, damit die CLI auf eine Quelle zeigt.</summary>
@@ -115,7 +152,18 @@ public sealed record SourceInfo(string Kind, Uri Endpoint, IReadOnlyList<string>
 public sealed record SourceBinding(
     IReadOnlyList<string> Arguments,
     IReadOnlyDictionary<string, string?> Environment,
-    IReadOnlyList<LaunchFile> Files);
+    IReadOnlyList<LaunchFile> Files)
+{
+    /// <summary>Keine Variable bekommt einen Schlüssel.</summary>
+    public static IReadOnlyDictionary<string, string> NoSecrets { get; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// Variablen, die den <b>Wert</b> einer anderen bekommen: Name der Variable der CLI, dann Name der
+    /// Schlüsselvariable der Quelle. Der Adapter nennt nur Namen; den Wert liest erst der Dienst, beim Start,
+    /// und setzt ihn nur in die Umgebung des gestarteten Prozesses (Vertrag 0008, Regel 23 und N62).
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Secrets { get; init; } = NoSecrets;
+}
 
 /// <summary>Ergebnis von <see cref="IHarnessAdapter.Detect"/>.</summary>
 /// <param name="VersionChecked">false: der Adapter ist nicht gegen diese Hauptfassung geprüft.</param>
@@ -165,7 +213,14 @@ public sealed record LaunchSpec(
     IReadOnlyDictionary<string, string?> Environment,
     IReadOnlyList<string> Notices,
     IReadOnlyList<LaunchFile> Files,
-    string? HarnessSessionId);
+    string? HarnessSessionId)
+{
+    /// <summary>
+    /// Variablen, die der Dienst beim Start mit dem Wert einer Schlüsselvariable füllt: Name der Variable
+    /// der CLI, dann Name der Schlüsselvariable (<see cref="SourceBinding.Secrets"/>). Hier stehen nur Namen.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Secrets { get; init; } = SourceBinding.NoSecrets;
+}
 
 /// <summary>Eine Datei für den Start: Pfad unter DataDir\sessions\&lt;SessionId&gt;\ und Inhalt.</summary>
 public sealed record LaunchFile(string RelativePath, string Content)

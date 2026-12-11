@@ -61,31 +61,51 @@ public sealed class ClaudeAdapter(IHost host) : CliAdapter("claude", "Claude Cod
     public static IReadOnlyList<string> ModelVariables { get; } =
     [
         "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL",
-        "ANTHROPIC_DEFAULT_FABLE_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL",
+        "ANTHROPIC_DEFAULT_FABLE_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_CODE_AUTO_MODE_MODEL",
     ];
+
+    /// <summary>Die Variable, deren Wert Claude Code als <c>Authorization: Bearer</c> schickt.</summary>
+    public const string LoginVariable = "ANTHROPIC_AUTH_TOKEN";
 
     public override string? SourceApi => SourceApis.Anthropic;
 
+    /// <summary>
+    /// Claude Code an einer Quelle (Vertrag 0004, B2, und Vertrag 0008, N58): die Adresse ohne <c>/v1</c>,
+    /// denn den Pfad hängt Claude Code selbst an. Hat die Quelle eine Schlüsselvariable, bekommt
+    /// <see cref="LoginVariable"/> beim Start deren Wert – hier steht nur ihr Name; sonst der Platzhalter.
+    /// </summary>
     public override SourceBinding? Bind(SourceInfo source, string model)
     {
-        if (!source.Apis.Contains(SourceApis.Anthropic))
+        if (!source.Apis.Contains(SourceApis.Anthropic) || source.AnthropicBase is not { } address)
         {
             return null;
         }
 
-        // Die Adresse ohne /v1: Claude Code hängt den Pfad selbst an.
         var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["ANTHROPIC_BASE_URL"] = source.Address,
-            ["ANTHROPIC_AUTH_TOKEN"] = SourceLogin,
+            ["ANTHROPIC_BASE_URL"] = address,
         };
         foreach (var name in ModelVariables)
         {
             environment[name] = model;
         }
 
-        return new SourceBinding(["--model", model], environment, []);
+        if (source.KeyVariable is not { } key)
+        {
+            environment[LoginVariable] = SourceLogin;
+            return new SourceBinding(["--model", model], environment, []);
+        }
+
+        return new SourceBinding(["--model", model], environment, [])
+        {
+            Secrets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [LoginVariable] = key },
+        };
     }
+
+    public override string? BindProblem(SourceInfo source) =>
+        source.Apis.Contains(SourceApis.Anthropic) && source.AnthropicBase is null
+            ? $"{Name} hängt /v1/messages selbst an die Adresse: der Grundpfad der Quelle muss auf /v1 enden, er ist {source.BasePath}."
+            : null;
 
     public override IReadOnlyList<string>? ModelArguments(string model) => ["--model", model];
 

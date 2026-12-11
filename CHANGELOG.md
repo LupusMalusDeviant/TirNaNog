@@ -145,6 +145,15 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Schlüssel zeigen. Codex und OpenCode nehmen den Namen der Variable, Claude Code braucht den Wert unter
   `ANTHROPIC_AUTH_TOKEN`; Codex spricht nur noch `openai-responses`. Vertrag 0008 bekommt dazu die
   Nachträge N58 bis N63 (zur Abnahme). Gebaut ist davon nichts.
+- Plan 0003, Schritt 14: Modell-Quellen der Art `compatible` – ein Endpunkt auf diesem Rechner oder im
+  Netz, der eine der drei Sprachen spricht, mit Grundpfad und dem Namen einer Schlüsselvariable. Eine
+  Quelle im Netz bekommt vom Hub keine Anfrage und wird weder gestartet noch gestoppt; das Modell tippt
+  der Nutzer, und das Profil läuft als „remote". Den Schlüssel speichert der Hub nicht: Codex und OpenCode
+  bekommen den Namen der Variable, für Claude Code setzt der Dienst den Wert nur in die Umgebung des
+  gestarteten Prozesses. Anlegen geht bisher nur über `source.add`; die Oberfläche folgt mit Schritt 17.
+  Vertrag 0008 bekommt dazu die Nachträge N64 bis N72 (zur Abnahme).
+- Claude Code an einer Modell-Quelle bekommt das Modell auch für den „auto mode"
+  (`CLAUDE_CODE_AUTO_MODE_MODEL`, Vertrag 0008, N59).
 - Korrektur zu Schritt 8: eine beendete Verwaltungssitzung behält, was in ihrem Terminal stand (Vertrag
   0008, Regel 13). `session.attach` an eine solche Sitzung liefert die Ausgabe und schließt den Kanal, und
   die Oberfläche zeigt sie. Die Ausgabe liegt im Speicher des Dienstes, bis die Sitzung entfernt wird oder

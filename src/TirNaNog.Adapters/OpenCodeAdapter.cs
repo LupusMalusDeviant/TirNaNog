@@ -83,7 +83,13 @@ public sealed class OpenCodeAdapter(IHost host) : CliAdapter("opencode", "OpenCo
             writer.WriteString("npm", "@ai-sdk/openai-compatible");
             writer.WriteString("name", "Tír na nÓg: " + source.Kind);
             writer.WriteStartObject("options");
-            writer.WriteString("baseURL", source.Address + "/v1");
+            writer.WriteString("baseURL", source.OpenAiBase);
+            if (source.KeyVariable is { } key)
+            {
+                // Nur der Name (Vertrag 0008, N61): OpenCode setzt den Wert selbst ein, wenn es die Konfiguration liest.
+                writer.WriteString("apiKey", $"{{env:{key}}}");
+            }
+
             writer.WriteEndObject();
             writer.WriteStartObject("models");
             writer.WriteStartObject(model);

@@ -35,8 +35,17 @@ public abstract class SourceKind
     /// <summary>false: die Art reicht keine Werkzeugaufrufe durch (B7).</summary>
     public virtual bool ToolCalls => true;
 
+    /// <summary>
+    /// true: was die Quelle spricht und ob sie Werkzeugaufrufe durchreicht, nennt der Nutzer; <see cref="Apis"/>
+    /// und <see cref="ToolCalls"/> sind dann nur die Vorgabe (Vertrag 0008, Teil C).
+    /// </summary>
+    public virtual bool Declared => false;
+
     /// <summary>Die Pfade aus Regel 13; der erste entscheidet, ob die Quelle lebt.</summary>
     public abstract IReadOnlyList<string> Paths { get; }
+
+    /// <summary>Die Pfade für eine bestimmte Quelle; hängen sie am Grundpfad, stehen sie nicht in <see cref="Paths"/>.</summary>
+    public virtual IReadOnlyList<string> PathsOf(string? basePath) => Paths;
 
     /// <summary>Deutet die Antworten je Pfad; ein Pfad ohne Antwort fehlt im Verzeichnis.</summary>
     public abstract SourceReading Read(IReadOnlyDictionary<string, SourceAnswer> answers);
@@ -116,9 +125,13 @@ public abstract class SourceKind
 /// <summary>Die Arten von Quellen, die der Hub kennt.</summary>
 public static class SourceCatalog
 {
-    public static IReadOnlyList<SourceKind> All { get; } = [new OllamaSource(), new LlamaServerSource(), new StrataSource()];
+    public static IReadOnlyList<SourceKind> All { get; } =
+        [new OllamaSource(), new LlamaServerSource(), new StrataSource(), new CompatibleSource()];
 
-    /// <summary>Jeder Pfad, den der Dienst an einer Quelle fragen darf (Regel 13).</summary>
+    /// <summary>
+    /// Jeder feste Pfad, den der Dienst an einer Quelle fragen darf (Regel 13). Dazu kommt bei
+    /// <c>compatible</c> der eine Pfad aus <see cref="SourceRules.ModelsPath"/>.
+    /// </summary>
     public static IReadOnlyList<string> Paths { get; } = [.. All.SelectMany(kind => kind.Paths).Distinct(StringComparer.Ordinal)];
 
     public static SourceKind? Find(string kind) => All.FirstOrDefault(k => k.Id == kind);
@@ -257,5 +270,42 @@ public sealed class StrataSource : SourceKind
         return models.Status == 200
             ? new SourceReading(true, true, false, null, null, OpenAiModels(answers, ModelsPath, loaded: false))
             : new SourceReading(true, false, false, $"antwortet auf {ModelsPath} mit {models.Status}", null, []);
+    }
+}
+
+/// <summary>
+/// Ein Endpunkt, der eine der drei Sprachen spricht (Vertrag 0008, Teil C): auf diesem Rechner oder im Netz.
+/// Was er spricht, nennt der Nutzer. Gefragt wird er nur auf diesem Rechner, an <c>&lt;Grundpfad&gt;/models</c>
+/// und ohne Schlüssel; jede HTTP-Antwort heißt, dass er läuft (Regel 20).
+/// </summary>
+public sealed class CompatibleSource : SourceKind
+{
+    public const string KindId = SourceRules.CompatibleKind;
+
+    public override string Id => KindId;
+
+    public override string Name => "Kompatibel";
+
+    /// <summary>Die Vorgabe, wenn der Nutzer nichts nennt: keine; er muss es sagen.</summary>
+    public override IReadOnlyList<string> Apis { get; } = [];
+
+    public override bool Declared => true;
+
+    /// <summary>Kein fester Pfad: er hängt am Grundpfad der Quelle.</summary>
+    public override IReadOnlyList<string> Paths { get; } = [];
+
+    public override IReadOnlyList<string> PathsOf(string? basePath) =>
+        [SourceRules.ModelsPath(basePath ?? SourceRules.DefaultBasePath)];
+
+    public override SourceReading Read(IReadOnlyDictionary<string, SourceAnswer> answers)
+    {
+        if (answers.Count == 0)
+        {
+            return SourceReading.Silent;
+        }
+
+        // Auch 401 oder 403 heißen: dort läuft etwas. Eine Liste gibt es nur mit 200.
+        var path = answers.Keys.First();
+        return new SourceReading(true, true, false, null, null, OpenAiModels(answers, path, loaded: false));
     }
 }

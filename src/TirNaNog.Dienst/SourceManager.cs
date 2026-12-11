@@ -49,13 +49,14 @@ public sealed class SourceManager : IDisposable
         var processes = _store.LoadProcesses();
         foreach (var source in _store.LoadSources())
         {
-            // Die Art bestimmt, was eine Quelle spricht; das steht fest im Programm, nicht in der Ablage.
-            if (SourceCatalog.Find(source.Kind) is not { } kind)
+            // Die Art bestimmt, was eine Quelle spricht; das steht fest im Programm, nicht in der Ablage. Nur
+            // bei compatible nennt es der Nutzer – dort gilt, was abgelegt ist, wenn es die Prüfung besteht.
+            if (SourceCatalog.Find(source.Kind) is not { } kind || Loaded(source, kind) is not { } loaded)
             {
                 continue;
             }
 
-            var entry = new Entry(source with { Apis = kind.Apis, ToolCalls = kind.ToolCalls });
+            var entry = new Entry(loaded);
             if (processes.TryGetValue(source.Id, out var process))
             {
                 if (_processes.IsAlive(process))
@@ -135,16 +136,33 @@ public sealed class SourceManager : IDisposable
         var kind = SourceCatalog.Find(parameters.Kind ?? string.Empty)
             ?? throw Invalid("kind", $"Unbekannte Art: {parameters.Kind}. Es gibt {string.Join(", ", SourceCatalog.All.Select(k => k.Id))}.");
         var name = CheckName(parameters.Name);
-        var endpoint = CheckEndpoint(parameters.Endpoint);
+        var endpoint = kind.Declared ? CheckCompatibleEndpoint(parameters.Endpoint) : CheckEndpoint(parameters.Endpoint);
         var program = CheckProgram(parameters.Program);
         var arguments = CheckArguments(parameters.Arguments ?? []);
+        var source = New(string.Empty, kind, name, endpoint, program, arguments);
+        if (kind.Declared)
+        {
+            source = source with
+            {
+                BasePath = CheckBasePath(parameters.BasePath),
+                KeyVariable = CheckKeyVariable(parameters.KeyVariable),
+                Apis = CheckApis(parameters.Apis ?? []),
+                ToolCalls = parameters.ToolCalls ?? true,
+            };
+        }
+        else
+        {
+            RequireNoDeclaredFields(parameters.BasePath, parameters.KeyVariable, parameters.Apis, parameters.ToolCalls);
+        }
+
+        RequireNoProgramInNetwork(source);
 
         Entry entry;
         lock (_lock)
         {
-            RequireFreeEndpoint(endpoint, except: null);
+            RequireFreeEndpoint(source, except: null);
             var id = ProjectRules.Unique(SourceRules.Slug(name, kind.Id), _sources.Keys);
-            entry = new Entry(New(id, kind, name, endpoint, program, arguments));
+            entry = new Entry(source with { Id = id });
             _sources[id] = entry;
         }
 
@@ -155,10 +173,31 @@ public sealed class SourceManager : IDisposable
     public ModelSource Update(SourceUpdateParams parameters)
     {
         var entry = Require(parameters.SourceId);
+        bool declared;
+        lock (_lock)
+        {
+            declared = SourceCatalog.Find(entry.Stored.Kind)!.Declared;
+        }
+
         var name = parameters.Name is null ? null : CheckName(parameters.Name);
-        var endpoint = parameters.Endpoint is null ? null : CheckEndpoint(parameters.Endpoint);
+        var endpoint = parameters.Endpoint is null
+            ? null
+            : declared ? CheckCompatibleEndpoint(parameters.Endpoint) : CheckEndpoint(parameters.Endpoint);
         var program = string.IsNullOrEmpty(parameters.Program) ? null : CheckProgram(parameters.Program);
         var arguments = parameters.Arguments is null ? null : CheckArguments(parameters.Arguments);
+        string? basePath = null;
+        string? keyVariable = null;
+        IReadOnlyList<string>? apis = null;
+        if (declared)
+        {
+            basePath = parameters.BasePath is null ? null : CheckBasePath(parameters.BasePath);
+            keyVariable = CheckKeyVariable(parameters.KeyVariable);
+            apis = parameters.Apis is null ? null : CheckApis(parameters.Apis);
+        }
+        else
+        {
+            RequireNoDeclaredFields(parameters.BasePath, parameters.KeyVariable, parameters.Apis, parameters.ToolCalls);
+        }
 
         lock (_lock)
         {
@@ -170,7 +209,19 @@ public sealed class SourceManager : IDisposable
                 Program = parameters.Program is null ? stored.Program : program,
                 Arguments = arguments ?? stored.Arguments,
             };
+            if (declared)
+            {
+                next = next with
+                {
+                    BasePath = basePath ?? stored.BasePath,
+                    KeyVariable = parameters.KeyVariable is null ? stored.KeyVariable : keyVariable,
+                    Apis = apis ?? stored.Apis,
+                    ToolCalls = parameters.ToolCalls ?? stored.ToolCalls,
+                    Scope = SourceRules.ScopeOf(next.Endpoint),
+                };
+            }
 
+            RequireNoProgramInNetwork(next);
             var restart = next.Endpoint != stored.Endpoint
                 || next.Program != stored.Program
                 || !next.Arguments.SequenceEqual(stored.Arguments);
@@ -180,9 +231,9 @@ public sealed class SourceManager : IDisposable
                 throw Control("Der Hub hat diese Quelle gestartet: erst stoppen, dann Adresse, Programm oder Argumente ändern.");
             }
 
-            if (next.Endpoint != stored.Endpoint)
+            if (next.Endpoint != stored.Endpoint || next.BasePath != stored.BasePath)
             {
-                RequireFreeEndpoint(next.Endpoint, except: stored.Id);
+                RequireFreeEndpoint(next, except: stored.Id);
                 entry.Forget();
             }
 
@@ -243,6 +294,12 @@ public sealed class SourceManager : IDisposable
         string endpoint;
         lock (_lock)
         {
+            if (entry.Stored.Scope == SourceScopes.Network)
+            {
+                // Vertrag 0008, Regel 24.
+                throw Control(NetworkControl);
+            }
+
             program = entry.Stored.Program
                 ?? throw Control("Die Quelle hat kein Programm: der Hub kann sie anzeigen, aber nicht starten.");
             arguments = entry.Stored.Arguments;
@@ -314,6 +371,9 @@ public sealed class SourceManager : IDisposable
         });
     }
 
+    /// <summary>Was <c>source.start</c> und <c>source.stop</c> bei einer Quelle im Netz sagen (Vertrag 0008, Regel 24).</summary>
+    public const string NetworkControl = "Eine Quelle im Netz startet und stoppt der Hub nicht.";
+
     /// <summary>Beendet den Prozess, den der Hub für die Quelle gestartet hat (<c>source.stop</c>, E2 a).</summary>
     public ModelSource Stop(string sourceId)
     {
@@ -321,6 +381,12 @@ public sealed class SourceManager : IDisposable
         SourceProcess process;
         lock (_lock)
         {
+            if (entry.Stored.Scope == SourceScopes.Network)
+            {
+                // Vertrag 0008, Regel 24.
+                throw Control(NetworkControl);
+            }
+
             process = entry.Process
                 ?? throw Control("Der Hub hat diese Quelle nicht gestartet und stoppt sie deshalb nicht.");
         }
@@ -423,7 +489,47 @@ public sealed class SourceManager : IDisposable
     private static ModelSource New(
         string id, SourceKind kind, string name, string endpoint, string? program, IReadOnlyList<string> arguments) =>
         new(id, kind.Id, name, endpoint, program, arguments, kind.Apis, kind.ToolCalls,
-            SourceState.Unknown, null, null, false, [], null);
+            SourceState.Unknown, null, null, false, [], null)
+        {
+            Scope = SourceRules.ScopeOf(endpoint),
+        };
+
+    /// <summary>
+    /// Eine Quelle aus der Ablage in der Form, in der der Dienst sie führt; null, wenn sie die Prüfung nicht
+    /// mehr besteht. Wo sie liegt, wird hier neu aus der Adresse abgeleitet.
+    /// </summary>
+    private static ModelSource? Loaded(ModelSource stored, SourceKind kind)
+    {
+        if (!kind.Declared)
+        {
+            return stored with
+            {
+                Apis = kind.Apis,
+                ToolCalls = kind.ToolCalls,
+                BasePath = null,
+                KeyVariable = null,
+                Scope = SourceScopes.Machine,
+            };
+        }
+
+        if (SourceRules.NormalizeCompatibleEndpoint(stored.Endpoint, out _) is not { } endpoint
+            || SourceRules.NormalizeBasePath(stored.BasePath, out _) is not { } basePath
+            || SourceRules.ApisProblem(stored.Apis) is not null
+            || (stored.KeyVariable is { } key && SourceRules.KeyVariableProblem(key) is not null))
+        {
+            return null;
+        }
+
+        var scope = SourceRules.ScopeOf(endpoint);
+        return stored with
+        {
+            Endpoint = endpoint,
+            BasePath = basePath,
+            Scope = scope,
+            Program = scope == SourceScopes.Network ? null : stored.Program,
+            Arguments = scope == SourceScopes.Network ? [] : stored.Arguments,
+        };
+    }
 
     private List<Entry> Entries()
     {
@@ -454,15 +560,23 @@ public sealed class SourceManager : IDisposable
     private async Task AskOneAsync(Entry entry, CancellationToken cancellationToken)
     {
         string endpoint;
+        string? basePath;
         SourceKind kind;
         lock (_lock)
         {
+            if (entry.Stored.Scope != SourceScopes.Machine)
+            {
+                // Vertrag 0008, Regel 20: eine Quelle im Netz bekommt keine Anfrage vom Hub.
+                return;
+            }
+
             endpoint = entry.Stored.Endpoint;
+            basePath = entry.Stored.BasePath;
             kind = SourceCatalog.Find(entry.Stored.Kind)!;
         }
 
         var answers = new Dictionary<string, SourceAnswer>(StringComparer.Ordinal);
-        foreach (var path in kind.Paths)
+        foreach (var path in kind.PathsOf(basePath))
         {
             var answer = await _probe.GetAsync(endpoint, path, cancellationToken).ConfigureAwait(false);
             if (answer is null)
@@ -493,7 +607,7 @@ public sealed class SourceManager : IDisposable
         Change(entry, () =>
         {
             // Inzwischen hat jemand die Adresse geändert: diese Antwort gilt der alten.
-            if (entry.Stored.Endpoint != endpoint)
+            if (entry.Stored.Endpoint != endpoint || entry.Stored.BasePath != basePath)
             {
                 return;
             }
@@ -602,7 +716,7 @@ public sealed class SourceManager : IDisposable
     private static ModelSource Snapshot(Entry entry) => entry.Stored with
     {
         State = entry.State,
-        StateDetail = entry.Detail,
+        StateDetail = entry.Stored.Scope == SourceScopes.Network ? SourceRules.NetworkDetail : entry.Detail,
         Version = entry.Version,
         Managed = entry.Process is not null,
         Models = entry.Models,
@@ -613,6 +727,11 @@ public sealed class SourceManager : IDisposable
     private static bool Same(ModelSource a, ModelSource b) =>
         a.Name == b.Name
         && a.Endpoint == b.Endpoint
+        && a.BasePath == b.BasePath
+        && a.Scope == b.Scope
+        && a.KeyVariable == b.KeyVariable
+        && a.ToolCalls == b.ToolCalls
+        && a.Apis.SequenceEqual(b.Apis)
         && a.Program == b.Program
         && a.Arguments.SequenceEqual(b.Arguments)
         && a.State == b.State
@@ -631,13 +750,66 @@ public sealed class SourceManager : IDisposable
         }
     }
 
-    private void RequireFreeEndpoint(string endpoint, string? except)
+    /// <summary>
+    /// Eine Adresse trägt eine Quelle; nur zwei der Art <c>compatible</c> dürfen sie teilen, wenn ihr
+    /// Grundpfad verschieden ist (ein Dienst mit mehreren Sprachen unter eigenen Pfaden).
+    /// </summary>
+    private void RequireFreeEndpoint(ModelSource source, string? except)
     {
-        if (_sources.Values.FirstOrDefault(e => e.Stored.Endpoint == endpoint && e.Stored.Id != except) is { } other)
+        if (_sources.Values.FirstOrDefault(e =>
+                e.Stored.Id != except
+                && e.Stored.Endpoint == source.Endpoint
+                && (e.Stored.BasePath is null || source.BasePath is null || e.Stored.BasePath == source.BasePath)) is { } other)
         {
-            throw Invalid("endpoint", $"Auf {endpoint} steht schon die Quelle {other.Stored.Id}.");
+            var where = source.BasePath is null || other.Stored.BasePath is null
+                ? source.Endpoint
+                : SourceRules.BaseUrl(source.Endpoint, source.BasePath);
+            throw Invalid("endpoint", $"Auf {where} steht schon die Quelle {other.Stored.Id}.");
         }
     }
+
+    private static void RequireNoDeclaredFields(string? basePath, string? keyVariable, IReadOnlyList<string>? apis, bool? toolCalls)
+    {
+        var field = basePath is not null ? "basePath"
+            : keyVariable is not null ? "keyVariable"
+            : apis is not null ? "apis"
+            : toolCalls is not null ? "toolCalls"
+            : null;
+        if (field is not null)
+        {
+            throw Invalid(field, $"{field} gibt es nur bei der Art {SourceRules.CompatibleKind}; bei den anderen steht fest, was sie sprechen.");
+        }
+    }
+
+    /// <summary>Vertrag 0008, Regel 24: eine Quelle im Netz hat kein Programm.</summary>
+    private static void RequireNoProgramInNetwork(ModelSource source)
+    {
+        if (source.Scope == SourceScopes.Network && (source.Program is not null || source.Arguments.Count > 0))
+        {
+            throw Invalid("program", "Eine Quelle im Netz startet der Hub nicht: sie hat kein Programm und keine Argumente.");
+        }
+    }
+
+    private static string CheckCompatibleEndpoint(string? endpoint) =>
+        SourceRules.NormalizeCompatibleEndpoint(endpoint, out var problem) ?? throw Invalid("endpoint", problem!);
+
+    private static string CheckBasePath(string? basePath) =>
+        SourceRules.NormalizeBasePath(basePath, out var problem) ?? throw Invalid("basePath", problem!);
+
+    /// <summary>Der Name der Schlüsselvariable; leer oder fehlend heißt: ohne Schlüssel.</summary>
+    private static string? CheckKeyVariable(string? keyVariable)
+    {
+        if (string.IsNullOrWhiteSpace(keyVariable))
+        {
+            return null;
+        }
+
+        var name = keyVariable.Trim();
+        return SourceRules.KeyVariableProblem(name) is { } problem ? throw Invalid("keyVariable", problem) : name;
+    }
+
+    private static IReadOnlyList<string> CheckApis(IReadOnlyList<string> apis) =>
+        SourceRules.ApisProblem(apis) is { } problem ? throw Invalid("apis", problem) : [.. apis];
 
     private static string CheckName(string? name)
     {

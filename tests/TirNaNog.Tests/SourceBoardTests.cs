@@ -97,7 +97,9 @@ public sealed class SourceBoardTests
     public void The_kinds_are_the_ones_the_service_knows()
     {
         // Die Oberfläche kennt die Adapter nicht und führt Namen und übliche Adresse selbst; hier fiele auf, wenn sie abweichen.
-        SourceText.Kinds.Select(k => (k.Id, k.Name)).ShouldBe(SourceCatalog.All.Select(k => (k.Id, k.Name)));
+        // Die Art „kompatibel" bietet die Oberfläche erst mit der Ansicht aus Plan 0003, Schritt 17, an.
+        SourceText.Kinds.Select(k => (k.Id, k.Name))
+            .ShouldBe(SourceCatalog.All.Where(k => !k.Declared).Select(k => (k.Id, k.Name)));
         SourceText.Kinds.Single(k => k.Id == OllamaSource.KindId).DefaultEndpoint.ShouldBe(OllamaSource.DefaultEndpoint);
         foreach (var kind in SourceText.Kinds.Where(k => k.DefaultEndpoint.Length > 0))
         {

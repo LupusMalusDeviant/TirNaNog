@@ -1,9 +1,9 @@
 # Vertrag 0008 – CLI-Verzeichnis: beschriebene CLIs, ihre Verwaltung und Quellen im Netz
 
 Status: **Abgenommen** · 2026-12-11 · V1 bis V7 entschieden, jeweils a) · die Nachträge N1 bis N5 aus dem
-Befund zu Teil B abgenommen am 2026-12-11 · offen: V8 (die Anzeige, an zwei Varianten) und die Nachträge
-N6 bis N57 aus dem Bau der Schritte 1 bis 4 und 7 bis 10 sowie N58 bis N63 aus dem Befund zu Teil C
-(zur Abnahme, unten)
+Befund zu Teil B und N58 bis N63 aus dem Befund zu Teil C abgenommen am 2026-12-11 · offen: V8 (die
+Anzeige, an zwei Varianten) und die Nachträge N6 bis N57 aus dem Bau der Schritte 1 bis 4 und 7 bis 10
+und N64 bis N72 aus dem Bau von Schritt 14 (zur Abnahme, unten)
 
 Der Nutzer will jede Coding-CLI frei führen können: weitere CLIs über den Hub installieren, deaktivieren,
 aktualisieren und löschen, und sie mit beliebigen Modell-Quellen verbinden (genannt: Ollama, Open WebUI,
@@ -399,14 +399,16 @@ Tests und Architekturtests, die dazukommen:
   Verwaltungssitzung und liefert dann nur, was in ihrem Terminal stand (N57, zur Abnahme).
 - **0003:** „Eine neue CLI aufzunehmen heißt, einen Adapter zu schreiben" gilt für CLIs mit Signalen; ohne
   sie reicht eine Beschreibung. Der Satz über `generic` und „jedes Programm" entfällt zugunsten von Teil A.
-  `Billing` bekommt `unknown`. `HarnessCapabilities` bleibt.
+  `Billing` bekommt `unknown`. `HarnessCapabilities` bleibt. `SourceInfo`, `SourceBinding`, `LaunchSpec`
+  und `IHarnessAdapter` bekommen, was N72 nennt (zur Abnahme).
 - **0004:** „Keine Quellen auf anderen Rechnern" entfällt für die Art `compatible`. Regel 12 geändert durch
   Regel 19, Regel 13 ergänzt durch Regel 20, Regel 19 dort (Abrechnung) ergänzt durch die Regeln 6 und 22,
   Regel 20 dort eingeschränkt durch Regel 21, Regel 21 dort ergänzt durch Regel 23. „Keine Zugangsdaten in
   Profilen oder Quellen" bleibt: gespeichert wird nur ein Name. Offener Punkt 2 (Quellen mit Zugangsschutz)
   ist damit beantwortet, offener Punkt 4 (weitere CLIs) durch Teil A. Die Bindungen B2, B4 und B5 gelten
   für Quellen der Art `compatible` mit den Nachträgen N58, N60 und N61; N59 ergänzt B2 um eine
-  Modell-Variable, auch für Quellen auf diesem Rechner (alle zur Abnahme).
+  Modell-Variable, auch für Quellen auf diesem Rechner (abgenommen am 2026-12-11). Zwei Quellen der Art
+  `compatible` dürfen eine Adresse teilen, wenn ihr Grundpfad verschieden ist (N68, zur Abnahme).
 - **0005:** für eine abgeschaltete CLI liest der Dienst keinen Verbrauch und zeigt kein Feld.
 - **0006:** Ziele des Skill-Abgleichs sind auch beschriebene CLIs (Regel 4); abgeschaltete CLIs sind keine
   Ziele und fehlen in der MCP-Übersicht.
@@ -988,7 +990,10 @@ Terminal und enden mit Code 0. Regel 9 braucht dafür keine Änderung. Die Ausga
 - **Bekannt:** die Oberfläche zeigt bei einer Verwaltungssitzung noch einen leeren Profilnamen (in der
   Liste und im Feld „Profil"); das gehört zur Ansicht „CLIs".
 
-## Befund zu Teil C (Schritt 12: Bindung mit Grundpfad und Schlüssel) – N58 bis N63, zur Abnahme
+## Befund zu Teil C (Schritt 12: Bindung mit Grundpfad und Schlüssel) – N58 bis N63, abgenommen am 2026-12-11
+
+Der Nutzer hat N58 bis N63 am 2026-12-11 abgenommen („N58 bis N63 sind abgenommen"). Sie gelten damit wie
+die Regeln 19 bis 25.
 
 Erhoben am 2026-12-11 an Claude Code 2.1.345, Codex 0.177.1 und OpenCode 2.2.5. Vier Arten von Belegen:
 
@@ -1091,3 +1096,97 @@ Im Einzelnen:
   geht dort heute nur OpenCode.
 - `OPENCODE_CONFIG_CONTENT` steht in keiner der gelesenen Seiten; belegt ist es an der Programmdatei und
   an der Probe.
+
+## Nachträge aus dem Bau von Schritt 14 (die Art `compatible`) – N64 bis N72, zur Abnahme
+
+Gebaut sind die Regeln 19 bis 25 mit N58 bis N63. Was der Bau darüber hinaus festlegen musste:
+
+- **N64 Die Adresse im Einzelnen** (zu Regel 19). Abgelegt wird `schema://rechner[:port]`: der Name in
+  Kleinbuchstaben, der Port nur, wenn er nicht der übliche ist, ohne Schrägstrich am Ende. Ein Pfad in der
+  Adresse wird abgelehnt – er gehört in den Grundpfad. Der Rechner ist eine Adresse in Ziffern (IPv4, IPv6
+  ohne Zone) oder ein Name aus Buchstaben, Ziffern, Punkt und Bindestrich. **`http` an einen Namen geht
+  nur für `localhost`:** der Hub löst keine Namen auf und kann deshalb nicht prüfen, ob hinter
+  `heimserver` ein privates Netz liegt. Im Heimnetz heißt das: die Adresse in Ziffern oder `https`.
+- **N65 Der Grundpfad im Einzelnen** (zu Regel 19). Fehlt er, gilt `/v1`. Ein Schrägstrich am Ende fällt
+  weg; `/` allein heißt „kein Pfad". Leere Teile (`//`), `.` und `..` werden abgelehnt, ebenso mehr als
+  100 Zeichen.
+- **N66 Der Name der Schlüsselvariable im Einzelnen** (zu Regel 23). Er beginnt nicht mit einer Ziffer,
+  hat höchstens 64 Zeichen und beginnt nicht mit `TIRNANOG_` (die gehören dem Hub). In `source.update`
+  nimmt ein leerer Name den Schlüssel weg; ein fehlender lässt ihn stehen.
+- **N67 Die neuen Felder gibt es nur bei `compatible`.** `basePath`, `keyVariable`, `apis` und `toolCalls`
+  an einer Quelle anderer Art werden mit dem Feld abgelehnt (`-32011`), nicht überlesen: sonst stünde eine
+  Angabe da, die nichts bewirkt. Bei `compatible` ist `apis` beim Anlegen Pflicht (mindestens eine der
+  drei Sprachen, jede einmal), und `toolCalls` ist ohne Angabe `true`.
+- **N68 Eine Adresse, mehrere Grundpfade** (ändert Vertrag 0004: eine Adresse trägt eine Quelle). Zwei
+  Quellen der Art `compatible` dürfen dieselbe Adresse haben, wenn ihr Grundpfad verschieden ist – ein
+  Dienst, der unter einem Pfad OpenAI und unter einem anderen Anthropic spricht, sind zwei Quellen. Gleiche
+  Adresse und gleicher Grundpfad werden abgelehnt wie bisher.
+- **N69 Ändern und Laden.** `scope` steht nie für sich in der Ablage: der Dienst leitet es beim Anlegen,
+  beim Ändern und bei jedem Start aus der Adresse ab. Eine Quelle mit Programm kann nicht ins Netz ziehen
+  (Regel 24); erst das Programm leeren. Ändert sich Adresse oder Grundpfad, vergisst der Dienst den alten
+  Stand. Eine abgelegte Quelle, die die Prüfung nicht mehr besteht, führt der Dienst nicht – wie bisher
+  eine Quelle unbekannter Art.
+- **N70 `compatible` auf diesem Rechner** (zu den Regeln 20 und 21). Jede Antwort heißt `running`; Modelle
+  liest der Dienst nur aus einer Liste im OpenAI-Format. Gibt die Quelle keine Liste heraus (etwa weil sie
+  ohne Schlüssel 401 antwortet), gilt der getippte Name wie im Netz. Gibt sie eine heraus, muss das Modell
+  darin stehen, wie bei jeder Quelle auf diesem Rechner. Die eine Klasse, die HTTP spricht, fragt an einer
+  Adresse, die nur als `compatible` gilt (`https` oder ohne Port), ausschließlich `<basePath>/models`.
+- **N71 Gründe am Profil und beim Start** (zu den Regeln 23 und 25). Geprüft wird in dieser Reihenfolge:
+  spricht die CLI die Quelle (bei Claude Code mit dem Grund aus N58, der den Grundpfad nennt) – ist die CLI
+  da – ist die Schlüsselvariable gesetzt – und nur auf diesem Rechner: läuft die Quelle, führt sie das
+  Modell. Fehlt die Variable, heißt der Grund: „Die Variable … mit dem Schlüssel der Quelle … ist nicht
+  gesetzt. Setze sie und starte den Dienst neu: er kennt nur, was bei seinem Start gesetzt war." Der
+  Dienst liest seine eigene Umgebung; eine Variable, die nach seinem Start gesetzt wird, sieht er nicht.
+  Beim Start der Sitzung prüft er noch einmal: fehlt die Variable jetzt, startet kein Prozess (`-32003`).
+  `source.start` und `source.stop` an einer Quelle im Netz antworten mit `-32012`: „Eine Quelle im Netz
+  startet und stoppt der Hub nicht."
+- **N72 Die Schnittstelle der Adapter** (ändert Vertrag 0003, folgt aus N62). `SourceInfo` bekommt
+  `BasePath` und `KeyVariable`. `SourceBinding` und `LaunchSpec` bekommen `Secrets`: je Variable der CLI
+  der **Name** der Schlüsselvariable, deren Wert der Dienst beim Start einsetzt. `IHarnessAdapter` bekommt
+  `BindProblem(source)`: der Grund, wenn die CLI die Sprache spräche, die Quelle aber so nicht nutzen kann.
+  Ein Adapter sieht den Wert nie.
+
+**Bekannt:**
+
+- Eine Sitzung erbt die Umgebung des Dienstes. Bei Claude Code steht der Wert deshalb zweimal in der
+  Umgebung des Prozesses: unter dem Namen des Nutzers und unter `ANTHROPIC_AUTH_TOKEN`.
+- `ANTHROPIC_AUTH_TOKEN` steht nicht in der Liste der Schlüsselvariablen des Abo-Schutzes (Vertrag 0003),
+  obwohl Claude Code es laut Dokumentation der Anmeldung des Abos vorzieht. Ein Abo-Profil, in dessen
+  Umgebung diese Variable steht, liefe also nicht über das Abo. Das ist nicht geändert; es wäre eine
+  Änderung an einer abgenommenen Liste.
+
+### Nachweis zu Schritt 14
+
+- `scripts/verify.ps1` am 2026-12-12: 2097 Tests, 2097 bestanden, 0 fehlgeschlagen, 0 übersprungen. Davon
+  neu 126 Fälle in `NetworkSourceTests`: die Regeln im Kern (Adresse, Grundpfad, `scope`, Name der
+  Schlüsselvariable, Sprachen), die Bindung je CLI nach N58 bis N62, der Dienst über die Pipe (anlegen,
+  ablehnen mit Feld, ändern, Neustart, nie eine Anfrage ins Netz, weder Start noch Stopp), Profile
+  (`remote`, getippter Name, Gründe) und der Start einer Sitzung. Geändert sind drei Erwartungen: die
+  vierte Art im Katalog (`SourceRulesTests`), die sechste Modell-Variable nach N59 (`ProfileBindingTests`)
+  und die Arten der Oberfläche, die `compatible` erst mit Schritt 17 anbietet (`SourceBoardTests`).
+- **Der Wert der Schlüsselvariable** (ein erfundener Wert in einer erfundenen Variable): steht bei Claude
+  Code genau in der Umgebung des gestarteten Prozesses unter `ANTHROPIC_AUTH_TOKEN` und sonst in keinem
+  Argument, keiner anderen Variable, keiner Textdarstellung, keiner Antwort und keiner Mitteilung des
+  Dienstes und in keiner Datei unter dem Datenordner (Ablage, Protokoll, Aufzeichnung der Signale,
+  Startdateien; gesucht in UTF-8 und UTF-16) – der Name dagegen steht in der Ablage. Bei Codex und
+  OpenCode gibt der Dienst nur den Namen weiter. Kein Adapter gibt den Wert zurück, auch wenn er die
+  Variable lesen könnte.
+- **HTTP nur an diesen Rechner:** die Klasse `HttpSourceProbe` lehnt jede Adresse außerhalb ab (`https` im
+  Netz, private Netze, IPv6), bevor sie eine Verbindung öffnet, und fragt unter einem anderen Grundpfad
+  nichts als `<basePath>/models`, mit `GET` und ohne Schlüssel-Kopfzeile (gegen einen Server im Test).
+- **Probe am eigenen Probedienst** (2026-12-12, eigener Datenordner und eigene Pipe, Entwicklungsstand aus
+  `bin\Release`): drei erfundene Quellen – eine im Netz (`https://api.mammut.example`) und zwei an einem
+  Horcher auf diesem Rechner unter `/api` (gibt eine Liste) und `/geschuetzt` (antwortet 401). Die Quelle
+  im Netz blieb `unknown` mit „Im Netz: der Hub fragt nicht."; die beiden anderen wurden `running`, mit
+  zwei Modellen und mit keinem. Sieben falsche Angaben wurden mit ihrem Feld abgelehnt. Ohne die
+  Schlüsselvariable waren die Profile über die Quellen mit Schlüssel nicht startbar und nannten die
+  Variable; nach einem Neustart des Probedienstes mit gesetzter Variable waren sie startbar, mit
+  Abrechnung `remote` im Netz und `local` auf diesem Rechner. Im Datenordner stand der Wert in keiner
+  Datei, der Name in einer. Beim Horcher kamen nur `GET /api/models` und `GET /geschuetzt/models` an, je
+  viermal, ohne Schlüssel-Kopfzeile. Es lief keine Sitzung und keine CLI mit einem Modell.
+- **Nicht nachgewiesen:** eine Sitzung über eine Quelle im Netz (Schritt 15, beim Nutzer); dass der Dienst
+  wirklich keine Verbindung ins Netz öffnet, ist an der Probe-Klasse und an der Attrappe im Test gezeigt,
+  nicht an einem Mitschnitt des Netzes; die ausgelieferte Native-AOT-Fassung.
+- **Nicht gebaut:** Die Art `compatible` lässt sich bisher nur über `source.add` an der Pipe anlegen. Die
+  Oberfläche bietet sie erst mit Schritt 17 an, und einen Befehl `tirnanog source add` sieht der Vertrag
+  nicht vor. Für Schritt 15 braucht es eines von beiden.

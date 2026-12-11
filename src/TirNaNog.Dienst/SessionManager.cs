@@ -131,6 +131,12 @@ public sealed class SessionManager : IAsyncDisposable
     /// <summary>Die Adapter mit dem, was über ihre CLI bekannt ist; höchstens eine Minute alt.</summary>
     public IReadOnlyList<(IHarnessAdapter Adapter, HarnessInfo Info)> Harnesses() => Detect();
 
+    /// <summary>
+    /// Liest eine Umgebungsvariable des Dienstes: nur beim Start einer Sitzung, deren CLI den Schlüssel einer
+    /// Quelle unter eigenem Namen braucht (Vertrag 0008, Regel 23).
+    /// </summary>
+    public Func<string, string?> ReadVariable { get; set; } = Environment.GetEnvironmentVariable;
+
     /// <summary>Sagt je Kennung, ob die CLI angeschaltet ist; fehlt das, sind es alle.</summary>
     public Func<string, bool>? IsEnabled { get; set; }
 
@@ -939,6 +945,22 @@ public sealed class SessionManager : IAsyncDisposable
             [PipeNames.OverrideVariable] = _options.PipeName,
         };
         PutSignalProgramOnPath(environment);
+
+        // Vertrag 0008, Regel 23 und N62: braucht die CLI den Schlüssel einer Quelle unter eigenem Namen,
+        // liest der Dienst ihn erst hier und setzt ihn nur in die Umgebung dieses einen Prozesses. Der Wert
+        // steht in keiner Ablage, keinem Protokoll, keiner Mitteilung und keiner Startdatei.
+        foreach (var (target, name) in spec.Secrets)
+        {
+            var value = ReadVariable(name);
+            if (string.IsNullOrEmpty(value))
+            {
+                throw ProfileManager.NotStartable(
+                    $"Die Variable {name} mit dem Schlüssel der Quelle ist nicht gesetzt. Setze sie und starte den Dienst neu: "
+                    + "er kennt nur, was bei seinem Start gesetzt war.");
+            }
+
+            environment[target] = value;
+        }
 
         IPty pty;
         try
