@@ -36,8 +36,14 @@ public sealed class SessionManager : IAsyncDisposable
 
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
-    /// <summary>Manche CLIs werten Text und Enter in einem Zug als Einfügen und schicken dann nicht ab.</summary>
-    private static readonly TimeSpan SubmitDelay = TimeSpan.FromMilliseconds(80);
+    /// <summary>
+    /// Abstand zwischen Text und Enter. Manche CLIs werten schnell getippten Text als Einfügen und ein Enter
+    /// kurz danach als Zeilenwechsel statt als Absenden: Codex tut das 120 ms lang nach dem letzten Zeichen
+    /// (<c>PASTE_ENTER_SUPPRESS_WINDOW</c> in <c>codex-rs/tui/src/bottom_pane/paste_burst.rs</c>). Der Abstand
+    /// liegt mit dem Zweieinhalbfachen darüber, weil die CLI die Zeichen etwas später sieht, als der Hub sie
+    /// schreibt.
+    /// </summary>
+    private static readonly TimeSpan SubmitDelay = TimeSpan.FromMilliseconds(300);
 
     private readonly HubOptions _options;
     private readonly IPtyFactory _ptyFactory;
@@ -370,14 +376,24 @@ public sealed class SessionManager : IAsyncDisposable
     public async Task SendTextAsync(SessionSendTextParams parameters)
     {
         var live = RequireLive(parameters.SessionId);
-        if (parameters.Text.Length > 0)
+        var typed = parameters.Text.Length > 0;
+        if (typed)
         {
-            await live.WriteInputAsync(Encoding.UTF8.GetBytes(parameters.Text)).ConfigureAwait(false);
+            // Die Tasten des Adapters gehen im selben Zug hinter den Text: die CLI liest sie der Reihe nach,
+            // also erst, wenn sie den Text ganz aufgenommen hat – wie lange das auch dauert.
+            var keys = parameters.Submit ? live.Adapter.BeforeSubmit : null;
+            await live.WriteInputAsync(Encoding.UTF8.GetBytes(parameters.Text + keys)).ConfigureAwait(false);
         }
 
         if (parameters.Submit)
         {
-            await Task.Delay(SubmitDelay).ConfigureAwait(false);
+            // Ein Enter allein braucht weder Abstand noch Tasten davor: es folgt auf nichts, das der Hub eben
+            // getippt hat, und in einer Auswahlliste würde eine Taste wie „Ende" die Wahl verschieben.
+            if (typed)
+            {
+                await Task.Delay(SubmitDelay).ConfigureAwait(false);
+            }
+
             await live.WriteInputAsync("\r"u8.ToArray()).ConfigureAwait(false);
         }
     }

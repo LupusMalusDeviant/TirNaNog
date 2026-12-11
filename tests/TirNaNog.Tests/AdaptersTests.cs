@@ -32,6 +32,12 @@ public sealed class AdaptersTests
     }
 
     [Fact]
+    public void Only_codex_asks_for_keys_before_a_submit()
+    {
+        AdapterCatalog.Create(new FakeHost()).Where(a => a.BeforeSubmit is not null).Select(a => a.Id).ShouldBe(["codex"]);
+    }
+
+    [Fact]
     public void A_cli_that_is_not_on_the_path_is_not_installed_and_is_never_run()
     {
         var host = new FakeHost();

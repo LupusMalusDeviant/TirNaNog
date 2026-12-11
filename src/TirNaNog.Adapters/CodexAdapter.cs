@@ -30,6 +30,15 @@ public sealed class CodexAdapter(IHost host) : CliAdapter("codex", "Codex", "cod
 
     public override McpBinding? Mcp { get; } = new CodexMcp();
 
+    /// <summary>
+    /// Die Taste „Ende". Codex puffert schnell getippten Text als Einfügen und liest ein Enter danach als
+    /// Zeilenwechsel; für 4729 Zeichen dauert das hier 2,7 Sekunden, in denen es nichts ausgibt. Eine Taste,
+    /// die weder Zeichen noch Enter ist, lässt es den Puffer sofort übernehmen und hebt die Sperre auf
+    /// (<c>flush_before_modified_input</c> und <c>clear_window_after_non_char</c> in <c>chat_composer.rs</c>).
+    /// Weil die Tasten der Reihe nach gelesen werden, hängt das Absenden damit nicht mehr von der Zeit ab.
+    /// </summary>
+    public override string? BeforeSubmit => "\u001b[F";
+
     /// <summary>Verlegt den Ordner, in dem Codex seine Daten hält.</summary>
     public const string HomeVariable = "CODEX_HOME";
 

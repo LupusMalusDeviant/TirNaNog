@@ -356,7 +356,23 @@ Frage, die nur liest, löst ihn aus.
    (mit Esc übersprungen, den Hooks wurde nicht vertraut; in dieser Sitzung liefen sie nicht).
    **Befund am Hub:** `tirnanog send <sitzung> <text>` legt den Text bei Codex nur ins Eingabefeld – der
    Zeilenwechsel landet dort als neue Zeile, erst ein zweites, leeres `send` sendet ab. Bei Claude Code
-   reicht ein `send`. Nicht behoben.]
+   reicht ein `send`. Ursache: der Dienst schrieb das Enter 80 ms nach dem Text; Codex wertet schnell
+   getippten Text als Einfügen und ein Enter bis 120 ms danach als Zeilenwechsel
+   (`PASTE_ENTER_SUPPRESS_WINDOW` in `codex-rs/tui/src/bottom_pane/paste_burst.rs`). Behoben am
+   2026-12-11 in zwei Zügen, jeweils an echten Codex-Sitzungen (0.175.0) nach Freigabe des Nutzers
+   geprüft. Erster Zug: Abstand 300 ms statt 80 ms – ein `send` mit `/status` ging durch, ein Text
+   von 4729 Zeichen **nicht** (er blieb als „[Pasted Content 4730 chars]" stehen). Messung dazu: Codex
+   nimmt 4729 Zeichen in 2,7 Sekunden auf und gibt währenddessen nichts aus; ein fester Abstand kann
+   das nicht treffen. Zweiter Zug (Vertrag 0003, Nachtrag S1, abgenommen am 2026-12-11): der Codex-Adapter
+   nennt die Taste „Ende", der Dienst schreibt sie hinter den Text; sie lässt Codex den Puffer sofort
+   übernehmen, danach ist das Enter ein Absenden. Nachweis: dieselben 4729 Zeichen mit einem einzigen
+   `send` abgeschickt, vollständig in der Mitschrift, Antwort „OK". Nicht geprüft: ein langer Text
+   mit einem `send` in Claude Code, OpenCode und AGY.
+   **Nebenbei gesehen, nicht untersucht:** in der dritten Probe-Sitzung stand die Auswahl der
+   Rückfrage „Hooks need review" beim ersten Blick auf Punkt 3 statt auf Punkt 1, ohne dass der Hub
+   etwas getippt hatte. Möglich ist, dass die Oberfläche beim Anhängen den Puffer abspielt und ihr
+   Terminal dabei alte Anfragen von Codex noch einmal beantwortet; das wäre Eingabe, die niemand
+   getippt hat.]
 6. **AGY** (wenn gewünscht): wie Codex.
 7. **OpenCode** (Vertrag 0006, N14): neue Sitzung. OpenCode liest die Quelle **und** das Ziel, sieht
    `brokkr` also zweimal. Meldet es beim Start etwas dazu? Nennt es auf „Welche Skills stehen dir zur

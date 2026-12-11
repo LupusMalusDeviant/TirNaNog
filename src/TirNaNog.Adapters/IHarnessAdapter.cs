@@ -67,6 +67,12 @@ public interface IHarnessAdapter
 
     /// <summary>Wie die CLI ihre MCP-Einträge führt (Vertrag 0006, Regeln 16 bis 21); null, wenn sie kein MCP kennt.</summary>
     McpBinding? Mcp { get; }
+
+    /// <summary>
+    /// Tasten, die der Dienst zwischen getipptem Text und Enter schickt, damit die CLI das Enter als Absenden
+    /// liest und nicht als Teil eines Einfügens; null, wenn sie nichts braucht (Vertrag 0003, Nachtrag S1).
+    /// </summary>
+    string? BeforeSubmit { get; }
 }
 
 /// <summary>Eine Modell-Quelle, wie ein Adapter sie zum Binden sieht (Vertrag 0004).</summary>

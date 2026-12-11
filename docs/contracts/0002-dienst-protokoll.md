@@ -97,6 +97,9 @@ Festlegungen:
   Neuzeichnen bringt. Mehrere Clients dürfen dieselbe Sitzung ansehen; es gilt die zuletzt gesetzte Größe.
 - `session.sendText` schreibt `text` als Eingabe in das Terminal, bei `submit: true` gefolgt von Enter. Das
   ist dieselbe Wirkung wie Tippen; es ist der einzige Weg, auf dem der Hub einer CLI etwas „sagt".
+  (Vertrag 0003, Nachtrag S1, abgenommen am 2026-12-11: das Enter folgt mit Abstand, und davor gehen die Tasten
+  mit, die der Adapter der CLI nennt – bei Codex „Ende" –, damit sie das Enter als Absenden liest. Ein
+  Aufruf mit leerem `text` schickt nur das Enter.)
 - `session.markSeen` setzt `attention` auf `false`; eine Sitzung in `done` geht damit in `idle` über.
 - `session.stop` mit `graceful` sendet Strg+C und wartet bis zu 5 Sekunden, danach wird der Prozessbaum
   beendet; `kill` beendet ihn sofort.

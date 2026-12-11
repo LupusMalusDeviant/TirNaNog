@@ -403,6 +403,62 @@ public sealed class HubServiceTests
     }
 
     [Fact]
+    public async Task Send_text_sends_the_enter_on_its_own_and_later_than_a_cli_takes_for_part_of_a_paste()
+    {
+        // Codex liest ein Enter bis 120 ms nach schnell getipptem Text als Zeilenwechsel, nicht als Absenden.
+        // Verlangt ist das Doppelte; der Dienst wartet länger.
+        var pasteWindow = TimeSpan.FromMilliseconds(120);
+        await using var hub = new HubFixture();
+        var client = await hub.ConnectAsync();
+        var session = await hub.CreateAsync(client);
+
+        await client.SendTextAsync(session.Id, "prüfe den Vertrag", submit: true, Cancel);
+
+        var writes = hub.Ptys.Last.Writes;
+        writes.Select(write => write.Text).ShouldBe(["prüfe den Vertrag", "\r"]);
+        (writes[1].At - writes[0].At).ShouldBeGreaterThanOrEqualTo(pasteWindow * 2);
+    }
+
+    [Fact]
+    public async Task Send_text_with_only_a_submit_sends_just_the_enter()
+    {
+        await using var hub = new HubFixture();
+        hub.Signals.BeforeSubmit = "\u001b[F";
+        var client = await hub.ConnectAsync();
+        var session = await hub.CreateAsync(client);
+
+        await client.SendTextAsync(session.Id, string.Empty, submit: true, Cancel);
+
+        hub.Ptys.Last.Writes.Select(write => write.Text).ShouldBe(["\r"]);
+    }
+
+    [Fact]
+    public async Task Send_text_puts_the_keys_of_the_adapter_right_behind_the_text_and_before_the_enter()
+    {
+        await using var hub = new HubFixture();
+        hub.Signals.BeforeSubmit = "\u001b[F";
+        var client = await hub.ConnectAsync();
+        var session = await hub.CreateAsync(client);
+
+        await client.SendTextAsync(session.Id, "prüfe den Vertrag", submit: true, Cancel);
+
+        hub.Ptys.Last.Writes.Select(write => write.Text).ShouldBe(["prüfe den Vertrag\u001b[F", "\r"]);
+    }
+
+    [Fact]
+    public async Task Send_text_without_submit_leaves_out_the_keys_of_the_adapter()
+    {
+        await using var hub = new HubFixture();
+        hub.Signals.BeforeSubmit = "\u001b[F";
+        var client = await hub.ConnectAsync();
+        var session = await hub.CreateAsync(client);
+
+        await client.SendTextAsync(session.Id, "noch nicht", submit: false, Cancel);
+
+        hub.Ptys.Last.Writes.Select(write => write.Text).ShouldBe(["noch nicht"]);
+    }
+
+    [Fact]
     public async Task Send_text_without_submit_leaves_out_the_enter()
     {
         await using var hub = new HubFixture();

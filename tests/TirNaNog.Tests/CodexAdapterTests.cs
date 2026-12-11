@@ -19,6 +19,12 @@ public sealed class CodexAdapterTests
     }
 
     [Fact]
+    public void Before_a_submit_it_asks_for_the_end_key_so_that_the_enter_is_not_read_as_part_of_a_paste()
+    {
+        Adapter.BeforeSubmit.ShouldBe("\u001b[F");
+    }
+
+    [Fact]
     public void A_launch_runs_without_the_shared_daemon_and_brings_one_hook_per_event()
     {
         var spec = Adapter.BuildLaunch(Recording.Request("codex"));

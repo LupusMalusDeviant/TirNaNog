@@ -48,6 +48,9 @@ public sealed class FakePty : IPty
     /// <summary>Alles, was bisher in das Terminal getippt wurde.</summary>
     public string Typed => _input.Text;
 
+    /// <summary>Jeder einzelne Schreibvorgang in das Terminal, mit der Zeit seit dem Start des Terminals.</summary>
+    public IReadOnlyList<(string Text, TimeSpan At)> Writes => _input.Writes;
+
     public void Resize(int cols, int rows) => Size = (cols, rows);
 
     public void Kill()
@@ -82,6 +85,19 @@ public sealed class FakePty : IPty
     {
         private readonly Lock _lock = new();
         private readonly MemoryStream _bytes = new();
+        private readonly List<(string Text, TimeSpan At)> _writes = [];
+        private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+
+        public IReadOnlyList<(string Text, TimeSpan At)> Writes
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return [.. _writes];
+                }
+            }
+        }
 
         public string Text
         {
@@ -123,6 +139,7 @@ public sealed class FakePty : IPty
             lock (_lock)
             {
                 _bytes.Write(buffer, offset, count);
+                _writes.Add((Encoding.UTF8.GetString(buffer, offset, count), _clock.Elapsed));
             }
         }
     }
@@ -278,6 +295,9 @@ public sealed class SignalAdapter : IHarnessAdapter
     public SkillReads Skills { get; set; }
 
     public McpBinding? Mcp { get; set; }
+
+    /// <summary>Tasten, die die Signal-CLI vor dem Enter braucht; ohne Zutun des Tests keine.</summary>
+    public string? BeforeSubmit { get; set; }
 
     /// <summary>Die Anfrage des letzten Starts, wie der Dienst sie gestellt hat.</summary>
     public LaunchRequest? LastRequest { get; private set; }

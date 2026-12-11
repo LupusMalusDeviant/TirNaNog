@@ -70,6 +70,8 @@ public partial class CliAdapter : IHarnessAdapter
 
     public virtual McpBinding? Mcp => null;
 
+    public virtual string? BeforeSubmit => null;
+
     public virtual LaunchSpec BuildLaunch(LaunchRequest request)
     {
         var spec = Start(request);

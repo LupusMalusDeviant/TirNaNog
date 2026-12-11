@@ -6,7 +6,8 @@ bei jedem Profil weg, ein Modell kommt nur aus dem Profil, `IHarnessAdapter.Bind
 0005 (abgenommen am 2026-12-10): die Einstellungsdatei für Claude Code enthält neben `hooks` auch
 `statusLine` (nur wenn der Nutzer keine eigene hat), die Adapter deuten ihre Verbrauchsquelle · geändert
 durch Vertrag 0006 (abgenommen am 2026-12-10): der Adapter nennt, woraus seine CLI Skills liest, und seine
-MCP-Bindung (Befehlszeilen und Deutung der Leseausgabe); er schreibt weiter nichts und startet nichts
+MCP-Bindung (Befehlszeilen und Deutung der Leseausgabe); er schreibt weiter nichts und startet nichts ·
+Nachtrag S1 (Tasten vor dem Enter, `BeforeSubmit`) abgenommen am 2026-12-11
 
 ## Zweck
 
@@ -429,3 +430,36 @@ abgenommen; sie sind in den Abschnitt „Änderung für Stufe B" eingegangen (Re
 3. **Dateien für den Start.** Regel 3 sagt, dass der Dienst ablegt, was ein Adapter auf der Platte braucht
    (etwa die Einstellungsdatei für `--settings`). `LaunchSpec` hat dafür noch kein Feld. Vorschlag:
    `Files`, eine Liste aus Pfad unter dem Datenordner und Inhalt.
+
+## Nachtrag aus dem Befund zu `send` – abgenommen am 2026-12-11
+
+Gefunden am 2026-12-10 bei der Abnahme von Schritt 27, gebaut am 2026-12-11 und am selben Tag vom Nutzer
+abgenommen.
+
+**S1 Tasten vor dem Enter.** Die Schnittstelle bekommt ein Feld:
+
+```csharp
+/// Tasten, die der Dienst zwischen getipptem Text und Enter schickt; null, wenn die CLI nichts braucht.
+string? BeforeSubmit { get; }
+```
+
+- **Warum.** Codex hat unter Windows kein „bracketed paste" und erkennt Einfügen an der Geschwindigkeit:
+  schnell getippter Text wird gepuffert, ein Enter währenddessen und bis 120 ms danach ist ein
+  Zeilenwechsel (`paste_burst.rs`). Die Aufnahme dauert umso länger, je länger der Text ist – gemessen
+  2,7 Sekunden für 4729 Zeichen, und in dieser Zeit gibt Codex nichts aus. Ein fester Abstand vor dem
+  Enter trifft das nicht: mit 80 ms scheiterte schon ein Satz, mit 300 ms der lange Text.
+- **Wie.** Eine Taste, die weder Zeichen noch Enter ist, lässt Codex den Puffer sofort übernehmen und hebt
+  die Sperre auf (`chat_composer.rs`). Der Codex-Adapter nennt dafür die Taste „Ende" (`ESC [ F`); am Ende
+  des Eingabefelds bewegt sie nichts. Der Dienst schreibt sie im selben Zug hinter den Text. Weil die CLI
+  ihre Eingabe der Reihe nach liest, kommt das Enter immer erst nach dem ganzen Text an – unabhängig von
+  der Zeit.
+- **Grenzen.** Die Tasten gehen nur mit, wenn derselbe Aufruf Text tippt **und** absendet. Ein Enter allein
+  (`session.sendText` mit leerem Text) bleibt ein Enter: in einer Auswahlliste der CLI würde „Ende" die
+  Wahl verschieben. Wer Text ohne Absenden tippt und später nur das Enter schickt, hat die Sperre von
+  Codex wieder gegen sich, solange es den Text noch aufnimmt.
+- **Die anderen Adapter** nennen `null`. Für sie bleibt es beim Abstand von 300 ms zwischen Text und
+  Enter. Ob Claude Code, OpenCode und AGY einen sehr langen Text mit einem Aufruf absenden, ist nicht
+  geprüft.
+- **Nachweis.** Codex 0.175.0 am 2026-12-11: 4729 Zeichen, „Ende" und Enter ohne Pause – abgeschickt,
+  vollständig in der Mitschrift der Sitzung (4729 Zeichen), Antwort „OK". Dieselben 4729 Zeichen mit
+  300 ms Abstand und ohne die Taste blieben als „[Pasted Content 4730 chars]" im Eingabefeld stehen.

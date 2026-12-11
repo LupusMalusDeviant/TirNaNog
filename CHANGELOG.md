@@ -136,3 +136,12 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   zeigt das statt des heutigen Stands ihres Profils, auch im Kontext der Sitzung.
 - Oberfläche: Profile kommen und gehen mit den Mitteilungen des Dienstes; bisher wurden sie einmal beim
   Verbinden geholt.
+
+### Behoben
+
+- `session.sendText` und `tirnanog send`: bei Codex blieb der Text im Eingabefeld stehen, statt abgeschickt
+  zu werden. Codex puffert schnell getippten Text als Einfügen und liest ein Enter währenddessen und bis
+  120 ms danach als Zeilenwechsel; für 4729 Zeichen dauert das 2,7 Sekunden. Der Codex-Adapter nennt jetzt
+  die Taste „Ende" (`IHarnessAdapter.BeforeSubmit`, Vertrag 0003, Nachtrag S1, abgenommen am 2026-12-11), die der
+  Dienst hinter den Text schreibt; damit hängt das Absenden nicht mehr von der Zeit ab. Für alle CLIs ist
+  der Abstand vor dem Enter 300 ms statt 80 ms, und ein Enter ohne Text geht sofort.
