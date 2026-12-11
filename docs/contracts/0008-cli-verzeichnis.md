@@ -1,7 +1,8 @@
 # Vertrag 0008 – CLI-Verzeichnis: beschriebene CLIs, ihre Verwaltung und Quellen im Netz
 
 Status: **Abgenommen** · 2026-12-11 · V1 bis V7 entschieden, jeweils a) · offen: V8 (die Anzeige, an zwei
-Varianten) und die Nachträge N1 bis N5 aus dem Befund zu Teil B (zur Abnahme, unten)
+Varianten), die Nachträge N1 bis N5 aus dem Befund zu Teil B und N6 bis N13 aus dem Bau von Schritt 1
+(alle zur Abnahme, unten)
 
 Der Nutzer will jede Coding-CLI frei führen können: weitere CLIs über den Hub installieren, deaktivieren,
 aktualisieren und löschen, und sie mit beliebigen Modell-Quellen verbinden (genannt: Ollama, Open WebUI,
@@ -536,3 +537,51 @@ drei der Punkte unter „Nicht nachgewiesen"; wo er mehr festlegt, als der Vertr
 Weiter nicht nachgewiesen: ob `npm` und `winget` im Pseudo-Terminal des Dienstes laufen wie in einer
 Konsole, die Hilfetexte von `codex update` und `claude update` über die eine Zeile hinaus, und alles zu
 Teil C (Bindung mit Grundpfad und Schlüssel, Mammouth, Open WebUI).
+
+## Nachträge aus dem Bau von Schritt 1 (Beschreibung und Prüfung) – N6 bis N13, zur Abnahme
+
+Beim Bau der Prüfung im Kern (2026-12-11) war an diesen Stellen mehr festzulegen, als Regel 3 sagt.
+
+- **N6 Pflicht sind vier Felder:** `schema`, `id`, `name` und `program`. Fehlt ein anderes oder ist es
+  `null`, gilt seine Vorgabe: `version` ist `--version`, `launch` ohne Argumente, alles andere leer oder
+  „kann die CLI nicht".
+- **N7 Welche Schalter verboten sind.** Wie bei Profilen: Headless-Schalter, Headless-Unterbefehle an
+  jeder Stelle einer Liste (nicht nur vorn), Schalter für einen Anfangstext (`-i`,
+  `--prompt-interactive`) und alles, was die Zustimmung überspringt. Anders als ein Profil darf eine
+  Beschreibung ein Modell und eine Konfiguration nennen (`--model`, `-c`, `--config`): dafür ist sie da.
+  Die Prüfung gilt für jede Liste, auch `version`, `update` und `uninstall`.
+- **N8 Kein Befehl ohne Argument außer `launch`.** `version`, `resume`, `model`, `update` und `uninstall`
+  brauchen mindestens ein Argument; ohne eines wäre der Befehl der bloße Start der CLI, bei `version`
+  sogar ohne Terminal.
+- **N9 Der Platzhalter `{key}` steht nur als ganzer Wert einer Variable in `source.environment`.** Nie in
+  einem Argument (eine Befehlszeile können andere Prozesse lesen) und nie neben anderem Text (sonst läge
+  der Schlüssel in einem Wert, den niemand als geheim erkennt). Das ist enger als die Tabelle der
+  Platzhalter oben.
+- **N10 `model.arguments` kennt nur `{model}`** und muss es enthalten. `{endpoint}` und `{base}` gibt es
+  nur in `source`.
+- **N11 Was ein Platzhalter ist:** eine geschweifte Klammer, Kleinbuchstaben, eine geschweifte Klammer.
+  Andere Klammern (`{}`, `{"a":1}`, `{A}`) sind Text. Eine solche Folge mit unbekanntem Namen macht die
+  Beschreibung ungültig.
+- **N12 Formen genauer.** `program` als voller Pfad: Laufwerk mit Trenner, Netzpfad oder Pfad ab der
+  Wurzel, höchstens 260 Zeichen, ohne Anführungszeichen jeder Art (doppelt, einfach, rückwärts) und ohne
+  `< > | * ? & ; $`; ein Name hat höchstens 64 Zeichen. `homepage`: `https` ohne Benutzerangabe. `skills`: Ordner, die mit `~/`
+  oder `~\` beginnen, oder volle Pfade, höchstens 8. `keyVariables`: höchstens 16 Namen. `install`: je
+  Eintrag `way` in Kleinbuchstaben und `package` ohne Leerraum, höchstens 8; ob der Weg bekannt ist und
+  der Paketname taugt, prüft erst die Verwaltung (Teil B), und ein unbekannter Weg macht die Beschreibung
+  nicht ungültig.
+- **N13 „Eigene Anmeldung" in den Farben von „Netz".** Bis zur Wahl der Anzeige (V8) trägt
+  `billing: "unknown"` in der Oberfläche die Farben von „Netz" und das Wort „eigen", im Text „eigene
+  Anmeldung der CLI". Sie soll nicht aussehen wie etwas, das sicher nichts kostet.
+
+Außerdem gebaut, ohne dass der Vertrag etwas anderes sagt: eine ungültige Beschreibung nennt trotzdem
+Kennung und Name, soweit sie zur Form passen, damit sie nach Regel 3 mit ihrem Grund in der Liste stehen
+kann.
+
+### Nachweis zu Schritt 1
+
+- `scripts/verify.ps1` am 2026-12-11: 1657 Tests, 1657 bestanden, 0 fehlgeschlagen, 0 übersprungen. Davon
+  neu: `HarnessDescriptionTests` (116 Fälle: das Beispiel dieses Vertrags, die Vorgaben, je Regel gültige
+  und ungültige Eingaben, das Einsetzen der Platzhalter, die Abrechnung „unknown") und je eine Zeile in
+  `ProfileBoardTests` und `ProjectBoardTests` für die Texte.
+- **Nicht gebaut und nicht geprüft:** alles, was eine Beschreibung benutzt. Kein Adapter füllt sich daraus,
+  der Dienst liest keine, und in der Oberfläche kommt `unknown` noch nirgends vor (Schritte 2 bis 4).

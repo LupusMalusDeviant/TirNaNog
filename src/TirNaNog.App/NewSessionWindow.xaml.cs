@@ -47,24 +47,10 @@ public partial class NewSessionWindow : Window
             .Select(p => new ProfileChoice(
                 p.Id,
                 p.Name,
-                p.Startable
-                    ? p.Billing switch
-                    {
-                        Billing.Subscription => "läuft über dein Abo",
-                        Billing.Remote => "läuft über die Quelle ins Netz",
-                        _ => "läuft lokal",
-                    }
-                    : p.Reason ?? "nicht startbar",
+                p.Startable ? ProfileText.BillingNote(p.Billing) : p.Reason ?? "nicht startbar",
                 p.Startable)
             {
-                Chip = p.Startable
-                    ? p.Billing switch
-                    {
-                        Billing.Subscription => "Abo",
-                        Billing.Remote => "Netz",
-                        _ => "lokal",
-                    }
-                    : null,
+                Chip = p.Startable ? ProfileText.BillingChip(p.Billing) : null,
                 ChipText = (System.Windows.Media.Brush)FindResource($"Chip.{ProfileText.BillingKey(p.Billing)}.Text"),
                 ChipBorder = (System.Windows.Media.Brush)FindResource($"Chip.{ProfileText.BillingKey(p.Billing)}.Border"),
             })

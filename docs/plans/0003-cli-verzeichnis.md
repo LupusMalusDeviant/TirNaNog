@@ -26,7 +26,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 ### Stufe A – Beschriebene CLIs
 
-1. [Claude-prüfbar] `Core`: `HarnessDescription` mit der Prüfung aus Regel 3 (Form, verbotene Schalter,
+1. [erledigt] [Claude-prüfbar] `Core`: `HarnessDescription` mit der Prüfung aus Regel 3 (Form, verbotene Schalter,
    Platzhalter, kein Schlüssel in der Datei) und `Billing.Unknown`. Tests: jede Regel mit einem gültigen
    und einem ungültigen Fall.
 2. [Claude-prüfbar] `Adapters`: ein Adapter, der sich aus einer Beschreibung füllt – finden, Fassung lesen,

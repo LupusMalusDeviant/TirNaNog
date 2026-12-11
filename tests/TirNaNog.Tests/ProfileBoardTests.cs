@@ -138,6 +138,13 @@ public sealed class ProfileBoardTests
         ProfileText.BillingKey(Billing.Subscription).ShouldBe("Abo");
         ProfileText.BillingKey(Billing.Local).ShouldBe("Lokal");
         ProfileText.BillingKey(Billing.Remote).ShouldBe("Netz");
+
+        // Die eigene Anmeldung einer beschriebenen CLI sieht nie aus wie „lokal" (Vertrag 0008, Regel 6).
+        ProfileText.BillingKey(Billing.Unknown).ShouldBe("Netz");
+        ProfileText.BillingChip(Billing.Unknown).ShouldBe("eigen");
+        ProfileText.BillingChip(Billing.Local).ShouldBe("lokal");
+        ProfileText.BillingNote(Billing.Unknown).ShouldBe("läuft über die eigene Anmeldung der CLI");
+        ProfileText.BillingNote(Billing.Subscription).ShouldBe("läuft über dein Abo");
     }
 
     [Fact]

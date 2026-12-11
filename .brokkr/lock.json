@@ -147,6 +147,7 @@
     "tests/TirNaNog.Tests/GatesCommandTests.cs": "sha256:6a893f254f0c724dbdf2a607ee250f047b96c84f99592de5e39c499cebb540d3",
     "tests/TirNaNog.Tests/GatesTests.cs": "sha256:6cb68956ded93e480b1e2d63fe3beac9f02591c60ffef54a81d1840215392829",
     "tests/TirNaNog.Tests/GitTests.cs": "sha256:44b197c00df8d8c08907f454c0ca1241d9a4f7838c50797453bf586a957f6a65",
+    "tests/TirNaNog.Tests/HarnessDescriptionTests.cs": "sha256:5799a69f8cc9ab670792b7ac6f22b6f49e1175530a062fc577f4ddc4e1affc18",
     "tests/TirNaNog.Tests/HubServiceTests.cs": "sha256:b9e64eae705dfbcfd92a821df702ca7300087edfda154a8985d1f0ebdf551479",
     "tests/TirNaNog.Tests/LineReaderTests.cs": "sha256:8df058b890dd2092d0823cff74eb18ea9a8c86ec783bd7fbadcd5ae0962f7cb3",
     "tests/TirNaNog.Tests/LsCommandTests.cs": "sha256:d60ee4f3aa45443f0acb83c2b535f760b444b121cdbc631a715be9ff776b7e89",
@@ -547,6 +548,11 @@
       "id": "plan",
       "version": "1.0.1",
       "name": "cli-verzeichnis"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "HarnessDescription"
     }
   ],
   "resolvedCatalog": [

@@ -114,6 +114,7 @@ public static class ProjectText
     {
         Core.Billing.Subscription => "dein Abo",
         Core.Billing.Remote => "über die Quelle ins Netz",
+        Core.Billing.Unknown => "eigene Anmeldung der CLI",
         _ => "lokal",
     };
 

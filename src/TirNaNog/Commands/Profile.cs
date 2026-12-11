@@ -62,6 +62,7 @@ internal static class Profile
         "subscription" => "dein Abo",
         "local" => "lokal",
         "remote" => "über die Quelle ins Netz",
+        "unknown" => "eigene Anmeldung der CLI",
         _ => billing,
     };
 

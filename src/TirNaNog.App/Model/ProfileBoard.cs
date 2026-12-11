@@ -143,12 +143,34 @@ public static class ProfileText
     public static CliTraits Traits(string harnessId) =>
         Clis.FirstOrDefault(c => c.Id == harnessId) ?? new CliTraits(harnessId, null, ModelSwitch: false, Shell: false);
 
-    /// <summary>„Abo", „Lokal" oder „Netz": der Schlüssel der Farben in Theme.xaml.</summary>
+    /// <summary>
+    /// „Abo", „Lokal" oder „Netz": der Schlüssel der Farben in Theme.xaml. Die eigene Anmeldung einer
+    /// beschriebenen CLI trägt bis zur Wahl der Anzeige (Vertrag 0008, V8) die Farben von „Netz": sie darf
+    /// nicht aussehen wie etwas, das sicher nichts kostet.
+    /// </summary>
     public static string BillingKey(Billing billing) => billing switch
     {
         Core.Billing.Subscription => "Abo",
-        Core.Billing.Remote => "Netz",
+        Core.Billing.Remote or Core.Billing.Unknown => "Netz",
         _ => "Lokal",
+    };
+
+    /// <summary>Das eine Wort an der Wahl eines Profils: „Abo", „Netz", „eigen" oder „lokal".</summary>
+    public static string BillingChip(Billing billing) => billing switch
+    {
+        Core.Billing.Subscription => "Abo",
+        Core.Billing.Remote => "Netz",
+        Core.Billing.Unknown => "eigen",
+        _ => "lokal",
+    };
+
+    /// <summary>Der Satz unter dem Namen eines startbaren Profils im Dialog „Neue Sitzung".</summary>
+    public static string BillingNote(Billing billing) => billing switch
+    {
+        Core.Billing.Subscription => "läuft über dein Abo",
+        Core.Billing.Remote => "läuft über die Quelle ins Netz",
+        Core.Billing.Unknown => "läuft über die eigene Anmeldung der CLI",
+        _ => "läuft lokal",
     };
 
     /// <summary>Worüber ein Profil läuft; mit dem Namen der Quelle, wenn sie das Modell ins Netz reicht.</summary>
@@ -208,6 +230,9 @@ public static class ProfileText
             Core.Billing.Remote =>
                 $"{source?.Name ?? "Die Quelle"} reicht dieses Modell ins Netz weiter: es rechnet nicht auf diesem Rechner, "
                 + "und was es kostet, bestimmt dein Konto bei der Quelle. " + Keys,
+            Core.Billing.Unknown =>
+                "Läuft über die eigene Anmeldung der CLI. Ob dahinter ein Abo steht oder ein Schlüssel, den die CLI "
+                + "selbst gespeichert hat, sieht der Hub nicht. " + Keys,
             // Lokal heißt auch: noch nie gesehen. Behauptet wird es erst, wenn die Quelle das Modell führt.
             _ when source is not null && source.Models.All(m => m.Name != profile.Model) =>
                 "Gilt als lokal, solange die Quelle nichts anderes sagt; gerade führt sie das Modell nicht. " + Keys,

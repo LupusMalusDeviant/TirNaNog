@@ -58,4 +58,11 @@ public enum Billing
     /// <summary>Über eine Quelle auf diesem Rechner, die das Modell ins Netz weiterreicht (Vertrag 0004, E4).</summary>
     [JsonStringEnumMemberName("remote")]
     Remote,
+
+    /// <summary>
+    /// Über die eigene Anmeldung einer beschriebenen CLI (Vertrag 0008, Regel 6): ob dahinter ein Abo steht
+    /// oder ein Schlüssel, den die CLI selbst gespeichert hat, sieht der Hub nicht.
+    /// </summary>
+    [JsonStringEnumMemberName("unknown")]
+    Unknown,
 }

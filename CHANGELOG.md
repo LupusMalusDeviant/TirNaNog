@@ -138,6 +138,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Quellen im Netz (etwa Mammouth, Open WebUI) als Art „kompatibel". Die Verträge 0001 bis 0006 nennen die
   Änderung in ihrer Statuszeile. Dazu Plan 0003 mit den Schritten in vier Stufen und der Befund zu den
   Installationswegen (Nachträge N1 bis N5, zur Abnahme). Gebaut ist davon nichts.
+- Plan 0003, Schritt 1: der Kern liest und prüft die Beschreibung einer CLI (`HarnessDescription`,
+  Vertrag 0008, Regeln 1 und 3) – Form, verbotene Schalter, Platzhalter, kein Schlüssel in der Datei – und
+  kennt die Abrechnung `unknown` („eigene Anmeldung der CLI"). Benutzt wird die Beschreibung noch von
+  nichts. Vertrag 0008 bekommt dazu die Nachträge N6 bis N13 (zur Abnahme).
 - Abnahme am Rechner, Station A (Claude Code) am 2026-12-11: Zustände aus den Hooks, Nachfrage unter
   „Braucht dich", Abo-Schutz und Verbrauch gegen `/usage` sind an einer echten Abo-Sitzung belegt; Plan 0002
   hält das Ergebnis fest. Der Ablaufzettel sagt jetzt, dass Claude Code im „auto mode" nicht nachfragt und

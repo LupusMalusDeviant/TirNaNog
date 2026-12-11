@@ -89,6 +89,7 @@ public sealed class ProjectBoardTests
         ProjectText.Billing(Billing.Subscription).ShouldBe("dein Abo");
         ProjectText.Billing(Billing.Local).ShouldBe("lokal");
         ProjectText.Billing(Billing.Remote).ShouldBe("über die Quelle ins Netz");
+        ProjectText.Billing(Billing.Unknown).ShouldBe("eigene Anmeldung der CLI");
     }
 
     [Fact]
