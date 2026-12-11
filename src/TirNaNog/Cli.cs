@@ -39,6 +39,9 @@ internal static class Cli
         ("mcp [--check | set <url> [--name <name>] [--token-var <VAR>] | apply <cli> [--replace] [--yes] | remove <cli> [--yes]]",
             "zeigt, wie der MCP-Eintrag in den CLIs steht (--check fragt sie neu); set legt ihn fest, apply und remove führen "
             + "nach Rückfrage den mcp-Befehl der CLI aus"),
+        ("gates [<sitzung>] [--clear <gate>]",
+            "zeigt, welche Hausregel in welcher Sitzung sperrt und warum; --clear nimmt eine Sperre aus der Anzeige, "
+            + "am Gate ändert das nichts"),
         // <<< brokkr:usage
         ("--version", "Version"),
         ("--help", "diese Hilfe"),
@@ -111,6 +114,8 @@ internal static class Cli
                 return Skills.Run([.. args.Skip(1)], output, error);
             case ["mcp", ..]:
                 return Mcp.Run([.. args.Skip(1)], output, error);
+            case ["gates", ..]:
+                return Gates.Run([.. args.Skip(1)], output, error);
             // <<< brokkr:commands
             default:
                 error.WriteLine($"Unbekannter Aufruf: {string.Join(' ', args)}");

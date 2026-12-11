@@ -7,7 +7,9 @@ bei jedem Profil weg, ein Modell kommt nur aus dem Profil, `IHarnessAdapter.Bind
 `statusLine` (nur wenn der Nutzer keine eigene hat), die Adapter deuten ihre Verbrauchsquelle · geändert
 durch Vertrag 0006 (abgenommen am 2026-12-10): der Adapter nennt, woraus seine CLI Skills liest, und seine
 MCP-Bindung (Befehlszeilen und Deutung der Leseausgabe); er schreibt weiter nichts und startet nichts ·
-Nachtrag S1 (Tasten vor dem Enter, `BeforeSubmit`) abgenommen am 2026-12-11
+Nachtrag S1 (Tasten vor dem Enter, `BeforeSubmit`) abgenommen am 2026-12-11 · ergänzt durch Vertrag 0007
+(abgenommen am 2026-12-11): der Ereignisname `gate` ist vergeben; kein Adapter deutet ihn, und er zählt
+nicht in die Rangfolge der Zustandsquellen
 
 ## Zweck
 

@@ -571,6 +571,14 @@ public sealed class HubServer : IAsyncDisposable
                 _sessions.Remove(SessionId(parameters));
                 return Done();
 
+            case Methods.SessionClearGate:
+                {
+                    var clear = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SessionClearGateParams);
+                    Require(clear.SessionId, "sessionId");
+                    Require(clear.Gate, "gate");
+                    return SessionResult(_sessions.ClearGate(clear.SessionId, clear.Gate));
+                }
+
             case Methods.SignalReport:
                 {
                     var signal = RpcConnection.ReadParams(parameters, ProtocolJson.Default.SignalReportParams);

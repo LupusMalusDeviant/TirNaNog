@@ -115,6 +115,13 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   `~/.agents/skills`; Codex hat ihn von dort geladen, Claude Code hat ihn für dieselbe Aufgabe gewählt.
   Ergebnisse, die offenen Punkte (OpenCode, AGY) und ein Befund zu `tirnanog send` bei Codex stehen in
   Plan 0002.
+- Vertrag 0007 „Gates" für Stufe F, abgenommen am 2026-12-11: der Hub zeigt an der Sitzung, welches Gate
+  sperrt und warum; Brokkr meldet es über `tirnanog signal --event gate`. Der Hub setzt nichts durch.
+- Stufe F, Schritt 30: jede Sitzung führt ihre offenen Sperren (`gates`), der Dienst nimmt die Meldung
+  eines Gates an und legt sie mit der Sitzung ab, `session.clearGate` nimmt eine Sperre aus der Anzeige.
+  Befehl `tirnanog gates [<sitzung>] [--clear <gate>]` und Spalte `GATE` in `tirnanog ls`. Im Fenster steht
+  die Sperre als Zeile an der Sitzung und als Abschnitt „Gate" im Kontext, mit Grund, Weg, Alter und
+  „Erledigt"; der Kontext rollt, wenn er länger ist als das Fenster.
 - Vertrag 0005 „Verbrauch" für Stufe D: woher der Hub je CLI den Stand des Abos nimmt, ohne selbst einen
   Anbieter zu fragen. Abgenommen am 2026-12-10, V1 bis V6 entschieden.
 

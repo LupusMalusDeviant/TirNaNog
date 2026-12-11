@@ -23,6 +23,9 @@ internal sealed record CliHost
 
     public Func<string, string?> GetVariable { get; init; } = _ => null;
 
+    /// <summary>Die Uhr für Altersangaben („5 min"); im Test die des Dienstes aus der Vorrichtung.</summary>
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+
     /// <summary>Startet den Dienst abgekoppelt. Fehlt das, meldet ein Befehl den fehlenden Dienst nur.</summary>
     public Action? StartService { get; init; }
 

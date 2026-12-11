@@ -34,6 +34,13 @@
     <SolidColorBrush x:Key="Pill.Failed.Text" Color="#FF9A92" />
     <SolidColorBrush x:Key="Pill.Failed.Back" Color="#3A1614" />
 
+    <!--
+        Sperren von Hausregeln an einer Sitzung (Vertrag 0007): abgewiesen und „fragt nach". Nur Schrift, auf
+        der Fläche und auf der gewählten Zeile; der Kontrast liegt überall über 6:1.
+    -->
+    <SolidColorBrush x:Key="Gate.Deny.Text" Color="#FF9A92" />
+    <SolidColorBrush x:Key="Gate.Ask.Text" Color="#FFC266" />
+
     <Style TargetType="TextBlock">
         <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
         <Setter Property="FontSize" Value="13" />

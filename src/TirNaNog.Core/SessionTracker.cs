@@ -135,6 +135,21 @@ public sealed class SessionTracker
         return true;
     }
 
+    /// <summary>
+    /// Etwas außerhalb des Zustands verlangt den Nutzer, etwa ein Gate, das abgewiesen hat (Vertrag 0007,
+    /// Regel 6). Liefert true, wenn sich dadurch etwas geändert hat.
+    /// </summary>
+    public bool CallAttention()
+    {
+        if (Attention)
+        {
+            return false;
+        }
+
+        Attention = true;
+        return true;
+    }
+
     /// <summary>Der Nutzer hat die Sitzung angesehen. Liefert true, wenn sich dadurch etwas geändert hat.</summary>
     public bool MarkSeen(DateTimeOffset now)
     {

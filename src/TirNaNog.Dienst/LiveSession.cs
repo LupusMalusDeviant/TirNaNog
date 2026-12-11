@@ -119,6 +119,9 @@ internal sealed class LiveSession
     /// <summary>Wird erfüllt, sobald die Sitzung beendet und abgelegt ist.</summary>
     public TaskCompletionSource<Session> Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    /// <summary>Offene Sperren von Hausregeln, die neueste zuerst (Vertrag 0007). Nur unter <see cref="Gate"/> ändern.</summary>
+    public IReadOnlyList<GateBlock> Gates { get; set; } = [];
+
     /// <summary>Unbekannte Signale, die für diese Sitzung schon einmal protokolliert wurden.</summary>
     public HashSet<string> LoggedEvents { get; } = new(StringComparer.Ordinal);
 
@@ -144,7 +147,10 @@ internal sealed class LiveSession
         Worktree,
         Profile.Billing,
         Profile.SourceId,
-        Profile.Model);
+        Profile.Model)
+    {
+        Gates = Gates,
+    };
 
     /// <summary>Schreibt Eingabe in das Terminal; mehrere Schreiber kommen nacheinander dran.</summary>
     public Task WriteInputAsync(ReadOnlyMemory<byte> bytes)

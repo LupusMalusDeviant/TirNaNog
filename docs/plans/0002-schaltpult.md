@@ -135,8 +135,17 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 ### Stufe F – Hausregeln für alle CLIs
 
 28. [braucht Nutzer/Unreal/Hardware] Vertrag für die Git-Hooks in Brokkr abnehmen (eigene Aufgabe dort).
+    [Stand 2026-12-11: noch nicht geschrieben. Er entsteht im Repository von Brokkr und übernimmt von hier
+    B1 bis B5 aus Vertrag 0007 (wie ein Gate seine Entscheidung dem Hub meldet).]
 29. [Claude-prüfbar] Brokkr: `pre-commit` und `pre-push` mit denselben Prüfungen wie die heutigen Hooks.
 30. [Claude-prüfbar] Hub: Anzeige, welches Gate in welcher Sitzung sperrt.
+    [Stand 2026-12-11: Vertrag 0007 „Gates" vom Nutzer abgenommen, G1 bis G5 jeweils a). Gebaut und mit
+    Tests belegt: Kern (`GateRules`), Protokoll (`Session.gates`, `session.clearGate`), Dienst (Meldung
+    über `signal.report` mit `event: "gate"`, Ablage mit der Sitzung) und Befehlszeile (`tirnanog gates`,
+    Spalte `GATE` in `ls`). Anzeige: der Nutzer hat Variante A gewählt; gebaut und am Fenster gegen einen
+    Probedienst geprüft (Zeile in der Liste, Abschnitt „Gate" im Kontext, „Erledigt"). Die Nachträge N1
+    bis N13 hat der Nutzer am 2026-12-11 abgenommen. Offen: die Meldung aus einem wirklichen Hook von
+    Brokkr (Schritt 29).]
 31. [braucht Nutzer/Unreal/Hardware] Abnahme: ein Push aus Codex ohne Review-Markierung wird abgewiesen.
 
 ## Risiken

@@ -86,6 +86,7 @@ Eigener Datenordner: `%LOCALAPPDATA%\TirNaNog\` (Datenbank, Protokolle, Sitzungs
 | Abo- und Limit-Übersicht | 0005 |
 | Skill- und MCP-Abgleich | 0006 |
 | Git-Hooks für Hausregeln | Vertrag in Brokkr, vor Stufe F |
+| Anzeige der Gates an der Sitzung | 0007 |
 
 ## Fehler und Grenzen
 

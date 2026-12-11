@@ -63,6 +63,9 @@ public static class Methods
     public const string McpApply = "mcp.apply";
     public const string McpRemove = "mcp.remove";
 
+    // Vertrag 0007
+    public const string SessionClearGate = "session.clearGate";
+
     public const string SessionChanged = "session.changed";
     public const string SessionRemoved = "session.removed";
     public const string HubNotice = "hub.notice";
@@ -271,6 +274,9 @@ public sealed record SessionResumeParams(string SessionId, int Cols, int Rows);
 
 public sealed record SignalReportParams(string SessionId, string Token, string Event, JsonElement? Payload = null);
 
+/// <summary>Nimmt die Sperre eines Gates von einer Sitzung (Vertrag 0007); am Gate ändert das nichts.</summary>
+public sealed record SessionClearGateParams(string SessionId, string Gate);
+
 public sealed record SessionRemovedNotice(string SessionId);
 
 public sealed record HubNotice(NoticeLevel Level, string Text, string? SessionId = null);
@@ -335,6 +341,7 @@ public sealed record RpcError(int Code, string Message)
 [JsonSerializable(typeof(SessionStopParams))]
 [JsonSerializable(typeof(SessionResumeParams))]
 [JsonSerializable(typeof(SignalReportParams))]
+[JsonSerializable(typeof(SessionClearGateParams))]
 [JsonSerializable(typeof(SessionRemovedNotice))]
 [JsonSerializable(typeof(HubNotice))]
 [JsonSerializable(typeof(Empty))]

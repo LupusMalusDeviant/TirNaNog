@@ -95,6 +95,7 @@
     "docs/contracts/0004-projekte-und-profile.md": "sha256:7892ce12d7daba1196358416ba920c82c530d6ed00a197fdd6b0cbe987c24c0b",
     "docs/contracts/0005-verbrauch.md": "sha256:3ff25edf0609f4a2f630d48c13c6050447f31588d0080e814ceb0bf0480e3ce1",
     "docs/contracts/0006-abgleich.md": "sha256:fb81b31ff39fceb8d196e36af6359186fd534970591c00fae266920a4ee91a88",
+    "docs/contracts/0007-gates.md": "sha256:007cf421f92b0b2de666e54da232c00cad946d7b48b892730dde10e43524d83a",
     "docs/contracts/README.md": "sha256:2b257506d747fa44e958ba78bb852eeed2ccb05a1a529c462847500bcef672e8",
     "docs/plans/0000-vorlage.md": "sha256:23ec61b443327f2539876a15d89c30d133f517013119d534944190b9df4d4a47",
     "docs/plans/0001-aufbau.md": "sha256:d349c6a17acf416ac635fb886abd206c3e28ce3e490c3a5eea90ec540a624c58",
@@ -112,6 +113,7 @@
     "scripts/verify.ps1": "sha256:19af619b80ada1f4eb35d832dcb121d578897014920b863ceaf7f141631e003e",
     "scripts/verify.sh": "sha256:8338ed8faa9e320591e8c68d25ccef18680d63c12a08aa7b66b6a8d4343275f8",
     "src/TirNaNog/Cli.cs": "sha256:c3b7df5fc748ed73c769bf54696365a52b42f39a8658b287a30204258d64969b",
+    "src/TirNaNog/Commands/Gates.cs": "sha256:c7b91774b09c062906e5a9c37036d03cfa1feb4a8b6f73c4dc2bb7bf31a20edb",
     "src/TirNaNog/Commands/Greet.cs": "sha256:26be4430c4e06b40c63bc8d2211a07d988b7b4f42851c02249eb3ec71e7c37e3",
     "src/TirNaNog/Commands/Ls.cs": "sha256:7513955404b7433db7502f0cbbe5454a1377b1b9d03a90aef09d67998c0109ed",
     "src/TirNaNog/Commands/Mcp.cs": "sha256:5e2d970c6d94e42f1018e85ef4f7e8d1ed743137165447023da01b19397536b5",
@@ -139,6 +141,9 @@
     "tests/TirNaNog.Tests/CommandLineTests.cs": "sha256:2f8ca9b3b95fe6105e90a34f89e7c08ba84139c36aead152074524e0757d7601",
     "tests/TirNaNog.Tests/ConPtyTests.cs": "sha256:174a4e54b7a1db733301c46593257d2feab112b5714912d1d400e389b11fef85",
     "tests/TirNaNog.Tests/FeedListenerTests.cs": "sha256:204adb1cc09bb39462f12aaa8103f0a7489470ffea0127d6b2e601de9315da07",
+    "tests/TirNaNog.Tests/GateBoardTests.cs": "sha256:965e2f1c426420a73008adeb38da59c640f3b00d5b1137d3e104ff1c020812be",
+    "tests/TirNaNog.Tests/GatesCommandTests.cs": "sha256:6a893f254f0c724dbdf2a607ee250f047b96c84f99592de5e39c499cebb540d3",
+    "tests/TirNaNog.Tests/GatesTests.cs": "sha256:6cb68956ded93e480b1e2d63fe3beac9f02591c60ffef54a81d1840215392829",
     "tests/TirNaNog.Tests/GitTests.cs": "sha256:44b197c00df8d8c08907f454c0ca1241d9a4f7838c50797453bf586a957f6a65",
     "tests/TirNaNog.Tests/HubServiceTests.cs": "sha256:b9e64eae705dfbcfd92a821df702ca7300087edfda154a8985d1f0ebdf551479",
     "tests/TirNaNog.Tests/LineReaderTests.cs": "sha256:8df058b890dd2092d0823cff74eb18ea9a8c86ec783bd7fbadcd5ae0962f7cb3",
@@ -510,6 +515,26 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "McpBoard"
+    },
+    {
+      "id": "contract",
+      "version": "1.0.0",
+      "name": "Gates"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "Gates"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "name": "Gates"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "GateBoard"
     }
   ],
   "resolvedCatalog": [

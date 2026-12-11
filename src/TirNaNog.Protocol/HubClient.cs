@@ -150,6 +150,11 @@ public sealed class HubClient : IAsyncDisposable
             Methods.SessionRemove, new SessionIdParams(sessionId), ProtocolJson.Default.SessionIdParams,
             ProtocolJson.Default.Empty, cancellationToken);
 
+    public Task<Session> ClearGateAsync(string sessionId, string gate, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SessionClearGate, new SessionClearGateParams(sessionId, gate),
+            ProtocolJson.Default.SessionClearGateParams, ProtocolJson.Default.Session, cancellationToken);
+
     public Task ReportSignalAsync(SignalReportParams parameters, CancellationToken cancellationToken) =>
         _connection.CallAsync(
             Methods.SignalReport, parameters, ProtocolJson.Default.SignalReportParams,

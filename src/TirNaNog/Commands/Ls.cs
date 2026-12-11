@@ -29,19 +29,20 @@ internal static class Ls
             return;
         }
 
-        var rows = new List<string[]> { (string[])["SITZUNG", "ZUSTAND", "PROFIL", "TITEL"] };
+        // GATE nennt die Hausregeln, die in der Sitzung gerade sperren (Vertrag 0007); mehr sagt: tirnanog gates.
+        var rows = new List<string[]> { (string[])["SITZUNG", "ZUSTAND", "PROFIL", "GATE", "TITEL"] };
         foreach (var session in sessions.EnumerateArray())
         {
             // Das Ausrufezeichen heißt: diese Sitzung wartet auf den Nutzer.
             var state = Text(session, "state") + (session.GetProperty("attention").GetBoolean() ? " !" : string.Empty);
-            rows.Add([Text(session, "id"), state, Text(session, "profileId"), Text(session, "title")]);
+            rows.Add([Text(session, "id"), state, Text(session, "profileId"), Gates.Names(session), Text(session, "title")]);
         }
 
-        var widths = Enumerable.Range(0, 3).Select(column => rows.Max(row => row[column].Length)).ToArray();
+        var widths = Enumerable.Range(0, 4).Select(column => rows.Max(row => row[column].Length)).ToArray();
         foreach (var row in rows)
         {
             output.WriteLine(
-                $"{row[0].PadRight(widths[0])}  {row[1].PadRight(widths[1])}  {row[2].PadRight(widths[2])}  {row[3]}");
+                string.Join("  ", row.Take(widths.Length).Select((cell, column) => cell.PadRight(widths[column]))) + "  " + row[^1]);
         }
     }
 

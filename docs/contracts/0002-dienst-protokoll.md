@@ -7,7 +7,9 @@ Vertrag 0005 (abgenommen am 2026-12-10): `usage.list`, `usage.refresh`, `usage.c
 und `statusline`, das Ereignis `statusline` in `signal.report` · ergänzt durch Vertrag 0006 (abgenommen am
 2026-12-10): `skills.status`, `skills.apply`, `skills.exclude`, `skills.changed`, `mcp.get`, `mcp.check`,
 `mcp.set`, `mcp.apply`, `mcp.remove`, `mcp.changed`, die Befehle `skills` und `mcp`, die Fehler `-32013`
-bis `-32015`, `capabilities` mit `skills` und `mcp`
+bis `-32015`, `capabilities` mit `skills` und `mcp` · ergänzt durch Vertrag 0007 (abgenommen am
+2026-12-11): `Session.gates`, `session.clearGate`, der Befehl `gates` und die Spalte `GATE` in `ls`; das
+Ereignis `gate` in `signal.report` verarbeitet der Dienst selbst
 
 ## Zweck
 

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
 namespace TirNaNog.Core;
@@ -31,7 +32,21 @@ public sealed record Session(
     string? Worktree = null,
     Billing? Billing = null,
     string? SourceId = null,
-    string? Model = null);
+    string? Model = null)
+{
+    private readonly IReadOnlyList<GateBlock> _gates = [];
+
+    /// <summary>
+    /// Offene Sperren von Hausregeln, die neueste zuerst; sonst leer (Vertrag 0007). Nie null: eine Sitzung,
+    /// die vor diesem Vertrag abgelegt wurde, nennt das Feld nicht und liest sich leer zurück.
+    /// </summary>
+    [AllowNull]
+    public IReadOnlyList<GateBlock> Gates
+    {
+        get => _gates;
+        init => _gates = value ?? [];
+    }
+}
 
 /// <summary>Was ein Harness kann; die Oberfläche richtet sich danach.</summary>
 public sealed record HarnessCapabilities(bool Signals, bool Resume, bool Usage, bool Skills = false, bool Mcp = false);

@@ -455,6 +455,58 @@ public sealed class SessionManager : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Nimmt die Sperre eines Gates von der Sitzung (Vertrag 0007, Regel 4): das ändert nur die Anzeige, auch
+    /// an einer beendeten Sitzung. Sperrt das Gate nicht, bleibt die Sitzung, wie sie ist.
+    /// </summary>
+    public Session ClearGate(string sessionId, string gate)
+    {
+        Session? ending = null;
+        if (_live.TryGetValue(sessionId, out var live))
+        {
+            Session snapshot;
+            bool changed;
+            lock (live.Gate)
+            {
+                var cleared = GateRules.Clear(live.Gates, gate);
+                changed = !ReferenceEquals(cleared, live.Gates);
+                live.Gates = cleared;
+                snapshot = live.Snapshot();
+            }
+
+            // Endet die Sitzung in diesem Augenblick, gilt ihre Fassung in der Liste der beendeten weiter unten.
+            if (snapshot.EndedAt is null)
+            {
+                if (changed)
+                {
+                    Publish(snapshot, persist: true);
+                }
+
+                return snapshot;
+            }
+
+            ending = snapshot;
+        }
+
+        while (_ended.TryGetValue(sessionId, out var ended))
+        {
+            var cleared = GateRules.Clear(ended.Gates, gate);
+            if (ReferenceEquals(cleared, ended.Gates))
+            {
+                return ended;
+            }
+
+            var next = ended with { Gates = cleared };
+            if (_ended.TryUpdate(sessionId, next, ended))
+            {
+                Publish(next, persist: true);
+                return next;
+            }
+        }
+
+        return ending ?? throw UnknownSession(sessionId);
+    }
+
     public void Remove(string sessionId)
     {
         if (_live.ContainsKey(sessionId))
@@ -488,6 +540,14 @@ public sealed class SessionManager : IAsyncDisposable
         if (!CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(parameters.Token), Encoding.UTF8.GetBytes(live.Token)))
         {
+            return;
+        }
+
+        if (parameters.Event == GateRules.Event)
+        {
+            // Vertrag 0007, Regel 2: die Meldung eines Gates geht am Adapter vorbei. Sie ändert den Zustand
+            // nicht und zählt nicht als Signal der CLI.
+            ReportGate(live, parameters.Payload);
             return;
         }
 
@@ -940,6 +1000,57 @@ public sealed class SessionManager : IAsyncDisposable
             if (live.EndedAt is null && ApplySignalLocked(live, signal, way, now))
             {
                 live.LastActivityAt = now;
+                live.LastNotifiedAt = now;
+                snapshot = live.Snapshot();
+            }
+        }
+
+        if (snapshot is not null)
+        {
+            Publish(snapshot, persist: true);
+        }
+    }
+
+    /// <summary>
+    /// Die Meldung eines Gates (Vertrag 0007): setzt oder löscht die Sperre an der Sitzung. Grund und
+    /// Gegenstand gehen nie in das Protokoll des Dienstes; sie können Teile einer Befehlszeile enthalten.
+    /// </summary>
+    private void ReportGate(LiveSession live, JsonElement? payload)
+    {
+        if (GateRules.Parse(payload) is not { } report)
+        {
+            lock (live.Gate)
+            {
+                if (live.LoggedEvents.Add(GateRules.Event))
+                {
+                    _log.Write($"Sitzung {live.Id}: Meldung eines Gates verworfen (Form passt nicht).");
+                }
+            }
+
+            return;
+        }
+
+        var now = _time.GetUtcNow();
+        Session? snapshot = null;
+        lock (live.Gate)
+        {
+            if (live.EndedAt is not null)
+            {
+                return;
+            }
+
+            var next = GateRules.Apply(live.Gates, report, now);
+            var changed = !ReferenceEquals(next, live.Gates);
+            live.Gates = next;
+
+            // Regel 6: eine Abweisung ruft den Nutzer; eine Nachfrage nicht, die Sitzung wartet dann ohnehin.
+            if (report.Decision == GateDecision.Deny && live.Tracker.CallAttention())
+            {
+                changed = true;
+            }
+
+            if (changed)
+            {
                 live.LastNotifiedAt = now;
                 snapshot = live.Snapshot();
             }

@@ -102,6 +102,13 @@
                                         <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" FontSize="11"
                                                    TextTrimming="CharacterEllipsis" />
+                                        <!-- Sperrt eine Hausregel, steht hier welche (Vertrag 0007); der ganze Text im Tooltip. -->
+                                        <TextBlock Visibility="{Binding GateShown}" Foreground="{Binding GateText}" FontSize="11"
+                                                   Margin="0,1,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Gate}"
+                                                   AutomationProperties.Name="{Binding Gate}">
+                                            <Run FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
+                                                 BaselineAlignment="Center" Text="&#xE72E;" /><Run Text=" " /><Run Text="{Binding Gate, Mode=OneWay}" />
+                                        </TextBlock>
                                     </StackPanel>
                                 </DockPanel>
                             </DataTemplate>
@@ -117,13 +124,48 @@
             <Grid Grid.Column="1" x:Name="PaneHost" />
 
             <!-- Kontext der gewählten Sitzung. -->
-            <Border Grid.Column="2" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0" Padding="14,2,14,10">
-                <StackPanel x:Name="ContextPanel" Visibility="Hidden">
+            <Border Grid.Column="2" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0" Padding="14,2,0,10">
+                <!--
+                    Mit Sperren wird der Kontext länger als ein niedriges Fenster; dann rollt er, statt Knöpfe
+                    abzuschneiden. Der rechte Rand liegt am Inhalt, damit der Rollbalken am Spaltenrand steht.
+                -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <StackPanel x:Name="ContextPanel" Visibility="Hidden" Margin="0,0,14,0">
                     <TextBlock Text="Sitzung" Style="{StaticResource Caption}" />
                     <TextBlock x:Name="ContextTitle" TextWrapping="Wrap" FontWeight="SemiBold" />
                     <TextBlock Text="Zustand" Style="{StaticResource Caption}" />
                     <TextBlock x:Name="ContextState" TextWrapping="Wrap" />
                     <TextBlock x:Name="ContextSince" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                    <!-- Hausregeln, die in der Sitzung sperren (Vertrag 0007). Der Hub zeigt sie nur. -->
+                    <TextBlock x:Name="ContextGatesCaption" Text="Gate" Style="{StaticResource Caption}" />
+                    <ItemsControl x:Name="ContextGates" Focusable="False" AutomationProperties.Name="Gates, die sperren">
+                        <ItemsControl.ItemContainerStyle>
+                            <!-- Vorleseprogramme nennen die Sperre bei Gate, Antwort und Grund, nicht beim Typnamen. -->
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,10">
+                                    <TextBlock FontWeight="SemiBold" Foreground="{Binding Text}" TextWrapping="Wrap"
+                                               AutomationProperties.Name="{Binding Gate}">
+                                        <Run FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" FontWeight="Normal"
+                                             BaselineAlignment="Center" Text="&#xE72E;" /><Run Text=" " /><Run Text="{Binding Gate, Mode=OneWay}" />
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding Line}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                    <TextBlock Text="{Binding Subject}" Visibility="{Binding SubjectShown}" TextWrapping="Wrap"
+                                               Margin="0,4,0,0" FontFamily="Cascadia Mono, Consolas" FontSize="11"
+                                               Foreground="{StaticResource MutedBrush}" />
+                                    <Button Content="Erledigt" Style="{StaticResource Small}" HorizontalAlignment="Left"
+                                            Margin="0,8,0,0" Tag="{Binding Gate}" Click="OnClearGate"
+                                            AutomationProperties.Name="{Binding ClearSpoken}"
+                                            ToolTip="Nimmt die Sperre aus der Anzeige. Am Gate ändert das nichts: der nächste Versuch wird wieder geprüft." />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <TextBlock Text="Profil" Style="{StaticResource Caption}" />
                     <TextBlock x:Name="ContextProfile" TextWrapping="Wrap" />
                     <TextBlock x:Name="ContextProjectCaption" Text="Projekt" Style="{StaticResource Caption}" />
@@ -142,6 +184,7 @@
                         <Button x:Name="RemoveButton" Content="Aus der Liste entfernen" Click="OnRemove" />
                     </StackPanel>
                 </StackPanel>
+                </ScrollViewer>
             </Border>
         </Grid>
         </Grid>

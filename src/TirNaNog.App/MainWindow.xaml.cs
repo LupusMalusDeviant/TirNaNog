@@ -16,8 +16,35 @@ namespace TirNaNog.App;
 /// <summary>Eine Zeile im Posteingang.</summary>
 public sealed record SessionRow(string Id, string Title, string Subtitle, string Group, string Pill, Brush PillText, Brush PillBack)
 {
+    /// <summary>Welche Hausregel in der Sitzung sperrt, etwa „codex-gate · abgewiesen"; sonst null (Vertrag 0007).</summary>
+    public string? Gate { get; init; }
+
+    /// <summary>Die Farbe dazu: abgewiesen oder „fragt nach".</summary>
+    public Brush? GateText { get; init; }
+
+    /// <summary>Was ein Vorleseprogramm zu den Sperren sagt; sonst null.</summary>
+    public string? GateSpoken { get; init; }
+
+    public Visibility GateShown => Gate is null ? Visibility.Collapsed : Visibility.Visible;
+
     /// <summary>Wie ein Vorleseprogramm die Zeile nennt.</summary>
-    public string Spoken => $"{Title}, {Pill}, {Subtitle}";
+    public string Spoken => GateSpoken is null ? $"{Title}, {Pill}, {Subtitle}" : $"{Title}, {Pill}, {GateSpoken}, {Subtitle}";
+}
+
+/// <summary>Eine Sperre im Kontext der gewählten Sitzung (Vertrag 0007).</summary>
+/// <param name="Line">Antwort, Weg und Alter in einer Zeile.</param>
+public sealed record GateRow(string Gate, Brush Text, string Line, string Reason, string? Subject)
+{
+    public Visibility SubjectShown => Subject is null ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <summary>Wie ein Vorleseprogramm den Knopf nennt; „Erledigt" allein sagt nicht, was.</summary>
+    public string ClearSpoken => $"{Gate} erledigt";
+
+    /// <summary>Wie ein Vorleseprogramm die Sperre nennt.</summary>
+    public string Spoken => $"{Gate}, {Line}, {Reason}";
+
+    /// <summary>Wo eine Liste den Eintrag nur beim Namen kennt, steht derselbe Text statt der Felder des Typs.</summary>
+    public override string ToString() => Spoken;
 }
 
 /// <summary>
@@ -514,8 +541,15 @@ public partial class MainWindow : Window
             Inbox.Title(Inbox.GroupOf(session)),
             Labels.State(session.State),
             (Brush)FindResource($"Pill.{tone}.Text"),
-            (Brush)FindResource($"Pill.{tone}.Back"));
+            (Brush)FindResource($"Pill.{tone}.Back"))
+        {
+            Gate = GateBoard.RowText(session),
+            GateText = GateBoard.Leading(session) is { } leading ? GateBrush(GateBoard.ToneOf(leading.Decision)) : null,
+            GateSpoken = GateBoard.Spoken(session),
+        };
     }
+
+    private Brush GateBrush(GateTone tone) => (Brush)FindResource($"Gate.{tone}.Text");
 
     private void SyncSelection()
     {
@@ -659,6 +693,7 @@ public partial class MainWindow : Window
         ContextTitle.Text = session.Title;
         ContextState.Text = Labels.StateWithDetail(session);
         ContextSince.Text = $"seit {Labels.Elapsed(DateTimeOffset.UtcNow - session.StateSince)} · {Labels.Source(session.StateSource)}";
+        ShowGates(session);
         var profile = _profiles.Find(session.ProfileId);
         var runsOn = ProjectText.RunsOn(session, profile) is { Length: > 0 } text ? $" · {text}" : string.Empty;
         ContextProfile.Text = (profile?.Name ?? session.ProfileId) + runsOn;
@@ -716,6 +751,39 @@ public partial class MainWindow : Window
             await pane.ShowAsync(client, session);
             Refresh();
             pane.FocusTerminal();
+        });
+    }
+
+    /// <summary>
+    /// Die Sperren der gewählten Sitzung im Kontext (Vertrag 0007). Die Liste wird nur ersetzt, wenn sich etwas
+    /// geändert hat: die Uhr ruft hier alle paar Sekunden, und ein Knopf unter der Maus soll dabei nicht springen.
+    /// </summary>
+    private void ShowGates(Session session)
+    {
+        GateRow[] rows =
+        [
+            .. GateBoard.Views(session, DateTimeOffset.UtcNow).Select(view => new GateRow(
+                view.Gate, GateBrush(view.Tone), $"{view.Answer} · {view.Meta}", view.Reason, view.Subject)),
+        ];
+        ContextGatesCaption.Visibility = ContextGates.Visibility = rows.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (ContextGates.ItemsSource is not GateRow[] shown || !shown.SequenceEqual(rows))
+        {
+            ContextGates.ItemsSource = rows;
+        }
+    }
+
+    /// <summary>„Erledigt": nimmt die Sperre aus der Anzeige (session.clearGate). Am Gate ändert das nichts.</summary>
+    private async void OnClearGate(object sender, RoutedEventArgs e)
+    {
+        if (_client is not { } client || Selected is not { } session || sender is not Button { Tag: string gate })
+        {
+            return;
+        }
+
+        await Guarded(async () =>
+        {
+            _board.Apply(await client.ClearGateAsync(session.Id, gate, CancellationToken.None));
+            Refresh();
         });
     }
 
