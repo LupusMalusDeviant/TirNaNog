@@ -232,7 +232,11 @@ public sealed class McpSync
         var harness = Installed().FirstOrDefault(candidate => candidate.Adapter.Id == harnessId);
         if (harness.Adapter is null)
         {
-            throw Invalid("harnessId", $"Die CLI „{harnessId}“ kennt der Hub nicht, oder sie ist nicht installiert.");
+            throw Invalid(
+                "harnessId",
+                _harnesses().FirstOrDefault(candidate => candidate.Adapter.Id == harnessId) is { Adapter: { } off, Info.Disabled: true }
+                    ? AdapterCatalog.Missing(off, HarnessInfo.Off)
+                    : $"Die CLI „{harnessId}“ kennt der Hub nicht, oder sie ist nicht installiert.");
         }
 
         return harness.Adapter.Mcp is null

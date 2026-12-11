@@ -126,9 +126,13 @@ public sealed class SessionManager : IAsyncDisposable
     /// <summary>Die Adapter mit dem, was über ihre CLI bekannt ist; höchstens eine Minute alt.</summary>
     public IReadOnlyList<(IHarnessAdapter Adapter, HarnessInfo Info)> Harnesses() => Detect();
 
+    /// <summary>Sagt je Kennung, ob die CLI angeschaltet ist; fehlt das, sind es alle.</summary>
+    public Func<string, bool>? IsEnabled { get; set; }
+
     /// <summary>
-    /// Eine CLI ist dazugekommen oder weggefallen (Vertrag 0008): von nun an gelten diese Adapter, und der
-    /// nächste Blick auf die CLIs liest sie neu. Laufende Sitzungen behalten den Adapter, mit dem sie starteten.
+    /// Eine CLI ist dazugekommen, weggefallen, ab- oder angeschaltet (Vertrag 0008): von nun an gelten diese
+    /// Adapter, und der nächste Blick auf die CLIs liest sie neu. Laufende Sitzungen behalten den Adapter,
+    /// mit dem sie starteten, und laufen weiter.
     /// </summary>
     public void SetAdapters(IReadOnlyList<IHarnessAdapter> adapters)
     {
@@ -719,8 +723,13 @@ public sealed class SessionManager : IAsyncDisposable
             if (_harnesses is null || now - _harnessesAt >= HarnessCacheFor)
             {
                 // --version kostet je CLI bis zu einer Sekunde; nebeneinander statt nacheinander.
+                // Eine abgeschaltete CLI wird nicht gesucht und nicht gefragt (Vertrag 0008, Regel 14).
                 var infos = new HarnessInfo[_adapters.Count];
-                Parallel.For(0, _adapters.Count, i => infos[i] = _adapters[i].Detect());
+                var enabled = IsEnabled;
+                Parallel.For(
+                    0,
+                    _adapters.Count,
+                    i => infos[i] = enabled?.Invoke(_adapters[i].Id) == false ? HarnessInfo.Off : _adapters[i].Detect());
                 _harnesses = [.. _adapters.Select((adapter, i) => (adapter, infos[i]))];
                 _harnessesAt = now;
             }

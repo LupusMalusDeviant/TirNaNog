@@ -109,6 +109,7 @@ public sealed class Hub : IAsyncDisposable
             harnessStore = new SqliteHarnessStore(options.DataDir);
             var harnesses = new HarnessDirectory(harnessStore, adapters, sourceServices?.Host, options, log);
             var sessions = new SessionManager(options, ptyFactory, harnesses.Adapters, store, time, log, feedTransport);
+            sessions.IsEnabled = harnesses.IsEnabled;
             harnesses.AdaptersChanged = sessions.SetAdapters;
             harnesses.Detected = sessions.Harnesses;
             harnesses.Running = () => sessions.List(includeEnded: false);

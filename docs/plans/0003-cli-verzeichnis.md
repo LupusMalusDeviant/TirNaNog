@@ -36,7 +36,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
    `TIRNANOG_CLIS`), eigene Beschreibungen in der Ablage, `harness.describe`, `harness.forget`,
    `harness.changed`, `harness.removed`, die neuen Felder von `Harness`; `tirnanog cli ls`, `add`, `forget`.
    Am Probedienst mit einer erfundenen CLI prüfen: aufnehmen, Profil anlegen, Sitzung starten, vergessen.
-4. [Claude-prüfbar] Abschalten: `harness.setEnabled` mit allen Folgen aus Regel 14 (nicht suchen, nicht
+4. [erledigt] [Claude-prüfbar] Abschalten: `harness.setEnabled` mit allen Folgen aus Regel 14 (nicht suchen, nicht
    fragen, Profile nicht startbar, kein Ziel des Abgleichs, kein Feld im Kopf, Fortsetzen erst nach dem
    Anschalten); `tirnanog cli enable`, `disable`. Gilt auch für die vier eingebauten.
 

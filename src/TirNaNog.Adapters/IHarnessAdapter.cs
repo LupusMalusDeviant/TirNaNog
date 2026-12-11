@@ -94,7 +94,17 @@ public sealed record SourceBinding(
 
 /// <summary>Ergebnis von <see cref="IHarnessAdapter.Detect"/>.</summary>
 /// <param name="VersionChecked">false: der Adapter ist nicht gegen diese Hauptfassung geprüft.</param>
-public sealed record HarnessInfo(bool Installed, string? Version, string? Path, bool VersionChecked);
+public sealed record HarnessInfo(bool Installed, string? Version, string? Path, bool VersionChecked)
+{
+    /// <summary>
+    /// Was der Dienst über eine abgeschaltete CLI weiß (Vertrag 0008, Regel 14): nichts, denn er sucht sie
+    /// nicht und fragt sie nicht. Sie gilt deshalb überall als nicht installiert.
+    /// </summary>
+    public static HarnessInfo Off { get; } = new(Installed: false, Version: null, Path: null, VersionChecked: true) { Disabled = true };
+
+    /// <summary>true: die CLI ist im Hub abgeschaltet; <see cref="IHarnessAdapter.Detect"/> lief nicht.</summary>
+    public bool Disabled { get; init; }
+}
 
 /// <param name="SignalProgram">Voller Pfad von tirnanog.exe; sein Ordner steht vorn im PATH der Sitzung.</param>
 /// <param name="Source">Die Quelle des Profils; null: die CLI läuft mit ihrem eigenen Abo.</param>

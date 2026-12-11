@@ -363,6 +363,11 @@ public partial class MainWindow : Window
                 case Methods.UsageChanged when parameters.Deserialize(ProtocolJson.Default.UsageReport) is { } usage:
                     _usage.Apply(usage);
                     break;
+                case Methods.HarnessChanged or Methods.HarnessRemoved:
+                    // Eine CLI kam, ging oder wurde ab- oder angeschaltet: ihre Profile und ihr Feld im Kopf
+                    // ändern sich mit, und dafür gibt es keine eigene Mitteilung (Vertrag 0008, N29).
+                    _ = ReloadClisAsync();
+                    break;
                 case Methods.HubNotice when parameters.Deserialize(ProtocolJson.Default.HubNotice) is { } notice:
                     ShowNotice(notice.Text, canReconnect: false);
                     break;
@@ -457,6 +462,36 @@ public partial class MainWindow : Window
         }
 
         ShowUsage();
+    }
+
+    /// <summary>Holt CLIs, Profile und Verbrauch neu, nachdem der Dienst eine Änderung an einer CLI gemeldet hat.</summary>
+    private async Task ReloadClisAsync()
+    {
+        if (_client is not { } client)
+        {
+            return;
+        }
+
+        try
+        {
+            var harnesses = await client.ListHarnessesAsync(CancellationToken.None);
+            var profiles = await client.ListProfilesAsync(CancellationToken.None);
+            var reports = await client.ListUsageAsync(CancellationToken.None);
+            if (!ReferenceEquals(client, _client) || _closed)
+            {
+                return;
+            }
+
+            _harnesses = harnesses;
+            SyncView.Names(_harnesses.ToDictionary(harness => harness.Id, harness => harness.Name));
+            _profiles.Replace(profiles);
+            _usage.Replace(reports);
+            Drain();
+        }
+        catch (Exception e) when (e is IOException or RpcException)
+        {
+            // Die Verbindung ist weg oder der Dienst sagt nein; der Stand bleibt, wie er war.
+        }
     }
 
     // ---- Ansichten --------------------------------------------------------------------------------

@@ -164,6 +164,13 @@ public sealed class UsageManager
             return;
         }
 
+        // Eine abgeschaltete CLI hat keinen Verbrauch im Hub, auch wenn eine ihrer Sitzungen noch läuft
+        // und ihn meldet (Vertrag 0008, Regel 14).
+        if (_harnesses().Any(h => h.Adapter.Id == adapter.Id && h.Info.Disabled))
+        {
+            return;
+        }
+
         Accept(adapter, reading, _time.GetUtcNow());
         Publish();
     }

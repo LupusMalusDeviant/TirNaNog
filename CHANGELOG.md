@@ -138,6 +138,13 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Quellen im Netz (etwa Mammouth, Open WebUI) als Art „kompatibel". Die Verträge 0001 bis 0006 nennen die
   Änderung in ihrer Statuszeile. Dazu Plan 0003 mit den Schritten in vier Stufen und der Befund zu den
   Installationswegen (Nachträge N1 bis N5, zur Abnahme). Gebaut ist davon nichts.
+- Plan 0003, Schritt 4: eine CLI lässt sich im Hub ab- und wieder anschalten (`harness.setEnabled`,
+  `tirnanog cli enable <cli>` und `disable <cli>`; Vertrag 0008, Regel 14). Abgeschaltet wird sie nicht
+  gesucht und nicht gefragt, ihre Profile starten nicht und sagen warum, sie hat kein Feld im Kopf, ist kein
+  Ziel des Skill-Abgleichs und fehlt in der MCP-Übersicht. Laufende Sitzungen laufen weiter, beendete lassen
+  sich erst nach dem Anschalten fortsetzen. Auf der Platte ändert das nichts. Die Oberfläche liest CLIs,
+  Profile und Verbrauch neu, wenn der Dienst eine Änderung an einer CLI meldet. Vertrag 0008 bekommt die
+  Nachträge N28 bis N33 (zur Abnahme).
 - Plan 0003, Schritt 3: der Dienst führt ein Verzeichnis der CLIs. Er liest den Katalog neben dem Programm
   (`clis\<id>.json`, umlegbar mit `TIRNANOG_CLIS`) und hält eigene Beschreibungen in der Ablage;
   `harness.describe` nimmt eine auf, `harness.forget` nimmt sie wieder heraus, `harness.changed` und

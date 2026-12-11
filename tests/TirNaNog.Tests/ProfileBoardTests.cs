@@ -170,6 +170,33 @@ public sealed class ProfileBoardTests
     }
 
     [Fact]
+    public void A_disabled_cli_is_named_as_switched_off_and_not_as_missing()
+    {
+        // Eine abgeschaltete CLI meldet der Dienst als nicht installiert, weil er sie nicht sucht.
+        var off = Claude with { Installed = false, Version = null, Path = null, Enabled = false };
+
+        ProfileText.Cli(Own("x"), off).ShouldBe("Claude Code · abgeschaltet");
+        ProfileText.Cli(Own("x", harnessId: "generic"), Shell with { Enabled = false }).ShouldBe("PowerShell · abgeschaltet");
+        ProfileText.CliChoices([off, Agy]).ShouldBe(
+        [
+            new CliChoice("claude", "Claude Code", "abgeschaltet"),
+            new CliChoice("agy", "AGY", "nicht installiert"),
+        ]);
+    }
+
+    [Fact]
+    public void A_cli_with_an_invalid_description_is_no_choice_for_a_profile()
+    {
+        var broken = new Harness("kaputt", "Kaputte CLI", false, null, null, new(false, false, false))
+        {
+            Origin = HarnessOrigin.Catalog,
+            Problem = "launch.arguments: exec startet eine CLI ohne Terminal.",
+        };
+
+        ProfileText.CliChoices([Claude, broken]).Select(choice => choice.Id).ShouldBe(["claude"]);
+    }
+
+    [Fact]
     public void The_sentence_under_the_buttons_says_where_a_session_talks_to()
     {
         ProfileText.Why(BuiltIn("claude-abo", "Claude Code (Abo)", "claude"), null).ShouldStartWith("Läuft über dein Abo");

@@ -38,7 +38,7 @@ public sealed class ClisCommandTests
     [Fact]
     public void The_help_names_the_cli_commands()
     {
-        Cli.Usage.ShouldContain("tirnanog cli ls | add <datei> | forget <cli>");
+        Cli.Usage.ShouldContain("tirnanog cli ls | add <datei> | forget <cli> | enable <cli> | disable <cli>");
     }
 
     [Theory]
@@ -49,6 +49,10 @@ public sealed class ClisCommandTests
     [InlineData("cli", "add", "a.json", "b.json")]
     [InlineData("cli", "forget")]
     [InlineData("cli", "forget", "a", "b")]
+    [InlineData("cli", "enable")]
+    [InlineData("cli", "disable")]
+    [InlineData("cli", "enable", "a", "b")]
+    [InlineData("cli", "disable", "a", "b")]
     [InlineData("cli", "ls", "--unbekannt")]
     public async Task Wrong_calls_exit_with_usage_and_reach_no_service(params string[] args)
     {
@@ -189,6 +193,55 @@ public sealed class ClisCommandTests
         code.ShouldBe(ExitCode.Failed);
         output.ShouldBeEmpty();
         error.ShouldContain(expected);
+    }
+
+    [Fact]
+    public async Task Disable_and_enable_switch_a_cli_and_ls_shows_it()
+    {
+        await using var hub = new HubFixture();
+
+        var off = await CliRunner.RunAsync(CliRunner.HostFor(hub), "cli", "disable", "claude");
+        var (_, list, _) = await CliRunner.RunAsync(CliRunner.HostFor(hub), "cli", "ls");
+        var (_, profiles, _) = await CliRunner.RunAsync(CliRunner.HostFor(hub), "profile", "ls");
+        var on = await CliRunner.RunAsync(CliRunner.HostFor(hub), "cli", "enable", "claude");
+        var (_, after, _) = await CliRunner.RunAsync(CliRunner.HostFor(hub), "cli", "ls");
+
+        off.Code.ShouldBe(ExitCode.Ok);
+        off.Out.Trim().ShouldBe("claude  abgeschaltet; laufende Sitzungen laufen weiter, das Programm bleibt auf dem Rechner");
+        var row = Lines(list).Single(line => line.StartsWith("claude ", StringComparison.Ordinal));
+        row.Split(' ', StringSplitOptions.RemoveEmptyEntries).ShouldBe(["claude", "eingebaut", "nein", "-", "Claude", "Code"]);
+        Lines(profiles).Single(line => line.StartsWith("claude-abo ", StringComparison.Ordinal)).ShouldContain("abgeschaltet");
+        on.Code.ShouldBe(ExitCode.Ok);
+        on.Out.Trim().ShouldBe("claude  angeschaltet");
+        Lines(after).Single(line => line.StartsWith("claude ", StringComparison.Ordinal)).ShouldContain("2.1.340");
+    }
+
+    [Fact]
+    public async Task Disable_with_json_prints_the_cli_as_the_service_sees_it()
+    {
+        await using var hub = new HubFixture();
+
+        var (code, output, _) = await CliRunner.RunAsync(CliRunner.HostFor(hub), "cli", "disable", "claude", "--json");
+
+        code.ShouldBe(ExitCode.Ok);
+        using var harness = JsonDocument.Parse(output);
+        harness.RootElement.GetProperty("id").GetString().ShouldBe("claude");
+        harness.RootElement.GetProperty("enabled").GetBoolean().ShouldBeFalse();
+        harness.RootElement.GetProperty("installed").GetBoolean().ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("enable")]
+    [InlineData("disable")]
+    public async Task Switching_a_cli_the_hub_does_not_know_fails(string command)
+    {
+        await using var hub = new HubFixture();
+
+        var (code, output, error) = await CliRunner.RunAsync(CliRunner.HostFor(hub), "cli", command, "gibts-nicht");
+
+        code.ShouldBe(ExitCode.Failed);
+        output.ShouldBeEmpty();
+        error.ShouldContain("kennt der Hub nicht");
     }
 
     [Fact]

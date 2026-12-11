@@ -644,7 +644,7 @@ Beim Bau des Verzeichnisses im Dienst (2026-12-11) war an diesen Stellen etwas f
   Protokoll des Dienstes genannt. Fehlt der Ordner, ist der Katalog leer. Gelesen werden höchstens 200
   Dateien; eigene Beschreibungen nimmt der Dienst höchstens 100 auf.
 - **N21 Von den neuen Feldern von `Harness` gibt es erst vier:** `origin` (`builtin`, `catalog`, `own`),
-  `enabled` (bis Schritt 4 immer `true`), `homepage` und `problem`. `way`, `ways`, `latest` und
+  `enabled` (bis Schritt 4 immer `true`; seitdem siehe N28), `homepage` und `problem`. `way`, `ways`, `latest` und
   `latestCheckedAt` kommen mit der Verwaltung (Stufe B). Das weicht vom Wortlaut des Plans ab („die neuen
   Felder"): die vier fehlenden hätten heute keinen Inhalt.
 - **N22 Fehler beim Vergessen.** Läuft eine Sitzung der CLI: `-32017` mit Grund; der Hub beendet sie nicht.
@@ -694,3 +694,57 @@ bekommt die Prüfung aus N17 schon dort (`-32010`, Feld `model`).
   `clis` neben das Programm (Schritte 18 und 19). Abschalten (`enabled`) ist Schritt 4. Geprüft ist an der
   gebauten Befehlszeile aus `dotnet build`, nicht an der Native-AOT-Fassung in `dist\`; die ist seit
   `64e7e4b` nicht neu gebaut. Keine echte weitere Agent-CLI wurde beschrieben oder gestartet.
+
+## Nachträge aus dem Bau von Schritt 4 (Abschalten) – N28 bis N33, zur Abnahme
+
+Beim Bau von `harness.setEnabled` (2026-12-11) war an diesen Stellen etwas festzulegen, das Regel 14 offen
+lässt.
+
+- **N28 Was `Harness` über eine abgeschaltete CLI sagt.** `enabled: false`, und dazu immer
+  `installed: false` ohne Fassung und Pfad: der Dienst sucht sie nicht, also weiß er es nicht. Die
+  Befehlszeile zeigt unter FASSUNG einen Strich, die Oberfläche „abgeschaltet" statt „nicht installiert".
+- **N29 Keine eigene Mitteilung für die Folgen.** Nach `harness.changed` und `harness.removed` liest ein
+  Client Profile und Verbrauch neu; `profile.changed` und `usage.changed` kommen dafür nicht. Das gilt auch
+  für das Aufnehmen und Vergessen aus Schritt 3. Die Oberfläche tut das seit diesem Schritt.
+- **N30 Profile einer abgeschalteten CLI.** Das feste Profil einer eingebauten bleibt in der Liste und ist
+  nicht startbar, mit dem Grund „… ist im Hub abgeschaltet. Anschalten mit: tirnanog cli enable <id>". Das
+  feste Profil einer beschriebenen CLI steht abgeschaltet nicht in der Liste – wie bei „nicht installiert"
+  (N19), denn ob ihr Programm da ist, weiß der Dienst dann nicht. Eigene Profile bleiben, mit demselben
+  Grund. Ein Start und ein Fortsetzen mit einem dieser Profile ist der Fehler `-32003` mit diesem Grund.
+  „Abgeschaltet" geht jedem anderen Grund vor.
+- **N31 Was sich schalten lässt.** Jede Kennung, die der Hub kennt: die vier eingebauten, auch `generic`
+  (die Shell), jede beschriebene, auch eine mit ungültiger Beschreibung. Eine unbekannte Kennung ist der
+  Fehler `-32016` mit dem Feld `harnessId`. Auf den Stand zu schalten, der schon gilt, ist kein Fehler,
+  ändert nichts und meldet nichts.
+- **N32 Der Schalter und das Vergessen.** Der Schalter liegt je Kennung in der Ablage des Dienstes und
+  überlebt dessen Neustart. Wird eine eigene Beschreibung vergessen und bleibt kein Katalogeintrag, geht
+  der Schalter mit; eine später aufgenommene CLI derselben Kennung ist an. Bleibt ein Katalogeintrag, bleibt
+  er abgeschaltet.
+- **N33 Verbrauch einer laufenden Sitzung.** Läuft eine Sitzung einer abgeschalteten CLI weiter und meldet
+  über ihre Statuszeile, übernimmt der Dienst das nicht. Was vor dem Abschalten gelesen war, bleibt in der
+  Ablage und steht nach dem Anschalten mit seinem alten Zeitpunkt wieder da. `mcp.apply` und `mcp.remove`
+  für eine abgeschaltete CLI lehnt der Dienst mit dem Grund aus N30 ab.
+
+Außerdem gebaut, ohne dass der Vertrag etwas anderes sagt: im Dialog für ein Profil steht eine CLI mit
+ungültiger Beschreibung nicht mehr zur Wahl (seit Schritt 3 stand sie in `harness.list` und damit dort).
+
+### Nachweis zu Schritt 4
+
+- `scripts/verify.ps1` am 2026-12-11: 1771 Tests, 1771 bestanden, 0 fehlgeschlagen, 0 übersprungen. Davon
+  neu 24: `HarnessEnabledTests` (13 Fälle) am ganzen Dienst – abgeschaltet gelistet und gemeldet, nicht
+  gesucht und nicht gefragt (auch nach Ablauf der Minute, nach der der Dienst die CLIs neu liest), Neustart
+  des Dienstes, Profile mit Grund, beschriebene CLI ohne festes Profil, laufende Sitzung läuft weiter und
+  Fortsetzen erst nach dem Anschalten, kein Verbrauch, kein Leser im Skill-Abgleich, nicht in der
+  MCP-Übersicht, Schalten auf denselben Stand, unbekannte Kennung, die Shell, ungültige Beschreibung,
+  Vergessen, Protokoll –, dazu acht Fälle in `ClisCommandTests`, zwei in `ProfileBoardTests` und einer in
+  `UsageServiceTests` (Statuszeile einer abgeschalteten CLI).
+- **Am Probedienst** (eigener Datenordner, eigene Pipe; der Schalter steht nur in dessen Ablage): die
+  erfundene „Probe-CLI" und Claude Code abgeschaltet – `cli ls` zeigt beide mit „nein" und Strich, die
+  laufende Sitzung der Probe-CLI steht weiter in `ls`, `new` mit `probe-eigen` und mit `claude-abo` wird
+  mit dem Grund abgelehnt, `usage` und `mcp` nennen Claude Code nicht mehr; nach einem Neustart des Dienstes
+  sind beide weiter abgeschaltet; nach `cli enable` stehen Fassung und Profile wieder da.
+- **Am Fenster** (die Oberfläche am selben Probedienst, gelesen über UI Automation): das Feld von Codex im
+  Kopf verschwindet nach `cli disable codex` und kommt nach `cli enable codex` wieder.
+- **Nicht gebaut und nicht geprüft:** einen Schalter in der Oberfläche gibt es nicht, nur die Befehlszeile
+  (Ansicht „CLIs", Schritte 16 und 17). Am Fenster geprüft ist nur der Kopf, nicht die Ansicht „Profile".
+  Geprüft ist an den Fassungen aus `dotnet build`, nicht an `dist\`.

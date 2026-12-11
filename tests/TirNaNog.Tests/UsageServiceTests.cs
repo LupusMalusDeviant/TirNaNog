@@ -633,6 +633,27 @@ public sealed class UsageServiceTests
     }
 
     [Fact]
+    public async Task What_a_session_of_a_disabled_cli_hands_to_its_status_line_is_not_taken()
+    {
+        // Vertrag 0008, Regel 14: die Sitzung läuft weiter und meldet, aber die CLI hat im Hub keinen Verbrauch.
+        await using var hub = new HubFixture();
+        var client = await hub.ConnectAsync();
+        var session = await hub.CreateAsync(client, "claude-abo");
+        await client.SetHarnessEnabledAsync("claude", enabled: false, Cancel);
+
+        await ReportAsync(hub, client, session, StatusLine(hub, 10.4, 32));
+
+        (await client.ListUsageAsync(Cancel)).ShouldNotContain(r => r.HarnessId == "claude");
+        Announced(hub.Notifications).ShouldNotContain(r => r.HarnessId == "claude" && r.State == UsageState.Fresh);
+
+        // Nach dem Anschalten steht nichts da, was in der Zwischenzeit gemeldet wurde.
+        await client.SetHarnessEnabledAsync("claude", enabled: true, Cancel);
+        var claude = (await client.ListUsageAsync(Cancel)).Single(r => r.HarnessId == "claude");
+        claude.State.ShouldBe(UsageState.Unknown);
+        claude.Windows.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task The_same_numbers_again_are_not_announced_and_new_ones_are()
     {
         await using var hub = new HubFixture();

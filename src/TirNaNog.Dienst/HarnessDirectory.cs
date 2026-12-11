@@ -32,6 +32,7 @@ public sealed class HarnessDirectory
     private readonly HubLog _log;
     private readonly Dictionary<string, Entry> _catalog = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Entry> _own = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _disabled = new(StringComparer.Ordinal);
     private IReadOnlyList<IHarnessAdapter> _adapters;
 
     /// <param name="builtIn">Die Adapter im Code; ihre Kennungen kann keine Beschreibung tragen.</param>
@@ -49,7 +50,17 @@ public sealed class HarnessDirectory
             _own[id] = Read(text, HarnessOrigin.Own, id);
         }
 
+        _disabled.UnionWith(store.LoadDisabled());
         _adapters = Build();
+    }
+
+    /// <summary>Ob die CLI angeschaltet ist. Eine Kennung, die der Hub nicht kennt, ist nicht abgeschaltet.</summary>
+    public bool IsEnabled(string harnessId)
+    {
+        lock (_lock)
+        {
+            return !_disabled.Contains(harnessId);
+        }
     }
 
     /// <summary>Die Adapter, die jetzt gelten: erst die eingebauten, dann die beschriebenen nach Namen.</summary>
@@ -85,9 +96,11 @@ public sealed class HarnessDirectory
     {
         var detected = Detected?.Invoke() ?? [];
         List<Entry> described;
+        HashSet<string> disabled;
         lock (_lock)
         {
             described = Effective();
+            disabled = new HashSet<string>(_disabled, StringComparer.Ordinal);
         }
 
         var byId = described.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
@@ -105,6 +118,7 @@ public sealed class HarnessDirectory
             harnesses.Add(new Harness(adapter.Id, adapter.Name, info.Installed, info.Version, info.Path, adapter.Capabilities)
             {
                 Origin = entry?.Origin ?? HarnessOrigin.BuiltIn,
+                Enabled = !disabled.Contains(adapter.Id),
                 Homepage = entry?.Homepage,
             });
         }
@@ -115,6 +129,7 @@ public sealed class HarnessDirectory
             harnesses.Add(new Harness(entry.Id, entry.Name, Installed: false, Version: null, Path: null, Nothing)
             {
                 Origin = entry.Origin,
+                Enabled = !disabled.Contains(entry.Id),
                 Homepage = entry.Homepage,
                 Problem = entry.Problem ?? "Die CLI wird noch gelesen.",
             });
@@ -194,6 +209,12 @@ public sealed class HarnessDirectory
             _store.Delete(harnessId);
             _own.Remove(harnessId);
             catalog = _catalog.ContainsKey(harnessId);
+            if (!catalog && _disabled.Remove(harnessId))
+            {
+                // Mit der CLI geht auch, dass sie abgeschaltet war; eine später aufgenommene ist wieder an.
+                _store.SetDisabled(harnessId, disabled: false);
+            }
+
             adapters = _adapters = Build();
         }
 
@@ -207,6 +228,48 @@ public sealed class HarnessDirectory
         {
             OnRemoved?.Invoke(harnessId);
         }
+    }
+
+    /// <summary>
+    /// Schaltet eine CLI ab oder wieder an (<c>harness.setEnabled</c>, Regel 14). Auf der Platte ändert das
+    /// nichts, und laufende Sitzungen laufen weiter. Eine abgeschaltete CLI sucht und fragt der Dienst nicht
+    /// mehr; alles, was auf „installiert" schaut, sieht sie deshalb nicht: Verbrauch, Skill-Abgleich, MCP.
+    /// </summary>
+    public Harness SetEnabled(string harnessId, bool enabled)
+    {
+        IReadOnlyList<IHarnessAdapter> adapters;
+        bool changed;
+        lock (_lock)
+        {
+            if (!_own.ContainsKey(harnessId) && !_catalog.ContainsKey(harnessId) && _builtIn.All(adapter => adapter.Id != harnessId))
+            {
+                throw Invalid("harnessId", $"Eine CLI „{harnessId}“ kennt der Hub nicht.");
+            }
+
+            changed = enabled ? _disabled.Remove(harnessId) : _disabled.Add(harnessId);
+            if (changed)
+            {
+                _store.SetDisabled(harnessId, !enabled);
+            }
+
+            adapters = _adapters;
+        }
+
+        if (changed)
+        {
+            _log.Write($"harness.setEnabled: {harnessId} {(enabled ? "an" : "aus")}");
+
+            // Dieselben Adapter, aber der nächste Blick auf die CLIs liest sie neu.
+            AdaptersChanged?.Invoke(adapters);
+        }
+
+        var harness = List().First(h => h.Id == harnessId);
+        if (changed)
+        {
+            OnChanged?.Invoke(harness);
+        }
+
+        return harness;
     }
 
     /// <summary>Das Feld, das ein Grund aus der Prüfung vorn nennt („launch.arguments: …“); sonst das Ganze.</summary>

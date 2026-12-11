@@ -91,6 +91,12 @@ public sealed class HubClient : IAsyncDisposable
             Methods.HarnessForget, new HarnessIdParams(harnessId), ProtocolJson.Default.HarnessIdParams,
             ProtocolJson.Default.Empty, cancellationToken);
 
+    /// <summary>Schaltet eine CLI ab oder wieder an; auf der Platte ändert das nichts.</summary>
+    public Task<Harness> SetHarnessEnabledAsync(string harnessId, bool enabled, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.HarnessSetEnabled, new HarnessSetEnabledParams(harnessId, enabled), ProtocolJson.Default.HarnessSetEnabledParams,
+            ProtocolJson.Default.Harness, cancellationToken);
+
     public Task<IReadOnlyList<Profile>> ListProfilesAsync(CancellationToken cancellationToken) =>
         _connection.CallAsync(
             Methods.ProfileList, new Empty(), ProtocolJson.Default.Empty,

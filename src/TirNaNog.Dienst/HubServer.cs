@@ -317,6 +317,18 @@ public sealed class HubServer : IAsyncDisposable
                     return Done();
                 }
 
+            case Methods.HarnessSetEnabled:
+                {
+                    var toggle = RpcConnection.ReadParams(parameters, ProtocolJson.Default.HarnessSetEnabledParams);
+                    Require(toggle.HarnessId, "harnessId");
+
+                    // Nach dem Anschalten liest der Dienst die CLIs neu; das fragt jede nach ihrer Fassung.
+                    return Result(
+                        await Task.Run(() => _harnesses.SetEnabled(toggle.HarnessId, toggle.Enabled), CancellationToken.None)
+                            .ConfigureAwait(false),
+                        ProtocolJson.Default.Harness);
+                }
+
             case Methods.ProfileList:
                 // Ob ein Profil startbar ist, hängt am Stand seiner Quelle; der soll nicht veraltet sein.
                 await _sources.ListAsync(cancellationToken).ConfigureAwait(false);

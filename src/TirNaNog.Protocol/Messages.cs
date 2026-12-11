@@ -69,6 +69,7 @@ public static class Methods
     // Vertrag 0008
     public const string HarnessDescribe = "harness.describe";
     public const string HarnessForget = "harness.forget";
+    public const string HarnessSetEnabled = "harness.setEnabled";
     public const string HarnessChanged = "harness.changed";
     public const string HarnessRemoved = "harness.removed";
 
@@ -278,6 +279,9 @@ public sealed record HarnessDescribeParams(string Description);
 
 public sealed record HarnessIdParams(string HarnessId);
 
+/// <param name="Enabled">false: die CLI abschalten (Vertrag 0008, Regel 14). Auf der Platte ändert das nichts.</param>
+public sealed record HarnessSetEnabledParams(string HarnessId, bool Enabled);
+
 public sealed record HarnessRemovedNotice(string HarnessId);
 
 /// <summary>Fehlerdaten zu -32016: das Feld, das nicht taugt, und warum.</summary>
@@ -413,6 +417,7 @@ public sealed record RpcError(int Code, string Message)
 [JsonSerializable(typeof(Harness))]
 [JsonSerializable(typeof(HarnessDescribeParams))]
 [JsonSerializable(typeof(HarnessIdParams))]
+[JsonSerializable(typeof(HarnessSetEnabledParams))]
 [JsonSerializable(typeof(HarnessRemovedNotice))]
 [JsonSerializable(typeof(HarnessErrorData))]
 public sealed partial class ProtocolJson : JsonSerializerContext;

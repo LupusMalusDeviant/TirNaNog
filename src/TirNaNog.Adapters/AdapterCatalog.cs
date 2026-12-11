@@ -49,9 +49,14 @@ public static class AdapterCatalog
             HarnessId: adapter.Id,
             Billing: ProfileRules.BillingOf(local, hasSource: false, remoteModel: false, described),
             Startable: info.Installed,
-            Reason: info.Installed ? null : $"{adapter.Name} ist auf diesem Rechner nicht installiert.")
+            Reason: info.Installed ? null : Missing(adapter, info))
         {
             BuiltIn = true,
         };
     }
+
+    /// <summary>Warum sich mit dieser CLI nichts starten lässt: abgeschaltet oder nicht auf dem Rechner.</summary>
+    public static string Missing(IHarnessAdapter adapter, HarnessInfo info) => info.Disabled
+        ? $"{adapter.Name} ist im Hub abgeschaltet. Anschalten mit: tirnanog cli enable {adapter.Id}"
+        : $"{adapter.Name} ist auf diesem Rechner nicht installiert.";
 }

@@ -179,9 +179,10 @@ public static class ProfileText
             ? $"über {source.Name} ins Netz"
             : ProjectText.Billing(profile.Billing);
 
-    /// <summary>Name und Fassung der CLI; „nicht installiert", wenn sie fehlt.</summary>
+    /// <summary>Name und Fassung der CLI; „abgeschaltet" oder „nicht installiert", wenn sie fehlt.</summary>
     public static string Cli(Profile profile, Harness? harness) =>
         harness is null ? profile.HarnessId
+        : !harness.Enabled ? $"{harness.Name} · abgeschaltet"
         : Traits(harness.Id).Shell ? harness.Name
         : !harness.Installed ? $"{harness.Name} · nicht installiert"
         : string.IsNullOrWhiteSpace(harness.Version) ? harness.Name
@@ -383,13 +384,17 @@ public static class ProfileText
             RemoveBlock: removeBlock);
     }
 
-    /// <summary>Die CLIs für den Dialog, in der Reihenfolge des Dienstes.</summary>
+    /// <summary>
+    /// Die CLIs für den Dialog, in der Reihenfolge des Dienstes. Eine mit ungültiger Beschreibung steht nicht
+    /// darin: für sie lässt sich kein Profil anlegen.
+    /// </summary>
     public static IReadOnlyList<CliChoice> CliChoices(IEnumerable<Harness> harnesses) =>
     [
-        .. harnesses.Select(h => new CliChoice(
+        .. harnesses.Where(h => h.Problem is null).Select(h => new CliChoice(
             h.Id,
             h.Name,
-            Traits(h.Id).Shell ? "Terminal ohne CLI und ohne Modell"
+            !h.Enabled ? "abgeschaltet"
+            : Traits(h.Id).Shell ? "Terminal ohne CLI und ohne Modell"
             : !h.Installed ? "nicht installiert"
             : string.IsNullOrWhiteSpace(h.Version) ? "installiert"
             : h.Version)),

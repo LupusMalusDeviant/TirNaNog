@@ -412,7 +412,13 @@ public sealed class ProfileManager
 
         var shell = adapter.Id == AdapterCatalog.GenericId;
         var described = adapter is DescribedAdapter;
-        var missing = info.Installed ? null : $"{adapter.Name} ist auf diesem Rechner nicht installiert.";
+        var missing = info.Installed ? null : AdapterCatalog.Missing(adapter, info);
+        if (info.Disabled)
+        {
+            // Abgeschaltet geht allem anderen vor: was sonst noch fehlt, zeigt sich nach dem Anschalten.
+            return stored with { Startable = false, Reason = missing };
+        }
+
         if (stored.SourceId is null)
         {
             var reason = stored.Model is not null && adapter.ModelArguments(stored.Model) is null

@@ -6,8 +6,8 @@ namespace TirNaNog.Commands;
 
 /// <summary>
 /// Befehl cli: die CLIs zeigen, die der Hub kennt, die Beschreibung einer weiteren aufnehmen oder eine
-/// eigene wieder herausnehmen (Vertrag 0008, Teil A). Installiert und entfernt nichts. Schreibt nur in die
-/// übergebenen Writer, nie direkt auf die Console.
+/// eigene wieder herausnehmen (Vertrag 0008, Teil A), und eine CLI ab- oder anschalten (Regel 14).
+/// Installiert und entfernt nichts. Schreibt nur in die übergebenen Writer, nie direkt auf die Console.
 /// </summary>
 internal static class Clis
 {
@@ -41,11 +41,30 @@ internal static class Clis
                     error,
                     _ => output.WriteLine($"{harnessId}  vergessen; das Programm ist noch auf dem Rechner"));
 
+            case ["enable", var harnessId]:
+                return SetEnabled(harnessId, enabled: true, json, output, error);
+
+            case ["disable", var harnessId]:
+                return SetEnabled(harnessId, enabled: false, json, output, error);
+
             default:
-                error.WriteLine("cli: erwartet ls, add <datei> oder forget <cli>");
+                error.WriteLine("cli: erwartet ls, add <datei>, forget <cli>, enable <cli> oder disable <cli>");
                 return ExitCode.Usage;
         }
     }
+
+    /// <summary>Schaltet eine CLI ab oder an (Regel 14). Auf der Platte ändert das nichts.</summary>
+    private static ExitCode SetEnabled(string harnessId, bool enabled, bool json, TextWriter output, TextWriter error) =>
+        Remote.Call(
+            enabled ? "cli enable" : "cli disable",
+            Methods.HarnessSetEnabled,
+            RpcConnection.ToElement(new HarnessSetEnabledParams(harnessId, enabled), ProtocolJson.Default.HarnessSetEnabledParams),
+            json,
+            output,
+            error,
+            _ => output.WriteLine(enabled
+                ? $"{harnessId}  angeschaltet"
+                : $"{harnessId}  abgeschaltet; laufende Sitzungen laufen weiter, das Programm bleibt auf dem Rechner"));
 
     /// <summary>Liest die Datei und reicht ihren Inhalt dem Dienst; der prüft ihn und legt ihn ab.</summary>
     private static ExitCode Add(string file, bool json, TextWriter output, TextWriter error)
@@ -110,6 +129,11 @@ internal static class Clis
             if (problem.Length > 0)
             {
                 version = "ungültig";
+            }
+            else if (!enabled)
+            {
+                // Eine abgeschaltete CLI sucht der Dienst nicht; ob sie da ist, weiß er nicht.
+                version = "-";
             }
             else if (harness.TryGetProperty("installed", out var installed) && installed.ValueKind == JsonValueKind.True)
             {

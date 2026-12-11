@@ -42,9 +42,10 @@ internal static class Cli
         ("gates [<sitzung>] [--clear <gate>]",
             "zeigt, welche Hausregel in welcher Sitzung sperrt und warum; --clear nimmt eine Sperre aus der Anzeige, "
             + "am Gate ändert das nichts"),
-        ("cli ls | add <datei> | forget <cli>",
+        ("cli ls | add <datei> | forget <cli> | enable <cli> | disable <cli>",
             "zeigt alle CLIs, die der Hub kennt, mit Herkunft und Fassung; add nimmt die Beschreibung einer weiteren CLI "
-            + "aus einer Datei auf, forget nimmt eine eigene Beschreibung wieder heraus (das Programm bleibt)"),
+            + "aus einer Datei auf, forget nimmt eine eigene Beschreibung wieder heraus (das Programm bleibt); disable "
+            + "schaltet eine CLI im Hub ab, enable wieder an"),
         // <<< brokkr:usage
         ("--version", "Version"),
         ("--help", "diese Hilfe"),
