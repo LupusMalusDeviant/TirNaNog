@@ -152,6 +152,8 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 - Der Hinweis „braucht dich" nach der Abweisung eines Gates hielt nur bis zum nächsten Zustandswechsel der
   Sitzung, also wenige Sekunden. Er bleibt jetzt, bis die Sitzung angesehen wird (Vertrag 0007, Regel 6
   und N4).
+- Vorleseprogramme hörten an den Zeilen der Worktree-Tabelle den Namen des Typs statt Ordner, Zweig und
+  Stand; das Eingabefeld im Dialog „Projekt umbenennen" hatte keinen Namen.
 - `session.sendText` und `tirnanog send`: bei Codex blieb der Text im Eingabefeld stehen, statt abgeschickt
   zu werden. Codex puffert schnell getippten Text als Einfügen und liest ein Enter währenddessen und bis
   120 ms danach als Zeilenwechsel; für 4729 Zeichen dauert das 2,7 Sekunden. Der Codex-Adapter nennt jetzt

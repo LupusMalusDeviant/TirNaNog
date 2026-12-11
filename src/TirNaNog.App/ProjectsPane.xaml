@@ -95,7 +95,14 @@
                                 <TextBlock Grid.Column="4" Text="Sitzungen" Style="{StaticResource Muted}" FontSize="12" />
                             </Grid>
                         </Border>
-                        <ItemsControl x:Name="WorktreeList" Grid.Row="1" Focusable="False">
+                        <ItemsControl x:Name="WorktreeList" Grid.Row="1" Focusable="False"
+                                      AutomationProperties.Name="Worktrees des Projekts">
+                            <ItemsControl.ItemContainerStyle>
+                                <!-- Vorleseprogramme nennen die Zeile bei Ordner, Zweig und Stand, nicht beim Typnamen. -->
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,6">
