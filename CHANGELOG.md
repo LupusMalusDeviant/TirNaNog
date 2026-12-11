@@ -122,6 +122,9 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Befehl `tirnanog gates [<sitzung>] [--clear <gate>]` und Spalte `GATE` in `tirnanog ls`. Im Fenster steht
   die Sperre als Zeile an der Sitzung und als Abschnitt „Gate" im Kontext, mit Grund, Weg, Alter und
   „Erledigt"; der Kontext rollt, wenn er länger ist als das Fenster.
+- Stufe F, Schritte 28 und 29: die Git-Hooks und die Meldung an den Hub sind in Brokkr gebaut (Vertrag 0011
+  dort). Vertrag 0007 hält den Stand fest und klärt mit Nachtrag N14, dass `pre-commit` für `policy-guard`
+  ein `allow` meldet. Plan 0002 bekommt die Prüfliste für die Abnahme in Schritt 31.
 - Vertrag 0005 „Verbrauch" für Stufe D: woher der Hub je CLI den Stand des Abos nimmt, ohne selbst einen
   Anbieter zu fragen. Abgenommen am 2026-12-10, V1 bis V6 entschieden.
 

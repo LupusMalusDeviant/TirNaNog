@@ -134,10 +134,15 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 ### Stufe F – Hausregeln für alle CLIs
 
-28. [braucht Nutzer/Unreal/Hardware] Vertrag für die Git-Hooks in Brokkr abnehmen (eigene Aufgabe dort).
-    [Stand 2026-12-11: noch nicht geschrieben. Er entsteht im Repository von Brokkr und übernimmt von hier
-    B1 bis B5 aus Vertrag 0007 (wie ein Gate seine Entscheidung dem Hub meldet).]
-29. [Claude-prüfbar] Brokkr: `pre-commit` und `pre-push` mit denselben Prüfungen wie die heutigen Hooks.
+28. [erledigt] [braucht Nutzer/Unreal/Hardware] Vertrag für die Git-Hooks in Brokkr abnehmen (eigene
+    Aufgabe dort).
+    [Stand 2026-12-11: Vertrag 0011 „Git-Hooks" in Brokkr angenommen; sein Abschnitt 7 übernimmt B1 bis B5
+    aus Vertrag 0007.]
+29. [erledigt] [Claude-prüfbar] Brokkr: `pre-commit` und `pre-push` mit denselben Prüfungen wie die
+    heutigen Hooks.
+    [Stand 2026-12-11: in Brokkr gebaut und auf `main` (Merge-Commit `c24ac95`, CI dort grün). Wirksam erst
+    nach einem Release von Brokkr und `brokkr self-update`: installiert ist 0.2.0 ohne `githook`.
+    Nachtrag N14 zu B3 in Vertrag 0007 hat der Nutzer am 2026-12-11 abgenommen.]
 30. [Claude-prüfbar] Hub: Anzeige, welches Gate in welcher Sitzung sperrt.
     [Stand 2026-12-11: Vertrag 0007 „Gates" vom Nutzer abgenommen, G1 bis G5 jeweils a). Gebaut und mit
     Tests belegt: Kern (`GateRules`), Protokoll (`Session.gates`, `session.clearGate`), Dienst (Meldung
@@ -145,8 +150,9 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
     Spalte `GATE` in `ls`). Anzeige: der Nutzer hat Variante A gewählt; gebaut und am Fenster gegen einen
     Probedienst geprüft (Zeile in der Liste, Abschnitt „Gate" im Kontext, „Erledigt"). Die Nachträge N1
     bis N13 hat der Nutzer am 2026-12-11 abgenommen. Offen: die Meldung aus einem wirklichen Hook von
-    Brokkr (Schritt 29).]
+    Brokkr (Schritt 31).]
 31. [braucht Nutzer/Unreal/Hardware] Abnahme: ein Push aus Codex ohne Review-Markierung wird abgewiesen.
+    [Prüfliste: „Abnahme Stufe F (Schritt 31)" unten.]
 
 ## Risiken
 
@@ -406,3 +412,35 @@ Zu Schritt 26 gehört weiter, ebenfalls beim Nutzer:
 12. `dist\tirnanog.exe mcp --check`, dann `dist\tirnanog.exe mcp apply codex` (zeigt die Befehlszeile und
     fragt). In einer neuen Codex-Sitzung nachsehen, ob die Werkzeuge des Gateways da sind. Claude Code hat
     den Eintrag schon; steht er dort als „anders eingetragen", nennt der Hinweis den Grund.
+
+### Abnahme Stufe F (Schritt 31)
+
+Stand 2026-12-11. Der Hub ist gebaut (`dist\` aus Commit `1b840cf`, beide Programme signiert). Brokkr hat
+die Git-Hooks und die Meldung auf `main` (Merge-Commit `c24ac95`), aber noch kein Release: installiert ist
+`brokkr 0.2.0`, und das kennt `githook` nicht. Alles hier kann nur der Nutzer – Abo-Sitzungen startet nur
+er, und Hooks in einem echten Repository richtet Claude nicht ohne sein Wort ein.
+
+Vorbereiten:
+
+1. Brokkr veröffentlichen (dort: Signier-Secrets im Repository setzen, Release), dann `brokkr self-update`.
+   Erwartet: `brokkr help` nennt `githook` und `githooks`.
+2. In einem Repository zum Probieren `brokkr githooks install`. Erwartet: `brokkr githooks status` nennt
+   `pre-commit` und `pre-push` als eingerichtet.
+3. `dist\TirNaNog.App.exe` starten.
+
+Die Abnahme selbst:
+
+4. Im Hub eine Codex-Sitzung in diesem Repository starten, einen Commit ohne Review-Markierung anlegen
+   lassen und Codex pushen lassen. Erwartet: der Push wird abgewiesen, Codex zeigt den Text des
+   `codex-gate`.
+5. Im Hub nachsehen: an der Sitzung steht die Zeile „codex-gate · abgewiesen", im Kontext der Abschnitt
+   „Gate" mit Grund und „Git-Hook"; `dist\tirnanog.exe gates` nennt dieselbe Sperre.
+   Steht dort nichts, obwohl der Push abgewiesen wurde: Codex gibt `TIRNANOG_TOKEN` nicht an den Befehl
+   weiter oder die Sandbox erreicht den Dienst nicht (Vertrag 0007, „Nicht nachgewiesen"). Die Sperre gilt
+   trotzdem; das ist dann ein Befund für Vertrag 0002, kein Fehlschlag der Abnahme.
+6. Das Review über die Skill `codex-review` laufen lassen, dann denselben Push noch einmal. Erwartet: er
+   geht durch, und die Sperre verschwindet im Hub ohne „Erledigt".
+   Wird auch der geprüfte Commit abgewiesen: die Sandbox von Codex liest `~/.claude/codex-reviews/` nicht
+   (Brokkr Vertrag 0011, „Nicht nachgewiesen", Punkt 3).
+7. Dasselbe aus einer Claude-Code-Sitzung im Hub. Erwartet: dieselbe Zeile, Weg „Hook der CLI".
+8. Wer mag: aus OpenCode und AGY. Ob sie die Umgebung an Git-Hooks weitergeben, ist nicht geprüft.

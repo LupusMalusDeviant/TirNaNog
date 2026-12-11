@@ -1,7 +1,8 @@
 # Vertrag 0007 – Gates
 
 Status: **Abgenommen** · 2026-12-11 · G1 bis G5 entschieden, jeweils a) · Anzeige: Variante A gewählt (G6) ·
-Nachträge N1 bis N13 aus dem Bau abgenommen am 2026-12-11 · offen: der Vertrag in Brokkr
+Nachträge N1 bis N13 aus dem Bau abgenommen am 2026-12-11 · Brokkr: Vertrag 0011 dort angenommen und
+gebaut · Nachtrag N14 zu B3 abgenommen am 2026-12-11
 
 Deckt aus Stufe F des Plans 0002 den Schritt 30 (der Hub zeigt, welches Gate in welcher Sitzung sperrt) und
 legt fest, was der Hub dafür von Brokkr erwartet. Grundlage: ADR 0007 (Hausregeln gestaffelt) und Vertrag
@@ -132,7 +133,7 @@ Das gehört in den Vertrag in Brokkr und steht hier nur, damit beide Seiten dass
 - **B3 `allow` nur, wo es etwas aufhebt.** Ein Gate meldet `allow`, wenn es das geprüft hat, wofür es da
   ist, und durchlässt: `codex-gate` und `pre-push` bei einem Push oder Merge, `pre-commit` bei einem
   Commit, `verify-gate` am Ende einer Antwort mit Codeänderung. `policy-guard` läuft bei jedem
-  Werkzeugaufruf und meldet nie `allow`.
+  Werkzeugaufruf und meldet nie `allow`. (Gemeint ist der Hook der CLI; für `pre-commit` siehe N14.)
 - **B4 Der Grund** ist ein deutscher Satz in einer Zeile, ohne Zugangsdaten, höchstens 300 Zeichen. Die
   lange Anleitung („zuerst die Skill `codex-review` ausführen …") bleibt in der Antwort an die CLI.
 - **B5 Namen.** Git-Hooks melden unter dem Namen des Gates, das sie fahren (`codex-gate`, `verify-gate`,
@@ -242,8 +243,8 @@ Vertrag sagt. Der Nutzer hat N1 bis N13 am 2026-12-11 abgenommen, wie sie hier s
   0 übersprungen.
 - **G6 entschieden am 2026-12-11: Variante A** (Zeile in der Liste, Abschnitt „Gate" im Kontext). Gebaut
   am selben Tag; siehe „Die Anzeige" unten.
-- **Nicht geprüft:** eine Meldung aus einem wirklichen Hook von Brokkr – den gibt es noch nicht (Schritte
-  28 und 29) –, und die drei Punkte unter „Nicht nachgewiesen".
+- **Nicht geprüft:** eine Meldung aus einem wirklichen Hook von Brokkr (siehe „Stand in Brokkr" unten) und
+  die drei Punkte unter „Nicht nachgewiesen".
 
 ### Die Anzeige (Variante A) – Nachträge abgenommen am 2026-12-11
 
@@ -280,3 +281,49 @@ Nachweis am 2026-12-11, am Fenster gegen einen Probedienst (eigene Daten, eigene
 - **Nicht geprüft:** der Zähler im Fenstertitel und das Blinken in der Taskleiste nach einem `deny` (die
   gezeigte Sitzung gilt sofort als gesehen), und ein wirkliches Vorleseprogramm – geprüft sind die Namen,
   die UI Automation nennt.
+
+## Stand in Brokkr (2026-12-11)
+
+Die Schritte 28 und 29 sind in Brokkr gebaut: Vertrag 0011 „Git-Hooks" dort angenommen, auf `main` mit dem
+Merge-Commit `c24ac95`. Nachgesehen am 2026-12-11 im Repository von Brokkr: der Merge steht auf `main`, die
+Läufe `ci`, `security` und `sbom` zu diesem Commit sind grün (`gh run list --branch main`), und Abschnitt 7
+des Vertrags dort („Meldung an den Hub") deckt B1 bis B5:
+
+- gemeldet wird nur mit beiden Variablen, über `tirnanog signal --event gate`, JSON in einer Zeile mit
+  `gate`, `decision`, `reason`, `way`, `subject` – die Form, die `GateRules.Parse` annimmt;
+- erst die Entscheidung, dann die Meldung; höchstens zwei Sekunden für alle Meldungen eines Laufs;
+- Namen immer `codex-gate`, `verify-gate`, `policy-guard`, der Weg in `way`;
+- `reason` ein deutscher Satz bis 300 Zeichen, `subject` bis 120, beide ohne Befehlszeile und ohne Adresse
+  eines Ziels. Bei einem Push stehen der Name des Refs und ein kurzer SHA darin („Für <ref> (<sha9>) liegt
+  kein Codex-Review vor.", `git push <ziel> <ref>`). B4 verlangt „ohne Zugangsdaten"; ein Ref-Name ist
+  keine. Der Hub zeigt ihn nur in der eigenen Oberfläche und Befehlszeile und schreibt ihn in kein
+  Protokoll (Regel 7, N9).
+
+**Noch nicht wirksam:** auf diesem Rechner ist `brokkr 0.2.0` installiert, und das kennt `githook` nicht
+(`brokkr help` nennt es nicht). Die Meldungen gibt es erst nach einem Release von Brokkr und
+`brokkr self-update`; die Git-Hooks je Repository erst nach `brokkr githooks install` dort.
+
+### Nachtrag N14 zu B3 – abgenommen am 2026-12-11
+
+B3 sagt in einem Satz, `pre-commit` melde `allow` bei einem Commit, und im nächsten, `policy-guard` melde
+nie `allow`. Brokkr hat das für den eigenen Vertrag entschieden (dort E7) und so gebaut:
+
+- **N14** Der Satz „meldet nie `allow`" gilt für den Hook der CLI. `pre-commit` meldet für `policy-guard`
+  ein `allow`, wenn der Commit durchgeht und das Python-Verbot in diesem Repository gilt. Sonst bliebe
+  eine Abweisung wegen einer Python-Datei an der Sitzung stehen, auch nachdem die Datei entfernt ist.
+
+Folge im Hub, ohne Änderung am Code: es gibt je Gate einen Eintrag (Regel 3). Ein durchgegangener Commit
+nimmt deshalb auch eine Nachfrage weg, die `policy-guard` als Hook der CLI aus einem anderen Grund gemeldet
+hat (etwa eine Regeldatei). Die Nachfrage ist zu dem Zeitpunkt in der CLI längst beantwortet; die Anzeige
+ist dann eher zu leer als zu voll.
+
+### Was aus Brokkr zu „Nicht nachgewiesen" dazukommt
+
+Brokkr nennt für die Abnahme in Schritt 31 zwei weitere offene Punkte, beide unter Codex:
+
+- ob ein Befehl in der Sandbox `~/.claude/codex-reviews/` lesen kann und `brokkr` findet – sonst weist
+  `pre-push` auch einen geprüften Commit ab;
+- ob die Skill `codex-review` aus einer Codex-Sitzung die Markierung schreiben kann.
+
+Und eine Grenze: `gh pr merge` aus Codex, OpenCode oder AGY hält kein Git-Hook auf, weil der Merge bei
+GitHub läuft. Gesperrt ist er nur in Claude Code.
