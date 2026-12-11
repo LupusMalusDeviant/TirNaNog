@@ -62,7 +62,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 ### Stufe C – Quellen im Netz
 
-12. [Claude-prüfbar] Befund vor dem Bau: wie Claude Code, Codex und OpenCode auf eine Quelle mit Grundpfad
+12. [erledigt] [Claude-prüfbar] Befund vor dem Bau: wie Claude Code, Codex und OpenCode auf eine Quelle mit Grundpfad
     und Schlüssel zeigen – nimmt die CLI den Namen einer Variable, oder braucht sie den Wert unter eigenem
     Namen (Regel 23)? An Hilfetexten und Dokumentation, ohne Modell. Ergebnis als Nachtrag zur Abnahme.
 13. [braucht Nutzer/Unreal/Hardware] Den Nachtrag zur Bindung abnehmen.
@@ -102,6 +102,10 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
   Lauf in Schritt 11. Scheitert es, braucht Regel 9 eine Änderung, und die geht zuerst in den Vertrag.
 - **Die Muster hängen an Fassungen.** Belegt sind `npm` 11.12.1 und `winget` 1.30.320. Ändert ein
   Paketverwalter einen Schalter, scheitert der Befehl sichtbar im Terminal; der Hub tut nichts von selbst.
+- **Die Bindung hängt an Fassungen.** Der Befund zu Schritt 12 (2026-12-11, Vertrag 0008) gilt für Claude
+  Code 2.1.345, Codex 0.177.1 und OpenCode 2.2.5. Codex nennt `-c` im Hilfetext „Deprecated", und OpenCode
+  führt die Form der Konfiguration, die der Hub schreibt, im Schema als veraltet; beide lesen sie noch.
+  Fällt eines weg, scheitert der Start sichtbar, und die Bindung braucht einen neuen Nachtrag.
 - **Der Schlüssel.** Regel 23 erlaubt, einen Wert für eine Sitzung im Speicher umzusetzen. Jede Stelle, an
   der er in einen Text geraten könnte (Protokoll, Fehlermeldung, Aufzeichnung, Startdatei), braucht ihren
   Test, bevor Stufe C als gebaut gilt.
@@ -116,7 +120,8 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 ## Prüfliste für den Nutzer
 
 1. **Nachträge N1 bis N5** in Vertrag 0008 abnehmen (Schritt 6). Erledigt am 2026-12-11. Zur Abnahme
-   stehen dort jetzt N6 bis N57 aus dem Bau der Schritte 1 bis 4 und 7 bis 10.
+   stehen dort jetzt N6 bis N57 aus dem Bau der Schritte 1 bis 4 und 7 bis 10 und N58 bis N63 aus dem
+   Befund zur Bindung (Schritt 13).
 2. **Katalog:** sagen, welche CLIs hinein sollen (Schritt 18).
 3. **Ansicht „CLIs":** aus zwei Varianten wählen (Schritt 16).
 4. **Verwaltung wirklich ausführen** (Schritt 11), mit einer CLI aus dem Katalog, die du haben willst:

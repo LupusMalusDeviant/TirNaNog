@@ -2,7 +2,8 @@
 
 Status: **Abgenommen** · 2026-12-11 · V1 bis V7 entschieden, jeweils a) · die Nachträge N1 bis N5 aus dem
 Befund zu Teil B abgenommen am 2026-12-11 · offen: V8 (die Anzeige, an zwei Varianten) und die Nachträge
-N6 bis N57 aus dem Bau der Schritte 1 bis 4 und 7 bis 10 (zur Abnahme, unten)
+N6 bis N57 aus dem Bau der Schritte 1 bis 4 und 7 bis 10 sowie N58 bis N63 aus dem Befund zu Teil C
+(zur Abnahme, unten)
 
 Der Nutzer will jede Coding-CLI frei führen können: weitere CLIs über den Hub installieren, deaktivieren,
 aktualisieren und löschen, und sie mit beliebigen Modell-Quellen verbinden (genannt: Ollama, Open WebUI,
@@ -403,7 +404,9 @@ Tests und Architekturtests, die dazukommen:
   Regel 19, Regel 13 ergänzt durch Regel 20, Regel 19 dort (Abrechnung) ergänzt durch die Regeln 6 und 22,
   Regel 20 dort eingeschränkt durch Regel 21, Regel 21 dort ergänzt durch Regel 23. „Keine Zugangsdaten in
   Profilen oder Quellen" bleibt: gespeichert wird nur ein Name. Offener Punkt 2 (Quellen mit Zugangsschutz)
-  ist damit beantwortet, offener Punkt 4 (weitere CLIs) durch Teil A.
+  ist damit beantwortet, offener Punkt 4 (weitere CLIs) durch Teil A. Die Bindungen B2, B4 und B5 gelten
+  für Quellen der Art `compatible` mit den Nachträgen N58, N60 und N61; N59 ergänzt B2 um eine
+  Modell-Variable, auch für Quellen auf diesem Rechner (alle zur Abnahme).
 - **0005:** für eine abgeschaltete CLI liest der Dienst keinen Verbrauch und zeigt kein Feld.
 - **0006:** Ziele des Skill-Abgleichs sind auch beschriebene CLIs (Regel 4); abgeschaltete CLIs sind keine
   Ziele und fehlen in der MCP-Übersicht.
@@ -984,3 +987,107 @@ Terminal und enden mit Code 0. Regel 9 braucht dafür keine Änderung. Die Ausga
   echter Lauf (Schritt 11, beim Nutzer). Ebenso ein langer Lauf mit Fortschrittsanzeige.
 - **Bekannt:** die Oberfläche zeigt bei einer Verwaltungssitzung noch einen leeren Profilnamen (in der
   Liste und im Feld „Profil"); das gehört zur Ansicht „CLIs".
+
+## Befund zu Teil C (Schritt 12: Bindung mit Grundpfad und Schlüssel) – N58 bis N63, zur Abnahme
+
+Erhoben am 2026-12-11 an Claude Code 2.1.345, Codex 0.177.1 und OpenCode 2.2.5. Vier Arten von Belegen:
+
+- **Hilfetexte** (`--help`) der drei CLIs.
+- **Dokumentation der Anbieter**, gelesen am selben Tag: zu Claude Code die Seiten zum Gateway (Übersicht,
+  Einrichtung, Protokoll) und zu den Umgebungsvariablen; zu Codex die Seiten zur Konfiguration (Referenz,
+  Fortgeschrittenes) und zu den Befehlen; zu OpenCode die Seiten zu Konfiguration, Anbietern und
+  Befehlszeile sowie das Schema der Konfiguration. Lange Seiten wurden zum Teil nur als Zusammenfassung
+  gelesen; wo ein Punkt daran hängt, steht er unten unter „Nicht nachgewiesen".
+- **Die Programmdateien**, nach Namen durchsucht (kommt ein Name darin vor, welche Meldung steht daneben).
+- **Zwei Proben mit Auskunftsbefehlen** in verlegten Ordnern (`XDG_*` und `CODEX_HOME` im Arbeitsordner der
+  Probe, gestartet aus einem leeren Ordner): `opencode debug config --standalone`,
+  `opencode models --standalone` und `codex debug models`, je mit einer erfundenen Quelle, die es nicht
+  gibt (`http://127.0.0.1:9/v1`, bei Codex auch `https://quelle.example/api/v1`), und einer Probe-Variable
+  mit einem Probewert.
+
+Keine CLI lief mit einem Modell, keine wirkliche Quelle wurde angesprochen, kein Schlüssel wurde gesetzt
+oder gelesen, nichts wurde installiert. Die Einstellungen und die Anmeldung des Nutzers wurden nicht gelesen;
+nach den Proben lief kein Prozess mehr, den sie gestartet hatten.
+
+**Die Antwort auf die Frage aus Regel 23:**
+
+| CLI | Spricht | Adresse mit Grundpfad | Schlüssel | Belegt an |
+|---|---|---|---|---|
+| Claude Code | nur `anthropic` | `ANTHROPIC_BASE_URL`; `/v1/messages` hängt Claude Code selbst an | **Wert unter eigenem Namen:** `ANTHROPIC_AUTH_TOKEN` (geht als `Authorization: Bearer`). Eine Variable, die einen Namen nimmt, nennt die Dokumentation nicht | Dokumentation; alle Namen stehen in der Programmdatei |
+| Codex | nur `openai-responses` | `base_url` des eigenen Anbieters, der Grundpfad gehört hinein | **Name:** `env_key` nennt die Variable | Dokumentation, Hilfetext, Probe |
+| OpenCode | heute `openai-chat` | `options.baseURL` des eigenen Anbieters, der Grundpfad gehört hinein | **Name:** `{env:NAME}` als Wert von `options.apiKey` | Dokumentation, Probe |
+
+Im Einzelnen:
+
+- **Claude Code.** Ein Gateway muss laut Dokumentation das Format „Anthropic Messages" anbieten (oder die
+  Formate von Bedrock und Vertex); ein OpenAI-Format nennt sie nicht. `ANTHROPIC_API_KEY` ginge als
+  `x-api-key`, fragt im Terminal aber einmal nach und ist eine Schlüsselvariable des Abo-Schutzes: sie
+  bleibt gesperrt. Es gäbe einen Weg ohne Wert im Dienst – die Einstellung `apiKeyHelper`, ein Befehl, der
+  den Schlüssel ausgibt und alle fünf Minuten neu läuft; er ist nicht vorgeschlagen (N58). Die
+  Dokumentation sagt außerdem: solange eine solche Variable gesetzt ist, gelten die Grenzen des Abos
+  nicht, und abgerechnet wird beim Inhaber des Schlüssels – das ist Regel 22.
+- **Codex.** `wire_api='chat'` lehnt 0.177.1 ab („`wire_api = "chat"` is no longer supported", Exit-Code 1);
+  damit ist bestätigt, was Regel 25 sagt. Mit `env_key` und einem Grundpfad in `base_url` lief der
+  Auskunftsbefehl durch (Exit-Code 0), auch wenn die genannte Variable nicht gesetzt war; für diesen Fall
+  kennt die Programmdatei die Meldung „Missing environment variable". Ein unbekanntes Feld hinter `-c`
+  lehnt Codex immer ab (Exit-Code 1), ebenso einen Anbieter namens `openai` („reserved built-in provider
+  IDs"); `tirnanog` ist frei.
+- **OpenCode.** In der Konfiguration aus `OPENCODE_CONFIG_CONTENT` wird `{env:NAME}` ersetzt: an einem
+  Feld, das OpenCode offen anzeigt, stand der Probewert, bei nicht gesetzter Variable nichts. Den
+  Schlüssel selbst zeigt `debug config` als `***`. Die Form, die der Hub heute schreibt (`provider`, `npm`,
+  `options`, `enabled_providers`), nimmt 2.2.5 an und übersetzt sie in seine neue (`providers`, `package`,
+  `settings`, `policies`); `models` nannte danach nur `tirnanog/<modell>`. Ohne die Beschränkung standen
+  zwölf weitere Modelle eines anderen Anbieters in der Liste – sie bleibt nötig.
+
+**Nachträge:**
+
+- **N58 Claude Code an einer Quelle der Art `compatible`** (nur `anthropic`): wie B2 aus Vertrag 0004,
+  mit zwei Unterschieden. Die Adresse ist Endpunkt und Grundpfad **ohne** das `/v1` am Ende; der Grundpfad
+  muss deshalb auf `/v1` enden, sonst bindet Claude Code nicht, mit Grund. Und hat die Quelle eine
+  Schlüsselvariable, bekommt `ANTHROPIC_AUTH_TOKEN` für diese Sitzung deren Wert (Regel 23, zweiter Fall);
+  ohne Schlüsselvariable bleibt der Platzhalter aus B2. `apiKeyHelper` benutzt der Hub nicht: der Befehl
+  liefe über die Shell des Nutzers, und wie er sich neben einer Abo-Anmeldung verhält, ist nicht belegt.
+- **N59 Eine Modell-Variable mehr** (ändert B2 aus Vertrag 0004, gilt auch für Quellen auf diesem
+  Rechner): zu den Variablen, die der Adapter auf das gewählte Modell setzt, kommt
+  `CLAUDE_CODE_AUTO_MODE_MODEL` (laut Dokumentation ab 2.1.302). Ohne sie ginge für die Prüfung im
+  Auto-Modus eine Claude-Kennung an die Quelle.
+- **N60 Codex an einer Quelle der Art `compatible`** (nur `openai-responses`): wie B4, der eigene Anbieter
+  über `-c model_providers.tirnanog.…` mit `base_url` aus Endpunkt und Grundpfad, `wire_api='responses'`
+  und, wenn die Quelle eine Schlüsselvariable hat, `env_key='<Name>'`. Der Dienst liest den Wert nicht;
+  die Variable bleibt in der Umgebung der Sitzung.
+- **N61 OpenCode an einer Quelle der Art `compatible`** (nur `openai-chat`): wie B5, in derselben Form wie
+  heute, mit `options.baseURL` aus Endpunkt und Grundpfad und, wenn die Quelle eine Schlüsselvariable hat,
+  `options.apiKey` mit dem Wert `{env:<Name>}`. Der Dienst liest den Wert nicht; in der Konfiguration, die
+  er der Sitzung mitgibt, steht nur der Name.
+- **N62 Der Wert geht nie durch einen Adapter.** Ein Adapter nennt in seiner Bindung höchstens „diese
+  Variable bekommt den Wert der Schlüsselvariable der Quelle" (Claude Code: `ANTHROPIC_AUTH_TOKEN`;
+  beschriebene CLIs: wo `{key}` steht). Den Wert liest erst der Dienst, unmittelbar beim Start, und setzt
+  ihn nur in die Umgebung des gestarteten Prozesses. Bei Codex und OpenCode liest er ihn gar nicht und
+  prüft nur, dass die Variable gesetzt ist (Regel 23).
+- **N63 Nicht jetzt: OpenCode in den anderen Sprachen.** Die Dokumentation von OpenCode nennt auch Pakete
+  für `openai-responses` und für das Anthropic-Format. Der Adapter bleibt bei `openai-chat`; mehr wäre ein
+  eigener Nachtrag mit eigenem Beleg.
+
+**Bekannt:**
+
+- **`-c` trägt bei Codex den Vermerk „Deprecated"** („Override a legacy configuration key"). 0.177.1 liest
+  es noch (Probe); die Dokumentation nennt den Vermerk nicht. B4 und N60 hängen daran. Der Ersatz wäre eine
+  Datei `<name>.config.toml` im Ordner von Codex (`--profile`), also eine Datei des Hubs in den
+  Einstellungen des Nutzers; das ist nicht vorgeschlagen.
+- **Die Form der OpenCode-Konfiguration ist im Schema als veraltet markiert** (`provider`,
+  `enabled_providers`). 2.2.5 übersetzt sie (Probe). Fällt sie weg, braucht B5 die neue Form.
+- **Anthropic unterstützt laut Dokumentation nicht, Claude Code über ein Gateway an fremde Modelle zu
+  leiten.** Das ist eine Aussage zur Unterstützung, keine Sperre; sie gilt auch für B2.
+
+**Nicht nachgewiesen:**
+
+- Eine Sitzung an einer Quelle im Netz, mit oder ohne Schlüssel: das zeigt Schritt 15, beim Nutzer.
+- Ob Claude Code eine Adresse mit Pfad davor annimmt (Grundpfad `/api/v1` statt `/v1`); die Dokumentation
+  sagt dazu nichts.
+- Was Codex mit `env_key` wirklich schickt (die Dokumentation nennt den Kopf nicht) und dass es an einem
+  eigenen Anbieter die Anmeldung des Abos nicht mitschickt (laut Zusammenfassung der Referenz ist
+  `requires_openai_auth` in der Vorgabe aus).
+- Ob Mammouth oder Open WebUI eine Sprache anbieten, die Claude Code oder Codex brauchen; nach Regel 25
+  geht dort heute nur OpenCode.
+- `OPENCODE_CONFIG_CONTENT` steht in keiner der gelesenen Seiten; belegt ist es an der Programmdatei und
+  an der Probe.

@@ -141,6 +141,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 - Plan 0003, Schritt 10: am Probedienst belegt, dass `npm` (ein Skript) und `winget` (ein App-Alias) im
   Pseudo-Terminal des Dienstes laufen wie in einer Konsole – als Verwaltungssitzung liefen nur
   `npm --version` und `winget --version`. Der Befund steht in Vertrag 0008.
+- Plan 0003, Schritt 12: Befund, wie Claude Code, Codex und OpenCode auf eine Quelle mit Grundpfad und
+  Schlüssel zeigen. Codex und OpenCode nehmen den Namen der Variable, Claude Code braucht den Wert unter
+  `ANTHROPIC_AUTH_TOKEN`; Codex spricht nur noch `openai-responses`. Vertrag 0008 bekommt dazu die
+  Nachträge N58 bis N63 (zur Abnahme). Gebaut ist davon nichts.
 - Korrektur zu Schritt 8: eine beendete Verwaltungssitzung behält, was in ihrem Terminal stand (Vertrag
   0008, Regel 13). `session.attach` an eine solche Sitzung liefert die Ausgabe und schließt den Kanal, und
   die Oberfläche zeigt sie. Die Ausgabe liegt im Speicher des Dienstes, bis die Sitzung entfernt wird oder
