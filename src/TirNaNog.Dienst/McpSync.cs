@@ -109,7 +109,11 @@ public sealed class McpSync
     /// <c>command</c> zeigt. Steht der Eintrag schon, geschieht nichts.
     /// </summary>
     /// <param name="replace">Ein Eintrag gleichen Namens mit anderer Adresse darf ersetzt werden.</param>
-    public McpReport Apply(string harnessId, bool replace)
+    /// <param name="shown">
+    /// Die Befehlszeile, die der Bericht gezeigt und der Nutzer freigegeben hat. Zwischen Anzeige und Freigabe
+    /// kann ein anderer Client den Eintrag neu festlegen; dann liefe hier etwas, das niemand gesehen hat.
+    /// </param>
+    public McpReport Apply(string harnessId, bool replace, IReadOnlyList<string>? shown)
     {
         McpReport report;
         lock (_gate)
@@ -129,6 +133,19 @@ public sealed class McpSync
             var state = Read(harness, target);
             if (state != McpState.Present)
             {
+                IReadOnlyList<string> line = [binding.Program, .. add.Arguments];
+                if (shown is null || shown.Count == 0)
+                {
+                    throw Invalid("command", "Die Freigabe nennt die Befehlszeile nicht, die der Bericht gezeigt hat.");
+                }
+
+                if (!MaintenanceRules.SameCommand(shown, line))
+                {
+                    throw Stale(
+                        $"Der Eintrag ist nicht mehr der gezeigte: der Hub würde jetzt „{McpRules.Line(line)}“ ausführen, "
+                        + "freigegeben wurde etwas anderes. Nichts wurde ausgeführt; lass dir den Stand neu zeigen.");
+                }
+
                 if (state == McpState.Differs && !replace)
                 {
                     throw Invalid(
@@ -166,7 +183,9 @@ public sealed class McpSync
     }
 
     /// <summary>Entfernt den eigenen Eintrag über den Befehl der CLI (Regel 20). Fremde Einträge bleiben.</summary>
-    public McpReport Remove(string harnessId)
+    /// <param name="shownName">Der Name des Eintrags, den die Rückfrage gezeigt hat; ohne ihn wird nichts entfernt.</param>
+    /// <param name="shownUrl">Seine Adresse aus dem gezeigten Bericht.</param>
+    public McpReport Remove(string harnessId, string? shownName, string? shownUrl)
     {
         McpReport report;
         lock (_gate)
@@ -178,6 +197,14 @@ public sealed class McpSync
             if (binding.Remove(target.Name) is not { } remove)
             {
                 throw Invalid("harnessId", binding.RemoveByHand(target.Name) ?? $"{name} hat keinen Befehl zum Entfernen.");
+            }
+
+            var confirmed = shownName is not null || shownUrl is not null;
+            if (confirmed && (shownName != target.Name || shownUrl is null || !McpRules.SameAddress(shownUrl, target.Url)))
+            {
+                throw Stale(
+                    $"Der Eintrag ist nicht mehr der gezeigte: festgelegt ist jetzt „{target.Name}“ mit der Adresse {target.Url}. "
+                    + "Nichts wurde entfernt; lass dir den Stand neu zeigen.");
             }
 
             var state = Read(harness, target);
@@ -195,6 +222,15 @@ public sealed class McpSync
 
             if (state == McpState.Present)
             {
+                // Ohne den gezeigten Eintrag hat niemand dieser Entfernung zugestimmt: so ruft ein Client, der
+                // den Stand eben noch nicht lesen konnte oder einen fremden Eintrag sah.
+                if (!confirmed)
+                {
+                    throw Stale(
+                        $"Der Eintrag „{target.Name}“ steht in {name}. Entfernt wird er erst nach der Rückfrage; "
+                        + "lass dir den Stand neu zeigen.");
+                }
+
                 Run(harness, remove);
                 var after = Read(harness, target);
                 _log.Write($"mcp.remove: {harnessId} {Label(after)}");
@@ -221,6 +257,9 @@ public sealed class McpSync
         ErrorCodes.SyncInvalid,
         reason,
         JsonSerializer.SerializeToElement(new SyncErrorData(field, reason), ProtocolJson.Default.SyncErrorData));
+
+    /// <summary>Was die Freigabe nennt, ist nicht mehr das, was der Dienst jetzt täte (-32013).</summary>
+    private static RpcException Stale(string reason) => new(ErrorCodes.PlanStale, reason);
 
     private McpTarget Target() => _store.Target() ?? throw Invalid("target", NoTarget);
 

@@ -37,6 +37,20 @@ public sealed class McpSyncTests
 
     private static McpEntry Entry(McpReport report, string harnessId) => report.Entries.Single(entry => entry.HarnessId == harnessId);
 
+    /// <summary>
+    /// Die Freigabe, wie ein Client sie gibt: mit der Befehlszeile, die der Bericht für diese CLI zeigt. Der
+    /// Bericht kommt aus <c>mcp.get</c>, das keine CLI fragt; so zählen die Tests nur die Befehle der Freigabe.
+    /// </summary>
+    private static async Task<McpReport> ApplyAsync(HubClient client, string harnessId, bool replace)
+    {
+        var shown = (await client.McpAsync(Cancel)).Entries.FirstOrDefault(entry => entry.HarnessId == harnessId)?.Command;
+        return await client.ApplyMcpAsync(harnessId, shown, replace, Cancel);
+    }
+
+    /// <summary>Das Entfernen, wie ein Client es nach der Rückfrage ruft: mit dem Eintrag, den der Bericht nennt.</summary>
+    private static async Task<McpReport> RemoveAsync(HubClient client, string harnessId) =>
+        await client.RemoveMcpAsync(harnessId, (await client.McpAsync(Cancel)).Target, Cancel);
+
     private static async Task<RpcException> FailsAsync(Func<Task> call) => await Should.ThrowAsync<RpcException>(call);
 
     private static string? Field(RpcException error) =>
@@ -397,7 +411,7 @@ public sealed class McpSyncTests
         machine.Entries["codex"]["dritter"] = null;
         var shown = Entry(await client.CheckMcpAsync("codex", Cancel), "codex").Command.ShouldNotBeNull();
 
-        var report = await client.ApplyMcpAsync("codex", replace: false, Cancel);
+        var report = await ApplyAsync(client, "codex", replace: false);
 
         machine.Changes().ShouldBe([string.Join(' ', shown.Skip(1))]);
         Entry(report, "codex").State.ShouldBe(McpState.Present);
@@ -413,7 +427,7 @@ public sealed class McpSyncTests
         await using var _hub = hub;
         machine.Entries["claude"]["mcpmcp"] = Url;
 
-        var report = await client.ApplyMcpAsync("claude", replace: false, Cancel);
+        var report = await ApplyAsync(client, "claude", replace: false);
 
         machine.Changes().ShouldBeEmpty();
         Entry(report, "claude").State.ShouldBe(McpState.Present);
@@ -425,7 +439,7 @@ public sealed class McpSyncTests
         var (machine, hub, client) = await OpenAsync(Plain);
         await using var _hub = hub;
 
-        await client.ApplyMcpAsync("claude", replace: false, Cancel);
+        await ApplyAsync(client, "claude", replace: false);
 
         machine.Ran("codex").ShouldBeEmpty();
         machine.Ran("agy").ShouldBeEmpty();
@@ -440,14 +454,14 @@ public sealed class McpSyncTests
         await using var _hub = hub;
         machine.Entries["codex"]["mcpmcp"] = Elsewhere;
 
-        var error = await FailsAsync(() => client.ApplyMcpAsync("codex", replace: false, Cancel));
+        var error = await FailsAsync(() => ApplyAsync(client, "codex", replace: false));
 
         error.Code.ShouldBe(ErrorCodes.SyncInvalid);
         Field(error).ShouldBe("replace");
         machine.Changes().ShouldBeEmpty();
         machine.Entries["codex"]["mcpmcp"].ShouldBe(Elsewhere);
 
-        var report = await client.ApplyMcpAsync("codex", replace: true, Cancel);
+        var report = await ApplyAsync(client, "codex", replace: true);
 
         machine.Changes().ShouldBe([$"mcp add mcpmcp --url {Url}"]);
         Entry(report, "codex").State.ShouldBe(McpState.Present);
@@ -461,7 +475,7 @@ public sealed class McpSyncTests
         machine.Entries["claude"]["mcpmcp"] = Elsewhere;
         machine.Entries["claude"]["zweiter"] = Elsewhere;
 
-        var report = await client.ApplyMcpAsync("claude", replace: true, Cancel);
+        var report = await ApplyAsync(client, "claude", replace: true);
 
         machine.Changes().ShouldBe(["mcp remove mcpmcp --scope user", $"mcp add --transport http --scope user mcpmcp {Url}"]);
         Entry(report, "claude").State.ShouldBe(McpState.Present);
@@ -474,7 +488,7 @@ public sealed class McpSyncTests
         var (machine, hub, client) = await OpenAsync(WithVariable);
         await using var _hub = hub;
 
-        var error = await FailsAsync(() => client.ApplyMcpAsync("agy", replace: true, Cancel));
+        var error = await FailsAsync(() => ApplyAsync(client, "agy", replace: true));
 
         error.Code.ShouldBe(ErrorCodes.SyncInvalid);
         Field(error).ShouldBe("harnessId");
@@ -488,11 +502,11 @@ public sealed class McpSyncTests
         var (machine, hub, client) = await OpenAsync(Plain);
         await using var _hub = hub;
 
-        var error = await FailsAsync(() => client.ApplyMcpAsync("opencode", replace: false, Cancel));
+        var error = await FailsAsync(() => ApplyAsync(client, "opencode", replace: false));
         Field(error).ShouldBe("replace");
         machine.Changes().ShouldBeEmpty();
 
-        var report = await client.ApplyMcpAsync("opencode", replace: true, Cancel);
+        var report = await ApplyAsync(client, "opencode", replace: true);
 
         machine.Changes().ShouldBe([$"mcp add --global mcpmcp --url {Url}"]);
         Entry(report, "opencode").State.ShouldBe(McpState.Unknown);
@@ -505,7 +519,7 @@ public sealed class McpSyncTests
         await using var _hub = hub;
         machine.Dead.Add("codex");
 
-        var error = await FailsAsync(() => client.ApplyMcpAsync("codex", replace: false, Cancel));
+        var error = await FailsAsync(() => ApplyAsync(client, "codex", replace: false));
 
         error.Code.ShouldBe(ErrorCodes.SyncFailed);
         error.Message.ShouldContain("15 Sekunden");
@@ -518,7 +532,7 @@ public sealed class McpSyncTests
         await using var _hub = hub;
         machine.Deaf.Add("codex");
 
-        var error = await FailsAsync(() => client.ApplyMcpAsync("codex", replace: false, Cancel));
+        var error = await FailsAsync(() => ApplyAsync(client, "codex", replace: false));
 
         error.Code.ShouldBe(ErrorCodes.SyncFailed);
         error.Message.ShouldContain("steht danach nicht da");
@@ -534,7 +548,7 @@ public sealed class McpSyncTests
         var (machine, hub, client) = await OpenAsync(Plain);
         await using var _hub = hub;
 
-        var error = await FailsAsync(() => client.ApplyMcpAsync(harnessId, replace: true, Cancel));
+        var error = await FailsAsync(() => ApplyAsync(client, harnessId, replace: true));
 
         error.Code.ShouldBe(ErrorCodes.SyncInvalid);
         Field(error).ShouldBe("harnessId");
@@ -548,8 +562,8 @@ public sealed class McpSyncTests
         var (machine, hub, client) = await OpenAsync();
         await using var _hub = hub;
 
-        Field(await FailsAsync(() => client.ApplyMcpAsync("codex", replace: false, Cancel))).ShouldBe("target");
-        Field(await FailsAsync(() => client.RemoveMcpAsync("codex", Cancel))).ShouldBe("target");
+        Field(await FailsAsync(() => ApplyAsync(client, "codex", replace: false))).ShouldBe("target");
+        Field(await FailsAsync(() => RemoveAsync(client, "codex"))).ShouldBe("target");
         machine.Changes().ShouldBeEmpty();
     }
 
@@ -563,7 +577,7 @@ public sealed class McpSyncTests
         machine.Entries["claude"]["mcpmcp"] = Url;
         machine.Entries["claude"]["zweiter"] = Elsewhere;
 
-        var report = await client.RemoveMcpAsync("claude", Cancel);
+        var report = await RemoveAsync(client, "claude");
 
         machine.Changes().ShouldBe(["mcp remove mcpmcp --scope user"]);
         Entry(report, "claude").State.ShouldBe(McpState.Absent);
@@ -577,7 +591,7 @@ public sealed class McpSyncTests
         var (machine, hub, client) = await OpenAsync(Plain);
         await using var _hub = hub;
 
-        var report = await client.RemoveMcpAsync("codex", Cancel);
+        var report = await RemoveAsync(client, "codex");
 
         machine.Changes().ShouldBeEmpty();
         Entry(report, "codex").State.ShouldBe(McpState.Absent);
@@ -590,7 +604,7 @@ public sealed class McpSyncTests
         await using var _hub = hub;
         machine.Entries["codex"]["mcpmcp"] = Elsewhere;
 
-        var error = await FailsAsync(() => client.RemoveMcpAsync("codex", Cancel));
+        var error = await FailsAsync(() => RemoveAsync(client, "codex"));
 
         error.Code.ShouldBe(ErrorCodes.SyncInvalid);
         error.Message.ShouldContain("andere Adresse");
@@ -604,7 +618,7 @@ public sealed class McpSyncTests
         await using var _hub = hub;
         machine.Garbled.Add("codex");
 
-        var error = await FailsAsync(() => client.RemoveMcpAsync("codex", Cancel));
+        var error = await FailsAsync(() => RemoveAsync(client, "codex"));
 
         error.Code.ShouldBe(ErrorCodes.SyncInvalid);
         machine.Changes().ShouldBeEmpty();
@@ -616,7 +630,7 @@ public sealed class McpSyncTests
         var (machine, hub, client) = await OpenAsync(Plain);
         await using var _hub = hub;
 
-        var error = await FailsAsync(() => client.RemoveMcpAsync("opencode", Cancel));
+        var error = await FailsAsync(() => RemoveAsync(client, "opencode"));
 
         error.Code.ShouldBe(ErrorCodes.SyncInvalid);
         Field(error).ShouldBe("harnessId");
@@ -632,9 +646,124 @@ public sealed class McpSyncTests
         machine.Entries["codex"]["mcpmcp"] = Url;
         machine.Deaf.Add("codex");
 
-        var error = await FailsAsync(() => client.RemoveMcpAsync("codex", Cancel));
+        var error = await FailsAsync(() => RemoveAsync(client, "codex"));
 
         error.Code.ShouldBe(ErrorCodes.SyncFailed);
         error.Message.ShouldContain("steht danach noch da");
+    }
+
+    // ---- Die Freigabe gilt dem Gezeigten (Befund 10 des Reviews) ------------------------------------
+
+    [Fact]
+    public async Task A_target_set_after_the_command_was_shown_makes_the_release_stale_and_runs_nothing()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        var shown = Entry(await client.CheckMcpAsync("codex", Cancel), "codex").Command.ShouldNotBeNull();
+        var other = await hub.ConnectAsync();
+        await other.SetMcpAsync(new McpTarget("mcpmcp", Elsewhere), Cancel);
+
+        var error = await FailsAsync(() => client.ApplyMcpAsync("codex", shown, replace: false, Cancel));
+
+        error.Code.ShouldBe(ErrorCodes.PlanStale);
+        error.Message.ShouldContain(Elsewhere);
+        machine.Changes().ShouldBeEmpty();
+        machine.Entries["codex"].ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_release_that_names_no_command_runs_nothing(bool empty)
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+
+        var error = await FailsAsync(() => client.ApplyMcpAsync("codex", empty ? [] : null, replace: true, Cancel));
+
+        error.Code.ShouldBe(ErrorCodes.SyncInvalid);
+        Field(error).ShouldBe("command");
+        machine.Changes().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_release_for_another_command_than_the_hub_would_run_is_stale_even_with_replace()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["codex"]["mcpmcp"] = Elsewhere;
+
+        var error = await FailsAsync(
+            () => client.ApplyMcpAsync("codex", ["codex", "mcp", "add", "mcpmcp", "--url", Elsewhere], replace: true, Cancel));
+
+        error.Code.ShouldBe(ErrorCodes.PlanStale);
+        machine.Changes().ShouldBeEmpty();
+        machine.Entries["codex"]["mcpmcp"].ShouldBe(Elsewhere);
+    }
+
+    [Fact]
+    public async Task Removing_an_entry_other_than_the_one_shown_is_stale_and_runs_nothing()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["codex"]["mcpmcp"] = Url;
+        machine.Entries["codex"]["anderer"] = Elsewhere;
+        var shown = (await client.CheckMcpAsync("codex", Cancel)).Target.ShouldNotBeNull();
+        var other = await hub.ConnectAsync();
+        await other.SetMcpAsync(new McpTarget("anderer", Elsewhere), Cancel);
+
+        var error = await FailsAsync(() => client.RemoveMcpAsync("codex", shown, Cancel));
+
+        error.Code.ShouldBe(ErrorCodes.PlanStale);
+        error.Message.ShouldContain("anderer");
+        machine.Changes().ShouldBeEmpty();
+        machine.Entries["codex"].Keys.ShouldBe(["mcpmcp", "anderer"], ignoreOrder: true);
+    }
+
+    [Theory]
+    [InlineData("mcpmcp", null)]
+    [InlineData(null, Url)]
+    [InlineData("mcpmcp", Elsewhere)]
+    public async Task Removing_needs_name_and_address_of_the_entry_shown(string? name, string? url)
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["codex"]["mcpmcp"] = Url;
+
+        var error = await FailsAsync(() => client.CallAsync(
+            Methods.McpRemove,
+            RpcConnection.ToElement(new McpRemoveParams("codex", name, url), ProtocolJson.Default.McpRemoveParams),
+            Cancel));
+
+        error.Code.ShouldBe(ErrorCodes.PlanStale);
+        machine.Changes().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_present_entry_is_not_removed_by_a_call_that_names_no_entry()
+    {
+        // So ruft ein Client, der den Stand eben nicht lesen konnte: er hat nach nichts gefragt.
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["codex"]["mcpmcp"] = Url;
+
+        var error = await FailsAsync(() => client.RemoveMcpAsync("codex", shown: null, Cancel));
+
+        error.Code.ShouldBe(ErrorCodes.PlanStale);
+        error.Message.ShouldContain("erst nach der Rückfrage");
+        machine.Changes().ShouldBeEmpty();
+        machine.Entries["codex"].Keys.ShouldBe(["mcpmcp"]);
+    }
+
+    [Fact]
+    public async Task An_address_written_differently_is_still_the_entry_shown()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["codex"]["mcpmcp"] = Url;
+
+        await client.RemoveMcpAsync("codex", new McpTarget("mcpmcp", "https://GATEWAY.example/mcp/"), Cancel);
+
+        machine.Changes().ShouldBe(["mcp remove mcpmcp"]);
     }
 }

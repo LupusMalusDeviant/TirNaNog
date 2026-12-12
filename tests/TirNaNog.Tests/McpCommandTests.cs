@@ -393,4 +393,87 @@ public sealed partial class McpCommandTests
         byHandError.ShouldContain("opencode.json");
         machine.Changes().ShouldBeEmpty();
     }
+
+    // ---- Die Freigabe gilt dem Gezeigten (Befund 10 des Reviews) ------------------------------------
+
+    /// <summary>Eine Tastatur, an der zwischen Frage und Antwort etwas geschieht.</summary>
+    private sealed class Meanwhile(string typed, Action before) : TextReader
+    {
+        public override string? ReadLine()
+        {
+            before();
+            return typed;
+        }
+    }
+
+    [Fact]
+    public async Task A_target_another_client_sets_while_apply_asks_is_not_applied()
+    {
+        var (machine, hub) = await OpenSetAsync();
+        await using var _hub = hub;
+        var other = await hub.ConnectAsync();
+        var host = CliRunner.HostFor(hub) with
+        {
+            Input = new Meanwhile(
+                "j", () => other.SetMcpAsync(new McpTarget("mcpmcp", Elsewhere), TestContext.Current.CancellationToken).GetAwaiter().GetResult()),
+            InputRedirected = false,
+        };
+
+        var (code, output, error) = await CliRunner.RunAsync(host, "mcp", "apply", "codex");
+
+        output.ShouldContain($"Befehl: codex mcp add mcpmcp --url {Url}");
+        code.ShouldBe(ExitCode.Failed);
+        error.ShouldContain("nicht mehr der gezeigte");
+        machine.Changes().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task An_entry_another_client_sets_while_remove_asks_is_not_removed()
+    {
+        var (machine, hub) = await OpenSetAsync();
+        await using var _hub = hub;
+        machine.Entries["codex"]["mcpmcp"] = Url;
+        machine.Entries["codex"]["anderer"] = Elsewhere;
+        var other = await hub.ConnectAsync();
+        var host = CliRunner.HostFor(hub) with
+        {
+            Input = new Meanwhile(
+                "j", () => other.SetMcpAsync(new McpTarget("anderer", Elsewhere), TestContext.Current.CancellationToken).GetAwaiter().GetResult()),
+            InputRedirected = false,
+        };
+
+        var (code, output, error) = await CliRunner.RunAsync(host, "mcp", "remove", "codex");
+
+        output.ShouldContain("Eintrag „mcpmcp“ in codex");
+        code.ShouldBe(ExitCode.Failed);
+        error.ShouldContain("nicht mehr der gezeigte");
+        machine.Changes().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Remove_never_runs_without_a_question_when_the_state_becomes_readable_in_between()
+    {
+        // Beim ersten Lesen ist der Stand nicht zu deuten, der Befehl fragt deshalb nicht; beim zweiten, im
+        // Dienst, steht der Eintrag da. Entfernt wird trotzdem nichts.
+        var (machine, hub) = await OpenSetAsync();
+        await using var _hub = hub;
+        machine.Entries["codex"]["mcpmcp"] = Url;
+        machine.Garbled.Add("codex");
+        var answer = machine.Host.OnQuery!;
+        machine.Host.OnQuery = (path, arguments) =>
+        {
+            answer(path, arguments);
+            if (arguments.StartsWith("mcp ", StringComparison.Ordinal))
+            {
+                machine.Garbled.Remove("codex");
+            }
+        };
+
+        var (code, _, error) = await CliRunner.RunAsync(Keyboard(hub, "j"), "mcp", "remove", "codex");
+
+        code.ShouldBe(ExitCode.Failed);
+        error.ShouldContain("erst nach der Rückfrage");
+        machine.Changes().ShouldBeEmpty();
+        machine.Entries["codex"].Keys.ShouldBe(["mcpmcp"]);
+    }
 }

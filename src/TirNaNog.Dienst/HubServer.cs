@@ -627,7 +627,7 @@ public sealed class HubServer : IAsyncDisposable
 
                     // Ohne das Abbruchzeichen: ein begonnener Befehl läuft zu Ende, auch wenn der Client geht.
                     return Result(
-                        await Task.Run(() => _mcp.Apply(apply.HarnessId, apply.Replace == true), CancellationToken.None)
+                        await Task.Run(() => _mcp.Apply(apply.HarnessId, apply.Replace == true, apply.Command), CancellationToken.None)
                             .ConfigureAwait(false),
                         ProtocolJson.Default.McpReport);
                 }
@@ -637,7 +637,8 @@ public sealed class HubServer : IAsyncDisposable
                     var remove = RpcConnection.ReadParams(parameters, ProtocolJson.Default.McpRemoveParams);
                     Require(remove.HarnessId, "harnessId");
                     return Result(
-                        await Task.Run(() => _mcp.Remove(remove.HarnessId), CancellationToken.None).ConfigureAwait(false),
+                        await Task.Run(() => _mcp.Remove(remove.HarnessId, remove.Name, remove.Url), CancellationToken.None)
+                            .ConfigureAwait(false),
                         ProtocolJson.Default.McpReport);
                 }
 

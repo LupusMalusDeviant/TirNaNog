@@ -335,15 +335,20 @@ public sealed class HubClient : IAsyncDisposable
         _connection.CallAsync(
             Methods.McpSet, target, ProtocolJson.Default.McpTarget, ProtocolJson.Default.McpReport, cancellationToken);
 
-    /// <summary>Die Freigabe für eine CLI: der Dienst führt die Befehlszeile aus, die der Bericht gezeigt hat.</summary>
-    public Task<McpReport> ApplyMcpAsync(string harnessId, bool replace, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// Die Freigabe für eine CLI: der Dienst führt die Befehlszeile aus, die der Bericht gezeigt hat, und nur sie.
+    /// </summary>
+    /// <param name="command">Die Befehlszeile aus <see cref="McpEntry.Command"/>, wie die Rückfrage sie gezeigt hat.</param>
+    public Task<McpReport> ApplyMcpAsync(
+        string harnessId, IReadOnlyList<string>? command, bool replace, CancellationToken cancellationToken) =>
         _connection.CallAsync(
-            Methods.McpApply, new McpApplyParams(harnessId, replace ? true : null), ProtocolJson.Default.McpApplyParams,
+            Methods.McpApply, new McpApplyParams(harnessId, replace ? true : null, command), ProtocolJson.Default.McpApplyParams,
             ProtocolJson.Default.McpReport, cancellationToken);
 
-    public Task<McpReport> RemoveMcpAsync(string harnessId, CancellationToken cancellationToken) =>
+    /// <param name="shown">Der Eintrag, den die Rückfrage gezeigt hat; ohne ihn entfernt der Dienst nichts.</param>
+    public Task<McpReport> RemoveMcpAsync(string harnessId, McpTarget? shown, CancellationToken cancellationToken) =>
         _connection.CallAsync(
-            Methods.McpRemove, new McpRemoveParams(harnessId), ProtocolJson.Default.McpRemoveParams,
+            Methods.McpRemove, new McpRemoveParams(harnessId, shown?.Name, shown?.Url), ProtocolJson.Default.McpRemoveParams,
             ProtocolJson.Default.McpReport, cancellationToken);
 
     public Task<ModelSource> StartSourceAsync(string sourceId, CancellationToken cancellationToken) =>

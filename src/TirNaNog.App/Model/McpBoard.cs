@@ -28,7 +28,16 @@ public sealed record McpLine(
 
 /// <summary>Eine Rückfrage vor einem Befehl an eine CLI und der Aufruf, der bei Ja folgt (Vertrag 0006, Regeln 19 und 20).</summary>
 /// <param name="Remove">true: <c>mcp.remove</c>; false: <c>mcp.apply</c> mit <paramref name="Replace"/>.</param>
-public sealed record McpAsk(string Title, string Text, string HarnessId, bool Replace, bool Remove);
+/// <param name="Command">Die Befehlszeile, die <paramref name="Text"/> zeigt; der Aufruf nennt sie, und der Dienst führt nur sie aus.</param>
+/// <param name="Entry">Der Eintrag, den <paramref name="Text"/> zum Entfernen nennt; der Aufruf nennt ihn ebenso.</param>
+public sealed record McpAsk(
+    string Title,
+    string Text,
+    string HarnessId,
+    bool Replace,
+    bool Remove,
+    IReadOnlyList<string>? Command = null,
+    McpTarget? Entry = null);
 
 /// <summary>
 /// Was die Ansicht „Abgleich" vom MCP-Eintrag zeigt: je CLI Stand, andere Einträge, Hinweis und die Befehlszeile,
@@ -110,7 +119,8 @@ public sealed class McpBoard
             + "Der Hub führt genau diese Zeile aus, ohne Terminal und ohne den Token zu kennen. Andere Einträge bleiben.",
             harnessId,
             Replace: entry.State is McpState.Differs or McpState.Unknown,
-            Remove: false);
+            Remove: false,
+            Command: command);
     }
 
     /// <summary>Die Rückfrage vor dem Entfernen; null, wenn der Eintrag dort nicht steht.</summary>
@@ -128,7 +138,8 @@ public sealed class McpBoard
             + "Der Hub ruft dafür den eigenen Befehl der CLI. Andere Einträge bleiben.",
             harnessId,
             Replace: false,
-            Remove: true);
+            Remove: true,
+            Entry: target);
     }
 
     private McpLine Line(McpEntry entry) => new(

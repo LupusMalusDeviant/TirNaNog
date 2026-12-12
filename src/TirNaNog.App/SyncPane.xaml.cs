@@ -471,7 +471,7 @@ public partial class SyncPane : UserControl
 
         if (Confirm(ask))
         {
-            await RunMcpAsync(client => client.ApplyMcpAsync(ask.HarnessId, ask.Replace, CancellationToken.None));
+            await RunMcpAsync(client => client.ApplyMcpAsync(ask.HarnessId, ask.Command, ask.Replace, CancellationToken.None));
         }
     }
 
@@ -479,7 +479,7 @@ public partial class SyncPane : UserControl
     {
         if ((sender as FrameworkElement)?.DataContext is McpRow row && _mcp.AskRemove(row.HarnessId) is { } ask && Confirm(ask))
         {
-            _ = RunMcpAsync(client => client.RemoveMcpAsync(ask.HarnessId, CancellationToken.None));
+            _ = RunMcpAsync(client => client.RemoveMcpAsync(ask.HarnessId, ask.Entry, CancellationToken.None));
         }
     }
 

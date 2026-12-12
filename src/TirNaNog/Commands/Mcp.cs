@@ -190,7 +190,10 @@ internal static class Mcp
         return Remote.Call(
             "mcp apply",
             Methods.McpApply,
-            RpcConnection.ToElement(new McpApplyParams(harnessId, replace ? true : null), ProtocolJson.Default.McpApplyParams),
+            // Mit der gezeigten Befehlszeile: legt ein anderer Client den Eintrag dazwischen neu fest, führt der
+            // Dienst nichts aus.
+            RpcConnection.ToElement(
+                new McpApplyParams(harnessId, replace ? true : null, command), ProtocolJson.Default.McpApplyParams),
             json,
             output,
             error,
@@ -231,7 +234,10 @@ internal static class Mcp
             return ExitCode.Ok;
         }
 
-        // Was sich nicht entfernen lässt (anderer Eintrag, nicht lesbar, kein Befehl), sagt der Dienst; ohne Rückfrage.
+        // Was sich nicht entfernen lässt (anderer Eintrag, nicht lesbar, kein Befehl), sagt der Dienst; ohne
+        // Rückfrage. Der Aufruf nennt dann keinen Eintrag, und ohne den entfernt der Dienst nichts, auch wenn
+        // der Stand inzwischen ein anderer ist.
+        McpTarget? asked = null;
         if (entry.State == McpState.Present)
         {
             if (!json)
@@ -243,12 +249,14 @@ internal static class Mcp
             {
                 return Cli.Host.InputRedirected ? ExitCode.Failed : ExitCode.Ok;
             }
+
+            asked = shown!.Target;
         }
 
         return Remote.Call(
             "mcp remove",
             Methods.McpRemove,
-            RpcConnection.ToElement(new McpRemoveParams(harnessId), ProtocolJson.Default.McpRemoveParams),
+            RpcConnection.ToElement(new McpRemoveParams(harnessId, asked?.Name, asked?.Url), ProtocolJson.Default.McpRemoveParams),
             json,
             output,
             error,

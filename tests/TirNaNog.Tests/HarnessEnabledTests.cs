@@ -219,7 +219,7 @@ public sealed class HarnessEnabledTests
         var skills = await client.SkillsStatusAsync(Cancel);
         skills.Readers.ShouldNotContain(r => r.HarnessId == "beispiel" || r.HarnessId == "claude");
         (await client.McpAsync(Cancel)).Entries.Select(e => e.HarnessId).ShouldBe(["generic", "signal"]);
-        var failure = await FailsAsync(() => client.ApplyMcpAsync("claude", replace: false, Cancel));
+        var failure = await FailsAsync(() => client.ApplyMcpAsync("claude", command: null, replace: false, Cancel));
         failure.Message.ShouldContain("abgeschaltet");
     }
 

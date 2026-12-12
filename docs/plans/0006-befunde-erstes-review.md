@@ -61,10 +61,18 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
    am Leerzeichen), und eine Zeile über der Grenze von `cmd.exe` (8.191 Zeichen) startet nichts.
    Offen für den Nutzer: Profile von Codex und OpenCode mit einem Anführungszeichen in den Argumenten
    starten damit nicht mehr; ob das so bleiben soll, gehört zur Abnahme des Nachtrags.
-3. [Claude-prüfbar] **Befund 10 – die MCP-Rückfrage ist nicht an das gezeigte Ziel gebunden** (mittel).
+3. [erledigt] [Claude-prüfbar] **Befund 10 – die MCP-Rückfrage ist nicht an das gezeigte Ziel gebunden** (mittel).
    `src/TirNaNog/Commands/Mcp.cs`, `src/TirNaNog.Dienst/McpSync.cs`. Der Aufruf schickt nur die CLI und
    den Schalter „ersetzen"; ein anderer Client kann das Ziel dazwischen ändern. Außerdem laut Review:
    `remove` ruft auch ohne Rückfrage auf, wenn der Stand unbekannt ist. Vertrag 0006.
+   *Ergebnis (2026-12-12):* der Befund stimmt, in beiden Teilen. Nachgestellt: nach einem `mcp.set` eines
+   zweiten Clients führte die Freigabe die Zeile mit der fremden Adresse aus, und `mcp remove` entfernte
+   einen Eintrag, nach dem es nie gefragt hatte, sobald der Dienst den Stand lesen konnte. `mcp.apply` nennt
+   jetzt die gezeigte Befehlszeile, `mcp.remove` den gezeigten Eintrag; der Dienst führt nur aus, was dazu
+   passt, und antwortet sonst mit `-32013`. Ohne gezeigten Eintrag entfernt er nichts. Regeln, Probe und
+   Tests stehen in den Nachträgen N30 bis N33 vom 2026-12-12 in Vertrag 0006.
+   Offen für den Nutzer: die Protokollfassung steigt damit auf 2 (N33) – ein noch laufender Dienst des
+   alten Baus muss einmal beendet werden; ob das so gewollt ist, gehört zur Abnahme der Nachträge.
 4. [Claude-prüfbar] **Befund 8 – Quelle und Schlüssel werden nicht in einem Zug gelöscht** (mittel).
    `src/TirNaNog.Dienst/SourceManager.cs`, `src/TirNaNog.Dienst/SecretManager.cs`. Ein Abbruch dazwischen
    ließe einen Schlüssel ohne Quelle zurück; eine spätere Quelle mit derselben Kennung bekäme ihn.

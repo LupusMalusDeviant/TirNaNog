@@ -323,6 +323,14 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   nichts mehr aus, was hinter `&` oder `|` steht, und ersetzt `%NAME%` nicht. Ein Argument mit
   Zeilenumbruch oder Anführungszeichen und eine Zeile über 8.191 Zeichen werden abgewiesen, bevor etwas
   startet (Befund 9 des Reviews; Plan 0006, Schritt 2; Vertrag 0001, Nachtrag vom 2026-12-12).
+- Die Freigabe eines MCP-Eintrags gilt nur dem Gezeigten: legte ein anderer Client zwischen Anzeige und Ja
+  eine andere Adresse fest, führte der Dienst eine Befehlszeile aus, die niemand gesehen hatte, und
+  `tirnanog mcp remove` konnte einen Eintrag ohne Rückfrage entfernen, wenn der Stand erst im Dienst lesbar
+  wurde. `mcp.apply` nennt jetzt die gezeigte Befehlszeile, `mcp.remove` den gezeigten Eintrag; passt das
+  nicht mehr, läuft nichts (`-32013`). **Breaking:** die Protokollfassung ist `2`; ein laufender Dienst
+  eines älteren Baus muss einmal beendet werden (`tirnanog serve --stop`), sonst melden Oberfläche und
+  Befehlszeile, dass die Fassung nicht passt (Befund 10 des Reviews; Plan 0006, Schritt 3; Vertrag 0006,
+  Nachträge N30 bis N33 vom 2026-12-12).
 - Aus dem ersten Lauf der CI (Plan 0006): 35 Tests des MCP-Abgleichs scheiterten unter Linux, weil der
   nachgestellte Rechner der Tests den Programmnamen aus einem Windows-Pfad nicht erkannte; das Programm
   selbst war nicht betroffen. Vier Fehlalarme von gitleaks stehen in `.gitleaksignore`.

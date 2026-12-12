@@ -261,8 +261,11 @@ public sealed class ArchitectureTests
             .Where(m => !m.IsSpecialName)
             .Select(m => m.Name).Order()
             .ShouldBe(["Apply", "Check", "Get", "Remove", "Set"]);
-        typeof(McpSync).GetMethod(nameof(McpSync.Apply))!.GetParameters().Select(p => p.Name).ShouldBe(["harnessId", "replace"]);
-        typeof(McpSync).GetMethod(nameof(McpSync.Remove))!.GetParameters().Select(p => p.Name).ShouldBe(["harnessId"]);
+        // Nachträge N30 und N31: die Freigabe nennt, was gezeigt wurde – die Befehlszeile, den Eintrag.
+        typeof(McpSync).GetMethod(nameof(McpSync.Apply))!.GetParameters().Select(p => p.Name)
+            .ShouldBe(["harnessId", "replace", "shown"]);
+        typeof(McpSync).GetMethod(nameof(McpSync.Remove))!.GetParameters().Select(p => p.Name)
+            .ShouldBe(["harnessId", "shownName", "shownUrl"]);
         Holds(Types.InAssembly(DienstAssembly)
             .That().HaveName(nameof(McpSync))
             .ShouldNot().HaveDependencyOnAny(

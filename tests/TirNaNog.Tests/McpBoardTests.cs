@@ -183,6 +183,21 @@ public sealed class McpBoardTests
     }
 
     [Fact]
+    public void The_question_carries_what_it_shows_so_the_call_can_name_it()
+    {
+        // Befund 10: der Aufruf nach dem Ja nennt die gezeigte Befehlszeile oder den gezeigten Eintrag.
+        var board = Board();
+        var apply = board.AskApply("codex").ShouldNotBeNull();
+        var remove = board.AskRemove("claude").ShouldNotBeNull();
+
+        apply.Command.ShouldBe(["codex", "mcp", "add", "mcpmcp", "--url", Url, "--bearer-token-env-var", "GATEWAY_VAR"]);
+        apply.Text.ShouldContain(McpRules.Line(apply.Command!));
+        apply.Entry.ShouldBeNull();
+        remove.Entry.ShouldBe(new McpTarget("mcpmcp", Url, "GATEWAY_VAR"));
+        remove.Command.ShouldBeNull();
+    }
+
+    [Fact]
     public void Replacing_an_entry_that_differs_says_so_and_asks_for_it()
     {
         var ask = Board().AskApply("agy").ShouldNotBeNull();

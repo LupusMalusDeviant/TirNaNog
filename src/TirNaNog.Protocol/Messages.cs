@@ -7,7 +7,9 @@ namespace TirNaNog.Protocol;
 /// <summary>Fassung des Protokolls. Sie steigt nur bei unverträglichen Änderungen.</summary>
 public static class ProtocolVersion
 {
-    public const int Current = 1;
+    // 2: mcp.apply verlangt die gezeigte Befehlszeile, mcp.remove den gezeigten Eintrag (Vertrag 0006, Nachtrag
+    // vom 2026-12-12). Ein Dienst der Fassung 1 nähme die Freigabe ohne diese Bindung an.
+    public const int Current = 2;
 }
 
 /// <summary>Methoden und Mitteilungen aus Vertrag 0002.</summary>
@@ -359,9 +361,15 @@ public sealed record SkillsExcludeParams(string Name, bool Excluded);
 public sealed record McpCheckParams(string? HarnessId = null);
 
 /// <param name="Replace">Ein Eintrag gleichen Namens mit anderer Adresse darf ersetzt werden.</param>
-public sealed record McpApplyParams(string HarnessId, bool? Replace = null);
+/// <param name="Command">
+/// Die Befehlszeile, die der Bericht als <c>command</c> gezeigt hat (Vertrag 0006, Regel 19). Der Dienst führt
+/// nur sie aus; würde er inzwischen eine andere ausführen, meldet er -32013.
+/// </param>
+public sealed record McpApplyParams(string HarnessId, bool? Replace = null, IReadOnlyList<string>? Command = null);
 
-public sealed record McpRemoveParams(string HarnessId);
+/// <param name="Name">Der Name des Eintrags, den die Rückfrage gezeigt hat. Ohne ihn entfernt der Dienst nichts.</param>
+/// <param name="Url">Seine Adresse, wie der Bericht sie in <c>target</c> genannt hat.</param>
+public sealed record McpRemoveParams(string HarnessId, string? Name = null, string? Url = null);
 
 /// <summary>Fehlerdaten zu -32014: das Feld, das nicht taugt, und warum.</summary>
 public sealed record SyncErrorData(string? Field, string Reason);

@@ -6,7 +6,8 @@ bis N18 aus dem Bau der Ansicht abgenommen am 2026-12-10 · Nachträge N19 bis N
 (MCP) abgenommen am 2026-12-10 · MCP-Teil der Ansicht: Variante A gewählt (unter den Skills) und gebaut ·
 Nachträge N28 und N29 aus dem Bau des MCP-Teils der Ansicht abgenommen am 2026-12-10 · ergänzt durch
 Vertrag 0008 (abgenommen am 2026-12-11): Ziele des Skill-Abgleichs sind auch beschriebene CLIs;
-abgeschaltete CLIs sind keine Ziele und fehlen in der MCP-Übersicht
+abgeschaltete CLIs sind keine Ziele und fehlen in der MCP-Übersicht · Nachträge N30 bis N33 vom 2026-12-12
+(unten, **zur Abnahme**): die Freigabe eines MCP-Eintrags gilt nur dem Gezeigten
 
 Deckt Stufe E des Plans 0002 (Schritte 24 bis 27). Grundlage: ADR 0005 (ein MCP-Eintrag für Bifröst, Skills
 als abgeglichene Dateien, führend ist `~/.claude/skills`) und Vertrag 0001, Grenze 3 (dauerhafte Änderungen
@@ -181,8 +182,8 @@ McpReport    { target?: McpTarget, entries: McpEntry[] }
 | `mcp.get` | – | `McpReport`, der zuletzt gelesene Stand |
 | `mcp.check` | `{ harnessId?: string }` | `McpReport` nach neuem Lesen |
 | `mcp.set` | `McpTarget` | `McpReport`; speichert nur, fasst keine CLI an |
-| `mcp.apply` | `{ harnessId: string, replace?: bool }` | `McpReport` nach dem Eintragsbefehl und neuem Lesen |
-| `mcp.remove` | `{ harnessId: string }` | `McpReport` |
+| `mcp.apply` | `{ harnessId: string, replace?: bool, command: string[] }` (`command` seit N30) | `McpReport` nach dem Eintragsbefehl und neuem Lesen |
+| `mcp.remove` | `{ harnessId: string, name?: string, url?: string }` (`name`, `url` seit N31) | `McpReport` |
 
 Neue Fehler: `-32013` Plan veraltet (Quelle oder Ziel haben sich seit dem Bericht geändert), `-32014`
 Abgleich-Angabe ungültig (mit Feld und Grund, wie `-32010`), `-32015` Abgleich gescheitert (Schreiben oder
@@ -546,3 +547,91 @@ Gebaut am 2026-12-10 nach der gewählten Variante A.
   geprüft); die Reihenfolge mit Tab von Hand und ein Bildschirmleser; dass eine Rückfrage offen bleibt, bis
   der Nutzer antwortet (die Rückfrage zu „Entfernen …" war zu, bevor mein Werkzeug sie fand – ausgeführt
   wurde am Probedienst).
+
+## Nachträge vom 2026-12-12 – die Freigabe gilt nur dem Gezeigten (zur Abnahme)
+
+Aus Plan 0006, Schritt 3 (Befund 10 des ersten Reviews). Regel 19 sagt, der Dienst führe „genau die
+Befehlszeile aus, die der Bericht als `command` gezeigt hat". Gehalten hat er das nur, solange niemand
+dazwischen etwas änderte.
+
+Was galt, und was daran falsch war:
+
+- `mcp.apply` nannte nur die CLI und `replace`. Die Befehlszeile baute der Dienst beim Aufruf aus dem
+  Eintrag, der **dann** festgelegt war. Legte ein anderer Client (ein zweites Fenster, die Befehlszeile)
+  zwischen Anzeige und Ja mit `mcp.set` eine andere Adresse fest, lief eine Zeile, die niemand gesehen
+  hatte. Nachgestellt: gezeigt `… --url https://gateway.example/mcp`, ausgeführt
+  `… --url https://woanders.example/mcp`.
+- `tirnanog mcp remove` rief `mcp.remove` ohne Rückfrage, wenn der gezeigte Stand nicht `eingetragen` war
+  – gedacht, damit der Dienst sagt, warum nichts zu entfernen ist. Las der Dienst den Stand einen
+  Augenblick später als `present` (die CLI antwortete wieder, oder der Eintrag kam dazwischen dazu),
+  entfernte er ihn, ohne dass jemand gefragt worden war. Nachgestellt mit einer Ausgabe, die erst beim
+  zweiten Lesen zu deuten ist.
+
+Was jetzt gilt:
+
+- **N30 – `mcp.apply` nennt die gezeigte Befehlszeile.** Parameter: `{ harnessId, replace?, command }`;
+  `command` ist `McpEntry.command` aus dem Bericht, den die Rückfrage gezeigt hat (Programm und Argumente).
+  Der Dienst liest wie bisher zuerst neu (N21); steht der Eintrag, läuft nichts. Sonst baut er die Zeile aus
+  dem jetzt festgelegten Eintrag und führt sie nur aus, wenn sie Glied für Glied dieselbe ist. Ist sie es
+  nicht: `-32013`, nichts läuft, und die Meldung nennt die Zeile, die jetzt liefe. Fehlt `command` oder ist
+  es leer: `-32014` (Feld `command`). Erst danach gilt die Prüfung von `replace`.
+- **N31 – `mcp.remove` nennt den gezeigten Eintrag.** Parameter: `{ harnessId, name?, url? }`, Name und
+  Adresse aus `target` des gezeigten Berichts. Mit beiden: sie müssen der festgelegte Eintrag sein (der
+  Name genau, die Adresse nach dem Vergleich aus Regel 17: Groß und klein im Rechnernamen und ein
+  Schrägstrich am Ende zählen nicht), sonst `-32013`, bevor eine CLI gefragt wird. Nur eins von beiden:
+  `-32013`. **Ohne beide entfernt der Dienst nichts:** er sagt wie bisher, warum nichts zu entfernen ist
+  (N22: `absent` – nichts zu tun, `differs` und `unknown` – `-32014`, kein Befehl der CLI – die Datei), und
+  steht der Eintrag doch da, antwortet er mit `-32013` („Entfernt wird er erst nach der Rückfrage").
+- **N32 – die Clients.** `tirnanog mcp apply` schickt die Zeile, die es als „Befehl:" gezeigt hat.
+  `tirnanog mcp remove` schickt den Eintrag nur, nachdem es `eingetragen` gezeigt und ein Ja bekommen hat
+  (oder `--yes`); in jedem anderen Fall ruft es ohne Eintrag. Die Ansicht „Abgleich" trägt Zeile und
+  Eintrag in ihrer Rückfrage mit und schickt genau diese. Bei `-32013` endet die Befehlszeile mit Exitcode
+  1 und der Meldung des Dienstes; die Ansicht zeigt die Meldung und danach den Stand des Dienstes.
+- **N33 – `protocol` ist `2`.** Beide Methoden verlangen jetzt, was ein Client der Fassung 1 nicht schickt,
+  und ein Dienst der Fassung 1 nähme die Freigabe eines neuen Clients ohne die Bindung an. Deshalb steigt
+  die Fassung (Vertrag 0002, „Fassung"): alt und neu finden nicht zueinander, sondern melden `-32001` mit
+  beiden Fassungen. Nach einem neuen Bau muss ein noch laufender Dienst einmal beendet werden
+  (`tirnanog serve --stop`). Das ist die erste Änderung an einer bestehenden Methode; Vertrag 0002 hatte
+  bisher nur Ergänzungen.
+- `-32013` heißt damit auch beim MCP-Abgleich: was die Freigabe nennt, ist nicht mehr das, was der Dienst
+  jetzt täte; nichts wurde ausgeführt.
+
+Was nicht gebunden ist:
+
+- **Das Entfernen vor dem Ersetzen in Claude Code** (N21: erst `mcp remove`, dann `mcp add`) steht nicht in
+  der gezeigten Zeile; die Rückfrage sagt „Er wird ersetzt", und `replace` bleibt Pflicht.
+- **Die Konfiguration der CLI selbst.** Der Dienst liest unmittelbar vor dem Befehl; ändert jemand die
+  Datei der CLI in genau diesem Augenblick von Hand, sieht er es nicht.
+- **`--yes`** überspringt die Frage, nicht die Bindung: gebunden wird an das, was der Befehl gelesen und
+  als Zeile ausgegeben hat.
+- **Der Wert der Token-Variable**: der Hub kennt ihn nicht (Regel 16), also auch nicht die Freigabe.
+
+Nachweis:
+
+- Nachstellung am unveränderten Code, je ein Test: die Freigabe führte die Zeile mit der fremden Adresse
+  aus; `mcp remove` mit der Antwort „n" entfernte den Eintrag trotzdem (es war nie gefragt worden).
+- `McpSyncTests` über die echte Pipe: ein zweiter Client legt nach `mcp.check` eine andere Adresse fest –
+  die Freigabe mit der gezeigten Zeile ist `-32013`, kein Befehl läuft; eine Freigabe ohne oder mit leerer
+  Zeile ist `-32014` (Feld `command`); eine fremde Zeile ist auch mit `replace` `-32013`; `mcp.remove` mit
+  einem anderen Eintrag als dem gezeigten, nur mit Name, nur mit Adresse oder mit fremder Adresse ist
+  `-32013`; ohne Eintrag bleibt ein vorhandener stehen; eine anders geschriebene Adresse desselben
+  Eintrags gilt.
+- `McpCommandTests`: während `mcp apply` und `mcp remove` auf die Antwort warten, legt ein zweiter Client
+  einen anderen Eintrag fest – Exitcode 1, „nicht mehr der gezeigte", kein Befehl; ein Stand, der erst beim
+  zweiten Lesen `eingetragen` ist, wird nicht entfernt. `McpBoardTests`: die Rückfrage der Ansicht trägt
+  Zeile und Eintrag.
+- Gegenprobe: jede der drei Prüfungen im Dienst einzeln abgeschaltet – 3, 2 und 5 dieser Tests scheitern.
+- Native AOT: die Befehlszeile aus dem Arbeitsstand, mit `scripts\publish.ps1 -Out` in einen Scratch-Ordner
+  gebaut (signiert, „Valid"), als Dienst mit eigenem Datenordner, eigener Pipe und einer
+  Wegwerf-Konfiguration für Codex (`CODEX_HOME`); gefragt wurde nur Codex 0.177.3, nur mit `mcp`-Befehlen.
+  Ein roher Client mit Fassung 1: `-32001` („Client 1, Dienst 2"). `mcp.apply` ohne Zeile: `-32014`; mit
+  fremder Zeile und, nachdem ein zweiter Client eine andere Adresse festgelegt hatte, mit der vorher
+  gezeigten: `-32013`, die Wegwerf-Konfiguration blieb leer. `tirnanog mcp apply codex --yes`:
+  „Eingetragen.", eine Zeile mit der Probe-Adresse. `mcp.remove` ohne Eintrag, mit fremder Adresse und nur
+  mit Namen: `-32013`, der Eintrag blieb. `tirnanog mcp remove codex --yes`: „Entfernt.", keine Zeile mehr.
+  Die echte Konfiguration von Codex hat vorher und nachher dieselbe Prüfsumme. `dist\` ist dabei nicht neu
+  gebaut worden.
+- Nicht geprüft: die Rückfrage der Ansicht am laufenden Fenster (geprüft ist das Modell dahinter und der
+  Aufruf im Dienst); Claude Code, OpenCode und AGY an der echten CLI (ihre Zeilen entstehen an derselben
+  Stelle, belegt nur in den Tests mit nachgestellten CLIs); eine Oberfläche des alten Baus gegen einen
+  Dienst des neuen und umgekehrt (belegt ist die Abweisung eines rohen Clients mit Fassung 1).

@@ -14,7 +14,8 @@ Ereignis `gate` in `signal.report` verarbeitet der Dienst selbst · ergänzt dur
 `harnessId` ist keine feste Liste mehr; `Session.maintenance`; `harness.describe`, `harness.forget`,
 `harness.setEnabled`, `harness.setWay`, `harness.check`, `harness.plan`, `harness.run`, `harness.changed`,
 `harness.removed`, der Befehl `cli` und die Fehler `-32016` bis `-32018` · Nachtrag vom 2026-12-12 (unten,
-**zur Abnahme**): die Pipes nehmen nur Clients von diesem Rechner an
+**zur Abnahme**): die Pipes nehmen nur Clients von diesem Rechner an · Nachtrag vom 2026-12-12 aus Vertrag
+0006, N30 bis N33 (**zur Abnahme**): `mcp.apply` und `mcp.remove` nennen das Gezeigte, `protocol` ist `2`
 
 ## Zweck
 
@@ -34,6 +35,7 @@ Verträgen, ohne bestehende zu ändern.
   (Ausgabe der CLI zum Client, Tastatureingabe zum Dienst). Ihr Name kommt aus `session.attach`.
   Terminal-Bytes laufen nie über den Steuerkanal.
 - **Fassung:** `protocol` ist eine ganze Zahl, beginnend bei `1`. Sie steigt nur bei unverträglichen Änderungen.
+  Seit dem Nachtrag N33 in Vertrag 0006 (2026-12-12, zur Abnahme) ist sie `2`.
 
 ### Datentypen
 
