@@ -2,8 +2,8 @@
 
 Status: **Angenommen** · 2026-12-12 · V1: b), überall ein Passwort · V2 bis V6: jeweils a) ·
 Entscheidung: `docs/adr/0008-schluessel-der-quellen-im-hub.md` · Bau: `docs/plans/0004-schluesselspeicher.md` ·
-offen: die Nachträge N1 bis N6 aus dem Bau von Schritt 2 und N7 bis N11 aus dem Bau von Schritt 3 (zur
-Abnahme, unten)
+offen: die Nachträge N1 bis N6 aus dem Bau von Schritt 2, N7 bis N11 aus dem Bau von Schritt 3 und N12 bis
+N15 aus dem Bau von Schritt 4 (zur Abnahme, unten)
 
 ## Zweck
 
@@ -338,6 +338,44 @@ Ablehnungen aus und sucht danach drei Passwörter und drei Schlüssel in jeder A
 Mitteilung, im Protokoll des Dienstes und in allen Dateien des Datenordners (UTF-8 und UTF-16) – ohne
 Treffer, mit Gegenprobe an der Kennung der Quelle an allen vier Orten. Den Start einer Sitzung berührt
 dieser Schritt nicht: dass der Schlüssel in die Umgebung der CLI kommt, ist Schritt 4.
+
+## Nachträge aus dem Bau von Schritt 4 (der Start einer Sitzung) – N12 bis N15, zur Abnahme
+
+- **N12 Wie der feste Name zur CLI kommt.** Liegt der Schlüssel im Speicher, nennt der Dienst dem Adapter
+  an der Stelle, an der sonst die Variable des Nutzers steht, den Namen `TIRNANOG_SOURCE_KEY`. Die Adapter
+  bleiben damit, wie sie sind: sie kennen nur einen Namen, nie einen Wert. Codex und OpenCode sagen in
+  ihrer Bindung zusätzlich, dass die CLI die Variable selbst liest; nur dann setzt der Dienst
+  `TIRNANOG_SOURCE_KEY` in der Sitzung. Bei Claude Code und beschriebenen CLIs steht der Wert nur unter
+  deren eigenem Namen. Die Variable des Nutzers bekommt die CLI bei gespeichertem Schlüssel nicht mehr
+  genannt, und sie muss dann auch nicht gesetzt sein.
+- **N13 Zweite Sicherung beim Start.** Ob ein Profil startbar ist, rechnet der Dienst aus dem Stand der
+  Quelle. Unmittelbar vor dem Start liest er den Speicher noch einmal: ist er inzwischen zu oder der Wert
+  nicht lesbar, startet nichts, mit diesem Grund. Wurde der Schlüssel in dem Augenblick gespeichert oder
+  gelöscht, startet ebenfalls nichts („Der Schlüssel der Quelle hat sich gerade geändert. Starte noch
+  einmal."), statt die CLI auf die falsche Variable zeigen zu lassen.
+- **N14 Die Gründe am Profil nennen die Quelle.** „Der Schlüsselspeicher ist zu. Schließe ihn auf: dort
+  liegt der Schlüssel der Quelle *Name*." und „Der gespeicherte Schlüssel der Quelle *Name* ist nicht
+  lesbar; trage ihn neu ein." Ändert sich der Stand des Speichers, kommt für die betroffenen Profile
+  `profile.changed`.
+- **N15 `TIRNANOG_SOURCE_KEY` fällt auch aus Verwaltungssitzungen** (Installieren, Aktualisieren und
+  Entfernen einer CLI, Vertrag 0008, Teil B). Anders als bei den Schlüsselvariablen des Abo-Schutzes
+  schreibt der Hub dazu keinen Hinweis in die Sitzung.
+
+### Nachweis zu Schritt 4
+
+`SecretLaunchTests`, 9 Fälle am ganzen Dienst mit Attrappen statt Programmen (gestartet wird nichts):
+Claude Code bekommt den gespeicherten Schlüssel als `ANTHROPIC_AUTH_TOKEN` und nirgends sonst, und er steht
+danach in keiner Antwort, keiner Mitteilung und keiner Datei des Datenordners; der gespeicherte Schlüssel
+gilt vor der Variable, nach dem Löschen gilt wieder die Variable; Codex und OpenCode bekommen den Namen
+`TIRNANOG_SOURCE_KEY` genannt und den Wert in genau dieser Variable; eine erfundene beschriebene CLI
+bekommt ihn, wo `{key}` steht; aus einer Sitzung ohne Quelle, an einer Quelle ohne Schlüssel und an einer
+mit der Variable des Nutzers fällt `TIRNANOG_SOURCE_KEY` heraus, auch wenn sie gesetzt war; am
+geschlossenen Speicher ist das Profil nicht startbar, mit Grund, ein Profil ohne Quelle startet weiter, und
+nach dem Aufschließen startet es wieder; ein nicht lesbarer Wert hält den Start an, bis der Schlüssel neu
+eingetragen ist; nur Codex und OpenCode melden, dass die CLI die Variable selbst liest. Der vorhandene Test
+zur Verwaltungssitzung erwartet `TIRNANOG_SOURCE_KEY` jetzt unter den gestrichenen Variablen. Mit einer
+wirklichen CLI und einem wirklichen Schlüssel ist nichts davon gelaufen; das bleibt beim Nutzer (Prüfliste
+in Plan 0004).
 
 ## Entscheidungen
 

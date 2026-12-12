@@ -129,6 +129,7 @@ public partial class CliAdapter : IHarnessAdapter
         return new LaunchSpec(_program, _arguments, environment, notices, binding?.Files ?? [], null)
         {
             Secrets = binding?.Secrets ?? SourceBinding.NoSecrets,
+            ReadsKeyVariable = binding?.ReadsKeyVariable ?? false,
         };
     }
 

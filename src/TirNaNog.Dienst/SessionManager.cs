@@ -137,6 +137,15 @@ public sealed class SessionManager : IAsyncDisposable
     /// </summary>
     public Func<string, string?> ReadVariable { get; set; } = Environment.GetEnvironmentVariable;
 
+    /// <summary>
+    /// Liest den gespeicherten Schlüssel einer Quelle für den Start einer Sitzung (Vertrag 0009, Regel 4).
+    /// Ohne das hat keine Quelle einen gespeicherten Schlüssel.
+    /// </summary>
+    internal StoredKeyReader? ReadStoredKey { get; set; }
+
+    /// <summary>Was der Schlüsselspeicher zum Schlüssel einer Quelle sagt, und der Wert, wenn er lesbar ist.</summary>
+    internal delegate StoredKeyState StoredKeyReader(string sourceId, out string? value);
+
     /// <summary>Sagt je Kennung, ob die CLI angeschaltet ist; fehlt das, sind es alle.</summary>
     public Func<string, bool>? IsEnabled { get; set; }
 
@@ -339,6 +348,9 @@ public sealed class SessionManager : IAsyncDisposable
         {
             environment[name] = null;
         }
+
+        // Vertrag 0009, Regel 7: der Name für gespeicherte Schlüssel gehört in keine Sitzung ohne Quelle.
+        environment[SecretRules.SourceKeyVariable] = null;
 
         var now = _time.GetUtcNow();
         var id = Ulid.New(now);
@@ -870,6 +882,35 @@ public sealed class SessionManager : IAsyncDisposable
         }
     }
 
+    /// <summary>Der Grund, wenn sich der Schlüssel einer Quelle zwischen dem Prüfen des Profils und dem Start geändert hat.</summary>
+    internal const string KeyChanged = "Der Schlüssel der Quelle hat sich gerade geändert. Starte noch einmal.";
+
+    /// <summary>
+    /// Der gespeicherte Schlüssel der Quelle, an die das Profil gebunden ist; null, wenn dort keiner liegt.
+    /// Ist der Speicher zu oder der Wert nicht lesbar, startet nichts (Vertrag 0009, Regeln 7 und 10). Das
+    /// Profil hat das schon geprüft; hier steht die zweite Sicherung, falls sich dazwischen etwas geändert hat.
+    /// </summary>
+    private string? StoredKeyFor(Profile profile, SourceInfo? source)
+    {
+        if (source is null || profile.SourceId is not { } sourceId || ReadStoredKey is not { } read)
+        {
+            return null;
+        }
+
+        var state = read(sourceId, out var value);
+        var named = string.Equals(source.KeyVariable, SecretRules.SourceKeyVariable, StringComparison.OrdinalIgnoreCase);
+        return state switch
+        {
+            StoredKeyState.Locked => throw ProfileManager.NotStartable(SecretRules.LockedProblem),
+            StoredKeyState.Unreadable => throw ProfileManager.NotStartable(SecretRules.UnreadableProblem),
+
+            // Der Adapter muss denselben Stand gesehen haben wie dieser Start, sonst zeigte die CLI auf die falsche Variable.
+            StoredKeyState.Readable when named && !string.IsNullOrEmpty(value) => value,
+            StoredKeyState.Missing when !named => null,
+            _ => throw ProfileManager.NotStartable(KeyChanged),
+        };
+    }
+
     /// <summary>Das Profil für einen Start; unbekannt oder nicht startbar ist der Fehler -32003 mit Grund.</summary>
     private ResolvedProfile FindProfile(string profileId)
     {
@@ -949,8 +990,25 @@ public sealed class SessionManager : IAsyncDisposable
         // Vertrag 0008, Regel 23 und N62: braucht die CLI den Schlüssel einer Quelle unter eigenem Namen,
         // liest der Dienst ihn erst hier und setzt ihn nur in die Umgebung dieses einen Prozesses. Der Wert
         // steht in keiner Ablage, keinem Protokoll, keiner Mitteilung und keiner Startdatei.
+        //
+        // Vertrag 0009, Regeln 4 bis 7: liegt der Schlüssel im Schlüsselspeicher, gilt er vor der Variable. Der
+        // Adapter hat dann nur den festen Namen TIRNANOG_SOURCE_KEY gesehen. Diese Variable fällt aus jeder
+        // Sitzung; nur wo die CLI sie selbst liest (Codex, OpenCode), setzt der Dienst sie auf den Wert.
+        environment[SecretRules.SourceKeyVariable] = null;
+        var storedKey = StoredKeyFor(profile, source);
+        if (storedKey is not null && spec.ReadsKeyVariable)
+        {
+            environment[SecretRules.SourceKeyVariable] = storedKey;
+        }
+
         foreach (var (target, name) in spec.Secrets)
         {
+            if (string.Equals(name, SecretRules.SourceKeyVariable, StringComparison.OrdinalIgnoreCase))
+            {
+                environment[target] = storedKey ?? throw ProfileManager.NotStartable(KeyChanged);
+                continue;
+            }
+
             var value = ReadVariable(name);
             if (string.IsNullOrEmpty(value))
             {

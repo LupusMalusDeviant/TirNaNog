@@ -64,6 +64,9 @@ public sealed class OpenCodeAdapter(IHost host) : CliAdapter("opencode", "OpenCo
                 ["--standalone"],
                 new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { [ConfigVariable] = Config(source, model) },
                 [])
+            {
+                ReadsKeyVariable = source.KeyVariable is not null,
+            }
             : null;
 
     /// <summary>Die Konfiguration für einen Start an einer Quelle: ein Anbieter, ein Modell, sonst nichts.</summary>

@@ -146,7 +146,10 @@ public sealed class CodexAdapter(IHost host) : CliAdapter("codex", "Codex", "cod
                 "-m", model,
             ],
             ProfileRules.NoEnvironment,
-            []);
+            [])
+        {
+            ReadsKeyVariable = source.KeyVariable is not null,
+        };
     }
 
     public override IReadOnlyList<string>? ModelArguments(string model) => ["-m", model];

@@ -274,8 +274,25 @@ public sealed class ProfileManager
         _ => api,
     };
 
-    private static SourceInfo Info(ModelSource source) =>
-        new(source.Kind, new Uri(source.Endpoint), source.Apis, source.BasePath, source.KeyVariable);
+    /// <summary>
+    /// Die Quelle, wie ein Adapter sie sieht. Liegt ihr Schlüssel im Schlüsselspeicher, bekommt der Adapter
+    /// den festen Namen <c>TIRNANOG_SOURCE_KEY</c> statt der Variable des Nutzers (Vertrag 0009, Regeln 6 und 7);
+    /// den Wert sieht er in keinem Fall.
+    /// </summary>
+    private static SourceInfo Info(ModelSource source) => new(
+        source.Kind,
+        new Uri(source.Endpoint),
+        source.Apis,
+        source.BasePath,
+        source.Key == SourceKeyOrigin.Store ? SecretRules.SourceKeyVariable : source.KeyVariable);
+
+    /// <summary>Der Grund, wenn der Schlüssel einer Quelle im geschlossenen Schlüsselspeicher liegt (Vertrag 0009, Regel 10).</summary>
+    public static string KeyLocked(string sourceName) =>
+        $"Der Schlüsselspeicher ist zu. Schließe ihn auf: dort liegt der Schlüssel der Quelle {sourceName}.";
+
+    /// <summary>Der Grund, wenn sich der gespeicherte Schlüssel einer Quelle nicht mehr lesen lässt (Vertrag 0009, Regel 10).</summary>
+    public static string KeyUnreadable(string sourceName) =>
+        $"Der gespeicherte Schlüssel der Quelle {sourceName} ist nicht lesbar; trage ihn neu ein.";
 
     /// <summary>Der Grund, wenn die Schlüsselvariable einer Quelle nicht gesetzt ist (Vertrag 0008, Regel 23).</summary>
     public static string KeyMissing(string variable, string sourceName) =>
@@ -480,7 +497,12 @@ public sealed class ProfileManager
         {
             why = missing;
         }
-        else if (source.KeyVariable is { } key && string.IsNullOrEmpty(_variable(key)))
+        else if (source.Key == SourceKeyOrigin.Store && source.KeyProblem is { } problem)
+        {
+            // Vertrag 0009, Regel 10: zu oder nicht lesbar – beides sagt die Quelle; hier steht ihr Name dabei.
+            why = problem == SecretRules.LockedProblem ? KeyLocked(source.Name) : KeyUnreadable(source.Name);
+        }
+        else if (source.Key != SourceKeyOrigin.Store && source.KeyVariable is { } key && string.IsNullOrEmpty(_variable(key)))
         {
             why = KeyMissing(key, source.Name);
         }

@@ -6,9 +6,9 @@ namespace TirNaNog.Dienst;
 
 /// <summary>
 /// Der Schlüsselspeicher am Dienst (Vertrag 0009, „Methoden"): setzt und löscht den Schlüssel einer Quelle,
-/// schließt den Speicher auf und zu und sagt den Clients, was sich geändert hat. Es gibt hier keine Methode,
-/// die einen Schlüssel oder ein Passwort zurückgibt, und keine Zeile im Protokoll des Dienstes nennt einen
-/// Wert.
+/// schließt den Speicher auf und zu und sagt den Clients, was sich geändert hat. Keine Methode für den
+/// Steuerkanal gibt einen Schlüssel oder ein Passwort zurück, und keine Zeile im Protokoll des Dienstes
+/// nennt einen Wert. Den Schlüssel liest nur <see cref="ReadForStart"/>, für den Start einer Sitzung.
 /// </summary>
 public sealed class SecretManager : IDisposable
 {
@@ -88,6 +88,13 @@ public sealed class SecretManager : IDisposable
         Tell(before);
         return _sources.Announce(sourceId);
     }
+
+    /// <summary>
+    /// Der gespeicherte Schlüssel einer Quelle – nur für den Start einer Sitzung, deren Profil an diese Quelle
+    /// gebunden ist (Vertrag 0009, Regel 4). Der Wert geht von hier nur in die Umgebung des gestarteten
+    /// Prozesses.
+    /// </summary>
+    internal StoredKeyState ReadForStart(string sourceId, out string? value) => _store.TryRead(sourceId, out value);
 
     public void Dispose() => _store.Dispose();
 

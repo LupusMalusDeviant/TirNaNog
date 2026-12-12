@@ -113,7 +113,8 @@ public sealed record HarnessUpkeep(
 /// <param name="BasePath">Der Grundpfad einer <c>compatible</c>-Quelle; null bei den anderen Arten.</param>
 /// <param name="KeyVariable">
 /// Der Name der Variable mit dem Schlüssel; null: ohne Schlüssel. Den Wert bekommt kein Adapter zu sehen
-/// (Vertrag 0008, N62).
+/// (Vertrag 0008, N62). Liegt der Schlüssel im Schlüsselspeicher, steht hier der feste Name
+/// <c>TIRNANOG_SOURCE_KEY</c> (Vertrag 0009, Regel 7).
 /// </param>
 public sealed record SourceInfo(
     string Kind, Uri Endpoint, IReadOnlyList<string> Apis, string? BasePath = null, string? KeyVariable = null)
@@ -163,6 +164,13 @@ public sealed record SourceBinding(
     /// und setzt ihn nur in die Umgebung des gestarteten Prozesses (Vertrag 0008, Regel 23 und N62).
     /// </summary>
     public IReadOnlyDictionary<string, string> Secrets { get; init; } = NoSecrets;
+
+    /// <summary>
+    /// Die CLI hat den <b>Namen</b> der Schlüsselvariable der Quelle bekommen und liest sie selbst (Codex:
+    /// <c>env_key</c>; OpenCode: <c>{env:…}</c>). Liegt der Schlüssel im Schlüsselspeicher, setzt der Dienst
+    /// dafür <c>TIRNANOG_SOURCE_KEY</c> in genau dieser Sitzung (Vertrag 0009, Regel 7).
+    /// </summary>
+    public bool ReadsKeyVariable { get; init; }
 }
 
 /// <summary>Ergebnis von <see cref="IHarnessAdapter.Detect"/>.</summary>
@@ -220,6 +228,9 @@ public sealed record LaunchSpec(
     /// der CLI, dann Name der Schlüsselvariable (<see cref="SourceBinding.Secrets"/>). Hier stehen nur Namen.
     /// </summary>
     public IReadOnlyDictionary<string, string> Secrets { get; init; } = SourceBinding.NoSecrets;
+
+    /// <summary>Die CLI liest die Schlüsselvariable der Quelle selbst (<see cref="SourceBinding.ReadsKeyVariable"/>).</summary>
+    public bool ReadsKeyVariable { get; init; }
 }
 
 /// <summary>Eine Datei für den Start: Pfad unter DataDir\sessions\&lt;SessionId&gt;\ und Inhalt.</summary>

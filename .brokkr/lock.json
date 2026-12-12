@@ -184,6 +184,7 @@
     "tests/TirNaNog.Tests/ProjectRulesTests.cs": "sha256:2650de35c046d63bfd91ed6f740731c8d97f2da771c3747862f35f7bbf373d94",
     "tests/TirNaNog.Tests/ProjectServiceTests.cs": "sha256:f5df86f537923e9754cb5862b8d1b81f890d176cf8eb01cfb320d45b9ecfe632",
     "tests/TirNaNog.Tests/RpcConnectionTests.cs": "sha256:1e7849ea7f9139895b0fb9d8ea610495df8c81fa9a7b8e945d5b072dd81df284",
+    "tests/TirNaNog.Tests/SecretLaunchTests.cs": "sha256:bfa00e6be4c5c4b4a6cca753712347bc9b80df2efcb1c5c71b13dccba7cfc1b9",
     "tests/TirNaNog.Tests/SecretRulesTests.cs": "sha256:f8ac710b12b108bb51dd88d290831927b727b83cbcac3bb885a1c09b6c146f3f",
     "tests/TirNaNog.Tests/SecretServiceTests.cs": "sha256:19f5383072af05a558c9c4ff87fadcdf41b13e21573251a14d45063323134a46",
     "tests/TirNaNog.Tests/SecretStoreTests.cs": "sha256:e9b05b42f9baf9e581d8af0e7f855fe261733a052c39fda0116555d153ec905f",
@@ -656,6 +657,11 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "SecretService"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "SecretLaunch"
     }
   ],
   "resolvedCatalog": [

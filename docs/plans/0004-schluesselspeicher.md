@@ -45,7 +45,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
    `keyProblem` an der Quelle; `secrets.changed` und `source.changed`; `source.remove` löscht den Schlüssel
    mit. Tests am ganzen Dienst: Schlüssel und Passwort stehen in keiner Antwort, keiner Mitteilung, keinem
    Protokoll und keiner Datei des Datenordners im Klartext; Fehler nennen den Wert nicht.
-4. [Claude-prüfbar] Start einer Sitzung (Regel 7): Vorrang des gespeicherten Schlüssels; `{key}` und
+4. [erledigt] [Claude-prüfbar] Start einer Sitzung (Regel 7): Vorrang des gespeicherten Schlüssels; `{key}` und
    `ANTHROPIC_AUTH_TOKEN` aus dem Speicher; Codex und OpenCode bekommen den Namen `TIRNANOG_SOURCE_KEY`
    (`Adapters`), der Dienst setzt den Wert; die Variable fällt aus jeder anderen Sitzung; ein Profil am
    geschlossenen Speicher ist nicht startbar, mit Grund. Tests mit erfundenen Programmen: die Sitzung an

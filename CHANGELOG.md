@@ -247,6 +247,12 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   trägt einen Schlüssel oder ein Passwort. Eine Sitzung bekommt den gespeicherten Schlüssel noch nicht
   (Schritt 4); Befehlszeile und Oberfläche kennen den Speicher noch nicht (Schritte 5 und 6). Vertrag 0009
   bekommt dazu die Nachträge N7 bis N11 (zur Abnahme), darunter den neuen Fehler `-32019`.
+- Plan 0004, Schritt 4: der gespeicherte Schlüssel beim Start einer Sitzung. Er gilt vor der Variable der
+  Quelle. Claude Code und beschriebene CLIs bekommen ihn unter ihrem eigenen Namen, Codex und OpenCode
+  lesen ihn aus `TIRNANOG_SOURCE_KEY`; aus jeder anderen Sitzung fällt diese Variable heraus. Ist der
+  Speicher zu oder der Wert nicht lesbar, ist das Profil nicht startbar und sagt, warum. Vertrag 0009
+  bekommt dazu die Nachträge N12 bis N15 (zur Abnahme). Befehlszeile und Oberfläche kennen den Speicher
+  noch nicht (Schritte 5 und 6).
 - Plan 0005 „Bauumgebung in Docker" als Vormerkung für später: je Projekt ein Container, in dem die
   Agenten bauen und testen. Noch ohne Vertrag; der Plan nennt die sechs Fragen, die davor zu klären sind.
 

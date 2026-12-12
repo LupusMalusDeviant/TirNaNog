@@ -250,10 +250,11 @@ public sealed class HarnessMaintenanceTests
         start.Cwd.ShouldBe(hub.Options.HomeDir);
         (start.Cols, start.Rows).ShouldBe((100, 30));
 
-        // Nur Streichungen: die Schlüsselvariablen des Abo-Schutzes und die der CLI. Der Hub setzt nichts.
+        // Nur Streichungen: die Schlüsselvariablen des Abo-Schutzes, die der CLI und der Name für gespeicherte
+        // Schlüssel (Vertrag 0009, Regel 7). Der Hub setzt nichts.
         start.Environment.Values.ShouldAllBe(value => value == null);
         start.Environment.Keys.ShouldBe(
-            [.. SubscriptionGuard.KeyVariables, "BEISPIEL_API_KEY"], ignoreOrder: true);
+            [.. SubscriptionGuard.KeyVariables, "BEISPIEL_API_KEY", SecretRules.SourceKeyVariable], ignoreOrder: true);
         (await client.ListSessionsAsync(includeEnded: false, Cancel)).ShouldHaveSingleItem().Id.ShouldBe(session.Id);
     }
 
