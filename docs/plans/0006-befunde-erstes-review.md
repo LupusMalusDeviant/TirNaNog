@@ -80,6 +80,22 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
     der plattformneutralen Teile, auch der Schlüsselspeicher. Der Nutzer entscheidet, wann der Vertrag
     entworfen wird.
 
+### Befund 1 – die Autorenadresse (erledigt am 2026-12-12)
+
+Vor dem ersten Push ist die Autoren- und Committer-Adresse aller Commits auf die noreply-Adresse von GitHub
+umgeschrieben worden. Baum, Namen, Daten und Texte jedes Commits sind gleich geblieben; nur die Kennungen
+haben sich geändert. Wo ein Nachweis eine Kennung von vorher nennt (auch als Fassung eines gebauten
+Programms, etwa `0.1.0+4c969d3…`), gilt diese Zuordnung:
+
+| Vorher | Jetzt | Genannt in |
+|---|---|---|
+| `64e7e4b` | `2dadb17` | Vertrag 0008 (Nachweis), Plan 0002 |
+| `df7eec8` | `d5a2ba9` | Vertrag 0008 (Nachweis zu Schritt 19 und 11) |
+| `4c969d3` | `674a88f` | Vertrag 0009 (Nachweis zu Schritt 7), Text des Commits `7f9d944` |
+
+Das Programm in `dist\` ist aus `4c969d3` gebaut und nennt diese Kennung weiter, bis es neu gebaut wird.
+`2ee09f6` in Vertrag 0004 ist ein Beispielwert in einer Antwort des Protokolls, kein Verweis.
+
 ### Offen aus Befund 1
 
 11. [braucht Nutzer/Unreal/Hardware] Die Beispiele in den Verträgen 0002 und 0004 und in
