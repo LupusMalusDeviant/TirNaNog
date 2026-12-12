@@ -1416,4 +1416,28 @@ Grok – `docs.grok.com/build/cli/reference` und `github.com/xai-org/grok-build`
   `TirNaNog.App.exe` tragen eine gültige Signatur von `CN=Lupus Malus Deviant` mit Zeitstempel; in
   `dist\clis` liegen die sechs Dateien. An einem Probedienst aus `dist\` (eigener Datenordner, eigene Pipe)
   führt `tirnanog cli ls` die sechs mit „Katalog", „nicht installiert".
-- **Nicht geprüft:** jede der sechs CLIs selbst (N90).
+- **Nicht geprüft:** fünf der sechs CLIs selbst (N90); zu Crush siehe den Nachweis zu Schritt 11.
+
+### Nachweis zu Schritt 11 (Verwaltung wirklich ausgeführt, mit Crush über `npm`)
+
+Am 2026-12-12 mit ausdrücklicher Freigabe des Nutzers von Claude ausgeführt, über die Befehlszeile aus
+`dist\` (Fassung `0.1.0+df7eec8…`) an einem Probedienst mit eigenem Datenordner und eigener Pipe. Die
+Installation selbst war echt und galt für den ganzen Rechner.
+
+| Schritt | Befehl | Was der Hub zeigte und ausführte | Ergebnis |
+|---|---|---|---|
+| Installieren | `tirnanog cli install crush --yes` | Weg `npm`, `npm install --global @charmland/crush`, Sitzung „Installieren: Crush" | Exitcode 0; `cli ls`: Fassung 1.0.0, Weg `npm`; `npm ls --global` führt `@charmland/crush@1.0.0`; `profile ls` führt `crush-eigen` mit „eigene Anmeldung der CLI", „bereit" |
+| Nach Updates sehen | `tirnanog cli check crush` | Auskunft der Paketquelle | „aktuell: 1.0.0 ist laut npm die neueste Fassung" |
+| Aktualisieren | `tirnanog cli update crush --yes` | `npm install --global @charmland/crush@latest`, Sitzung „Aktualisieren: Crush" | Exitcode 0; Fassung weiter 1.0.0 |
+| Entfernen | `tirnanog cli remove crush --yes` | `npm uninstall --global @charmland/crush`, Sitzung „Entfernen: Crush" | Exitcode 0; `cli ls`: „nicht installiert"; `profile ls` ohne `crush-eigen` |
+
+- Vor jeder Freigabe stand der Plan ohne `--yes` da; freigegeben wurde nur der gezeigte Befehl.
+- **Fassung (N90):** `crush --version` gibt ohne Terminal eine Zeile aus, `crush version v1.0.0`; der Hub
+  liest daraus 1.0.0. Der Schalter, in der Dokumentation nicht belegt, stimmt.
+- **Endstand wie Ausgangsstand:** `npm ls --global` führt dieselben sechs Pakete wie vorher, `crush` ist
+  nicht im Pfad, im Ordner der globalen `npm`-Pakete liegt keine Datei `crush*`. Einstellungsordner hat
+  Crush nicht angelegt, weil es nie gestartet wurde; „Einstellungen bleiben" ist daran also nicht geprüft.
+- **Nicht geprüft:** die Ausgabe der drei Sitzungen im Terminal (die Oberfläche war nicht offen; belegt
+  sind Zustand `exited` und Exitcode 0), dasselbe über die Ansicht „CLIs" am Fenster, der Weg `winget`,
+  ein Aktualisieren mit wirklich neuerer Fassung, und Start und Fortsetzen von Crush im Terminal des Hubs –
+  dort kommen Anmeldung und Wahl des Modells, das bleibt beim Nutzer. Die anderen fünf CLIs.

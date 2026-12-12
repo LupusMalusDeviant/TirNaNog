@@ -59,6 +59,10 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
     laufen wie in einer Konsole: nur `npm --version` und `winget --version` als Verwaltungssitzung.
 11. [braucht Nutzer/Unreal/Hardware] Abnahme Verwaltung: eine CLI wirklich installieren, aktualisieren und
     entfernen (Prüfliste unten).
+    Am 2026-12-12 mit Freigabe des Nutzers von Claude durchlaufen, mit Crush über `npm` an einem Probedienst
+    aus `dist\`: installiert, nach Updates gesehen, aktualisiert, entfernt, jede Sitzung mit Exitcode 0, der
+    Rechner danach wie vorher (Vertrag 0008, Nachweis zu Schritt 11). Offen für die Abnahme: am Fenster
+    ansehen, der Weg `winget`, der erste Start einer CLI.
 
 ### Stufe C – Quellen im Netz
 
@@ -143,6 +147,10 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
    „Installieren" – der Plan zeigt den Befehl; nach der Freigabe läuft er sichtbar als Sitzung, Rückfragen
    beantwortest du. Danach steht die CLI mit Fassung da. „Nach Updates sehen", „Aktualisieren", und zuletzt
    „Entfernen": Einstellungen und Anmeldung der CLI sind danach noch da.
+   Über die Befehlszeile ist das am 2026-12-12 mit Crush über `npm` durchlaufen (Nachweis im Vertrag). Für
+   dich bleibt: einmal in der Ansicht „CLIs" am Fenster, wo du die Ausgabe der Sitzung siehst; einmal über
+   `winget` (goose geht nur so); und der erste Start einer installierten CLI mit Anmeldung – erst danach
+   lässt sich sehen, ob „Entfernen" die Einstellungen wirklich lässt.
 5. **Abschalten** an einer der vier eingebauten CLIs: Profil nicht startbar, kein Feld im Kopf, eine
    laufende Sitzung läuft weiter; nach dem Anschalten ist alles wie vorher.
 6. **Quellen im Netz** (Schritt 15): den Schlüssel als Umgebungsvariable setzen (der Hub fragt nur nach
