@@ -63,7 +63,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
    für den Schlüsselspeicher" und „Aufschließen"; Hinweis und Zeile in „Quellen"; der Start eines Profils
    am geschlossenen Speicher fragt nach dem Passwort und startet danach. Aufbau wie die übrigen Dialoge
    (Richtung A, Farben nur in `Theme.xaml`). Am Fenster gegen einen Probedienst prüfen, mit Bild.
-7. [Claude-prüfbar] Ausgelieferte Fassung: `dist\` neu bauen und signieren; das ausgelieferte
+7. [erledigt] [Claude-prüfbar] Ausgelieferte Fassung: `dist\` neu bauen und signieren; das ausgelieferte
    `tirnanog.exe` (Native AOT) legt an einem Probedienst einen Speicher an, speichert, schließt zu, schließt
    auf. Nachweis im Vertrag.
 8. [braucht Nutzer/Unreal/Hardware] Abnahme am Rechner: das eigene Passwort setzen, den Schlüssel einer

@@ -267,6 +267,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   geschlossenen Speicher lässt sich starten: nach „Starten" fragt die Oberfläche nach dem Passwort.
   Vertrag 0009 bekommt dazu die Nachträge N20 bis N27 (zur Abnahme). `dist\` ist noch die alte Fassung
   (Schritt 7).
+- Plan 0004, Schritt 7: `dist\` enthält den Schlüsselspeicher. Die ausgelieferte Befehlszeile (Native AOT,
+  signiert) hat an einem Probedienst einen Speicher angelegt, einen Schlüssel gespeichert, zugeschlossen,
+  aufgeschlossen, das Passwort geändert und nach einem Neustart des Dienstes eine Sitzung mit dem
+  gespeicherten Schlüssel gestartet. Der Nachweis steht in Vertrag 0009. Offen sind die Abnahme am Rechner
+  (Schritt 8) und die der Nachträge (Schritt 9).
 - Plan 0005 „Bauumgebung in Docker" als Vormerkung für später: je Projekt ein Container, in dem die
   Agenten bauen und testen. Noch ohne Vertrag; der Plan nennt die sechs Fragen, die davor zu klären sind.
 

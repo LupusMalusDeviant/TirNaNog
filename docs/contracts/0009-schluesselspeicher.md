@@ -489,6 +489,46 @@ Nicht geprüft: die Bedienung mit wirklicher Tastatur (Reihenfolge mit Tab, Eing
 Vorleseprogramm, ein wirklicher Schlüssel an einer wirklichen Quelle, der Neustart des Dienstes am Fenster
 und die Fassung aus `dist\` (Schritt 7). Das steht in der Prüfliste des Plans.
 
+### Nachweis zu Schritt 7 (die ausgelieferte Fassung)
+
+Schritt 7 bringt keinen Nachtrag. `scripts\publish.ps1` hat `dist\` am 12.12.2026 aus dem Stand `4c969d3`
+neu gebaut: Exit 0, keine Warnung im Bau, `tirnanog.exe` (Native AOT) und `TirNaNog.App.exe` signiert, beide
+„Valid"; `tirnanog --version` nennt `0.1.0+4c969d3…`. Davor lief aus `dist\` der Hub des Nutzers; er ist mit
+dessen Zustimmung beendet worden (keine Sitzung offen), und dieselbe Fassung war vorher in einem eigenen
+Ordner gebaut und geprüft.
+
+Das ausgelieferte `tirnanog.exe` als Dienst und als Befehl, an einem Probedienst mit eigenem Datenordner,
+eigener Pipe und eigenem Katalog. Passwörter und Schlüssel waren erfunden und kamen über die
+Standardeingabe; die Quelle gibt es nicht (`.example`), und die CLI der Probe war PowerShell ohne Profil und
+ohne Modell.
+
+- `secrets` ohne Speicher: „noch nicht angelegt". `secrets password` legt ihn an, `source key mammut`
+  speichert, `source ls` zeigt „gespeichert".
+- `secrets lock`: „zu, 1 Schlüssel"; `profile ls` nennt das Profil an der Quelle „nein: Der Schlüsselspeicher
+  ist zu. …", `new` mit diesem Profil endet mit Exit 1 und demselben Satz.
+- `secrets unlock` mit falschem Passwort: Exit 1, „Das Passwort stimmt nicht."; mit dem richtigen: „offen,
+  1 Schlüssel"; `secrets --json` gibt `{"state":"open","keys":1}`.
+- `secrets password` mit bisherigem und neuem Passwort ändert es; das alte schließt danach nicht mehr auf
+  (Exit 1).
+- Dienst beendet und neu gestartet: der Speicher ist zu, `source ls` zeigt „Speicher zu"; das neue Passwort
+  schließt auf.
+- `new --profile probe-an-mammut` startet die Sitzung. Sie hat den Fingerabdruck (SHA-256) ihrer Variable
+  mit dem des gespeicherten Schlüssels verglichen und nur das Urteil in eine Datei geschrieben: „gleich",
+  dazu die Adresse der Quelle mit `/v1`. Der Schlüssel kommt also entschlüsselt und unverändert in der
+  Sitzung an.
+- `source key mammut --clear` und `secrets reset --yes` leeren; `secrets` sagt danach wieder „noch nicht
+  angelegt".
+- Im Datenordner, bei beendetem Dienst, einmal mit gespeichertem Schlüssel und einmal am Ende: Passwort,
+  neues und falsches Passwort und der Schlüssel in 0 Dateien, die Kennung der Quelle als Gegenprobe in 2.
+
+Die neu gebaute Oberfläche lief (aus dem eigenen Ordner, gleicher Stand) gegen einen Probedienst derselben
+Fassung: „Quellen" mit offenem und geschlossenem Speicher, „Aufschließen …", im Dialog der Quelle „gespeichert
+am 12.12.2026"; das Vorleseprogramm bekommt den Stand jetzt als Text.
+
+Nicht geprüft: Linux und macOS (dort läuft der Speicher erst in der CI nach dem ersten Push), ein
+wirklicher Schlüssel an einer wirklichen Quelle und die verdeckte Eingabe an einem wirklichen Terminal
+(Schritt 8 und die Prüfliste des Plans).
+
 ## Entscheidungen
 
 1. **V1 Welches Schloss hat der Speicher? – entschieden am 2026-12-12: b).**
