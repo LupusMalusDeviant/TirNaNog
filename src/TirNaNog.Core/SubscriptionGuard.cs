@@ -5,9 +5,13 @@ namespace TirNaNog.Core;
 /// </summary>
 public static class SubscriptionGuard
 {
-    /// <summary>Variablen, mit denen eine CLI still auf API-Abrechnung umstellen würde.</summary>
+    /// <summary>
+    /// Variablen, mit denen eine CLI still auf API-Abrechnung umstellen würde. <c>ANTHROPIC_AUTH_TOKEN</c>
+    /// gehört dazu: Claude Code zieht es der Anmeldung des Abos vor. Eine Bindung an eine Quelle setzt es
+    /// nach dem Entfernen wieder, mit dem Wert für diese Quelle.
+    /// </summary>
     public static IReadOnlyList<string> KeyVariables { get; } =
-        ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"];
+        ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"];
 
     /// <summary>
     /// Schalter, die eine CLI ohne Terminal laufen lassen oder ohne Tastendruck einen Zug abschicken; an

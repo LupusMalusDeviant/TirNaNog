@@ -468,3 +468,22 @@ string? BeforeSubmit { get; }
 - **Nachweis.** Codex 0.175.0 am 2026-12-11: 4729 Zeichen, „Ende" und Enter ohne Pause – abgeschickt,
   vollständig in der Mitschrift der Sitzung (4729 Zeichen), Antwort „OK". Dieselben 4729 Zeichen mit
   300 ms Abstand und ohne die Taste blieben als „[Pasted Content 4730 chars]" im Eingabefeld stehen.
+
+## Nachtrag vom 2026-12-12 – `ANTHROPIC_AUTH_TOKEN` ist eine Schlüsselvariable (zur Abnahme)
+
+Anlass: das Review vor dem ersten Push (Befund 2), und die Stelle „Bekannt" in Vertrag 0008 (Nachweis zu
+Schritt 14). Claude Code zieht `ANTHROPIC_AUTH_TOKEN` der Anmeldung des Abos vor. Stand die Variable in der
+Umgebung des Dienstes, lief ein Abo-Profil still über die API-Abrechnung.
+
+- Die Liste der Schlüsselvariablen des Abo-Schutzes (oben und in ADR 0001) hat einen fünften Namen:
+  `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`.
+- Wie die anderen fällt sie bei jedem Profil weg, auch bei den Befehlen, die der Hub selbst ausführt, und
+  bei Quellen, die er startet; war sie gesetzt, nennt die Sitzung das, ohne den Wert.
+- Die Bindung von Claude Code an eine Quelle setzt die Variable danach wieder, mit dem Wert für diese
+  Quelle (Vertrag 0004, B2: was später kommt, gewinnt). Daran ändert sich nichts.
+- Als Name der Schlüsselvariable einer Quelle und als Token-Variable des MCP-Eintrags geht sie damit
+  nicht mehr; dort galt das für die anderen vier schon.
+
+Nachweis: `AdaptersTests` (eine geerbte Variable erreicht keine Abo-Sitzung, bei Claude Code und Codex,
+und die Meldung nennt den Wert nicht) und `ProfileBindingTests` (geerbt, entfernt, von der Bindung neu
+gesetzt).

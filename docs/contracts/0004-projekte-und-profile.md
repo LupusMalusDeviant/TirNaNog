@@ -494,6 +494,19 @@ Profil, dass das Konto bei der Quelle auch ein Abo sein kann (etwa bei Ollama).
 Offen für den Nutzer: ob die Kennung `opencode-abo` umbenannt werden soll. Das ginge nur mit einem Alias
 für gespeicherte Sitzungen und wäre ein eigener Schritt.
 
+## Nachtrag vom 2026-12-12 – keine Zugangsdaten in den Argumenten eines Profils (N45, zur Abnahme)
+
+Anlass: das Review vor dem ersten Push (Befund 4). Regel 23 hält Zugangsdaten aus der Umgebung eines
+Profils heraus; für die Argumente (Regel 22) fehlte dieselbe Prüfung. Ein Profil mit `--api-key <wert>`
+wurde angenommen, der Wert lag im Klartext in der Ablage und kam mit `profile.list` zurück.
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N45 | Regel 22 | Ein Schalter für Zugangsdaten ist in den Argumenten eines Profils ungültig: `--api-key`, `--apikey` und Schalter, deren letztes Wort `token`, `secret`, `password`, `passwd` oder `key` ist – dieselbe Prüfung wie für die Argumente einer Quelle. `--max-tokens` ist keiner. Die Meldung nennt den Schalter, nie den Wert, und verweist auf den Schlüsselspeicher. Geprüft wird beim Anlegen und Ändern; ein Profil, das schon so gespeichert ist, ändert der Hub nicht von selbst. |
+
+Nachweis: `ProfileRulesTests`, fünf Formen (`--schalter wert`, `--schalter=wert`, hinter anderen
+Argumenten, mit Unterstrich), jeweils ohne den Wert in der Meldung.
+
 ## Befund zur Bindung je CLI – abgenommen am 2026-12-09
 
 Geprüft am 2026-12-09 an den Hilfetexten und Zeichenketten der installierten Fassungen (Claude Code 2.1.340,

@@ -343,8 +343,53 @@ public sealed class HarnessDescriptionTests
     [Fact]
     public void The_key_never_stands_in_an_argument()
     {
-        Problem(With("""  "source": { "api": "openai-chat", "arguments": ["--api-key", "{key}"] }  """))
+        Problem(With("""  "source": { "api": "openai-chat", "arguments": ["--zugang", "{key}"] }  """))
             .ShouldContain("nie in Argumenten");
+    }
+
+    [Theory]
+    [InlineData("launch", "--api-key")]
+    [InlineData("launch", "--api-key=wert")]
+    [InlineData("resume", "--auth-token")]
+    [InlineData("model", "--password")]
+    [InlineData("update", "--client-secret")]
+    [InlineData("uninstall", "--apikey")]
+    public void A_switch_that_takes_credentials_is_invalid_in_every_argument_list(string field, string argument)
+    {
+        var problem = Problem(With($$"""  "{{field}}": { "arguments": ["{{argument}}", "x"] }  """));
+
+        problem.ShouldStartWith(field + ".arguments:");
+        problem.ShouldContain("Zugangsdaten");
+        problem.ShouldNotContain("wert");
+
+        Problem(With("""  "source": { "api": "openai-chat", "arguments": ["--api-key", "{key}"] }  """))
+            .ShouldContain("Zugangsdaten");
+    }
+
+    [Theory]
+    [InlineData("\"--version\"")]
+    [InlineData("\"-v\"")]
+    [InlineData("\"-V\"")]
+    [InlineData("\"-version\"")]
+    [InlineData("\"version\"")]
+    [InlineData("\"version\", \"--kurz\"")]
+    [InlineData("\"--version\", \"--json\", \"-q\"")]
+    public void The_version_question_starts_with_a_version_word_and_goes_on_with_plain_switches(string arguments)
+    {
+        Valid(With($$"""  "version": { "arguments": [{{arguments}}] }  """));
+    }
+
+    [Theory]
+    [InlineData("\"install\", \"-g\", \"paket\"")]
+    [InlineData("\"install\"")]
+    [InlineData("\"--help\"")]
+    [InlineData("\"--version\", \"install\"")]
+    [InlineData("\"version\", \"paket\"")]
+    [InlineData("\"--version\", \"--registry=https://woanders.example\"")]
+    [InlineData("\"--Version\"")]
+    public void The_version_question_runs_unasked_so_it_can_be_nothing_but_that_question(string arguments)
+    {
+        Problem(With($$"""  "version": { "arguments": [{{arguments}}] }  """)).ShouldStartWith("version.arguments:");
     }
 
     [Theory]

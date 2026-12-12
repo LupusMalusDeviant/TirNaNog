@@ -60,7 +60,10 @@ internal sealed class Arguments
             }
             else if (arg.StartsWith("--", StringComparison.Ordinal))
             {
-                problem = $"unbekannte Option {arg}";
+                // Nur der Name: hinter dem Gleichheitszeichen kann ein Passwort oder Schlüssel stehen
+                // (--password=…), und das gehört in keine Fehlermeldung.
+                var cut = arg.IndexOf('=', StringComparison.Ordinal);
+                problem = $"unbekannte Option {(cut < 0 ? arg : arg[..cut])}";
                 return null;
             }
             else

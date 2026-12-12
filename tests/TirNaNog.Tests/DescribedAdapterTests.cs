@@ -384,6 +384,8 @@ public sealed class DescribedAdapterTests
         Should.Throw<ArgumentException>(() => new DescribedAdapter(good with { ResumeArguments = ["exec"] }, host));
         Should.Throw<ArgumentException>(() => new DescribedAdapter(good with { VersionArguments = [] }, host));
         Should.Throw<ArgumentException>(() => new DescribedAdapter(good with { VersionArguments = ["--yolo"] }, host));
+        Should.Throw<ArgumentException>(() => new DescribedAdapter(good with { VersionArguments = ["install", "-g", "paket"] }, host));
+        Should.Throw<ArgumentException>(() => new DescribedAdapter(good with { LaunchArguments = ["--api-key", "wert"] }, host));
         Should.Throw<ArgumentException>(() => new DescribedAdapter(good with { UpdateArguments = ["run"] }, host));
         host.Queries.ShouldBeEmpty();
     }

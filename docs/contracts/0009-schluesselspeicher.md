@@ -3,8 +3,8 @@
 Status: **Angenommen** · 2026-12-12 · V1: b), überall ein Passwort · V2 bis V6: jeweils a) ·
 Entscheidung: `docs/adr/0008-schluessel-der-quellen-im-hub.md` · Bau: `docs/plans/0004-schluesselspeicher.md` ·
 offen: die Nachträge N1 bis N6 aus dem Bau von Schritt 2, N7 bis N11 aus dem Bau von Schritt 3, N12 bis
-N15 aus dem Bau von Schritt 4, N16 bis N19 aus dem Bau von Schritt 5 und N20 bis N27 aus dem Bau von
-Schritt 6 (zur Abnahme, unten)
+N15 aus dem Bau von Schritt 4, N16 bis N19 aus dem Bau von Schritt 5, N20 bis N27 aus dem Bau von
+Schritt 6 und N28 aus dem Review vor dem ersten Push (zur Abnahme, unten)
 
 ## Zweck
 
@@ -528,6 +528,14 @@ am 12.12.2026"; das Vorleseprogramm bekommt den Stand jetzt als Text.
 Nicht geprüft: Linux und macOS (dort läuft der Speicher erst in der CI nach dem ersten Push), ein
 wirklicher Schlüssel an einer wirklichen Quelle und die verdeckte Eingabe an einem wirklichen Terminal
 (Schritt 8 und die Prüfliste des Plans).
+
+## Nachtrag vom 2026-12-12 – aus dem Review vor dem ersten Push (N28, zur Abnahme)
+
+- **N28 Auch hinter einer unbekannten Option wird nichts wiederholt** (ergänzt N17; Befund 13 des
+  Reviews). `--password=<wert>` oder `--key=<wert>` wurde abgewiesen, die Meldung nannte aber die ganze
+  Option samt Wert. Jetzt nennt „unbekannte Option" bei jedem Befehl nur den Namen bis zum
+  Gleichheitszeichen. Nachweis: `SecretsCommandTests`, vier Aufrufe, je als `--option=wert` und als
+  `--option wert`: Exit 2, der Name steht in der Meldung, der Wert nicht.
 
 ## Entscheidungen
 

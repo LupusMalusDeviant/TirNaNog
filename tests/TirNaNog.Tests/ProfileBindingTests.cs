@@ -239,7 +239,9 @@ public sealed class ProfileBindingTests
 
         Holds(spec.Arguments, modelSwitch, "anderes-modell").ShouldBeTrue();
         spec.Environment.Keys.ShouldNotContain("ANTHROPIC_BASE_URL");
-        spec.Environment.Keys.ShouldNotContain("ANTHROPIC_AUTH_TOKEN");
+
+        // Als Schlüsselvariable des Abo-Schutzes steht sie auf „entfernen“, nie mit einem Wert.
+        spec.Environment.ShouldContainKeyAndValue("ANTHROPIC_AUTH_TOKEN", null);
         spec.Environment.Keys.ShouldNotContain(OpenCodeAdapter.ConfigVariable);
         spec.Arguments.ShouldNotContain("--oss");
         spec.Arguments.ShouldNotContain("--standalone");
@@ -264,6 +266,7 @@ public sealed class ProfileBindingTests
     {
         var host = new FakeHost();
         host.Variables["ANTHROPIC_API_KEY"] = "gesetzt";
+        host.Variables[ClaudeAdapter.LoginVariable] = "geerbt";
         var profile = Own("claude") with
         {
             SourceId = "quelle",
@@ -286,13 +289,19 @@ public sealed class ProfileBindingTests
         spec.Environment["MAX_THINKING_TOKENS"].ShouldBe("0");
         spec.Environment["ANTHROPIC_BASE_URL"].ShouldBe("http://127.0.0.1:11434");
         spec.Environment["TIRNANOG_TOKEN"].ShouldBe("zufall");
-        foreach (var name in SubscriptionGuard.KeyVariables)
+        foreach (var name in SubscriptionGuard.KeyVariables.Where(n => n != ClaudeAdapter.LoginVariable))
         {
             spec.Environment.ShouldContainKeyAndValue(name, null);
         }
 
-        spec.Notices.Count.ShouldBe(2);
-        spec.Notices.ShouldAllBe(n => !n.Contains("gefälscht", StringComparison.Ordinal) && !n.Contains("gesetzt", StringComparison.Ordinal));
+        // Die geerbte Anmeldung fällt weg; danach setzt die Bindung den Wert für diese Quelle.
+        spec.Environment[ClaudeAdapter.LoginVariable].ShouldBe(ClaudeAdapter.SourceLogin);
+
+        spec.Notices.Count.ShouldBe(3);
+        spec.Notices.ShouldContain(n => n.Contains(ClaudeAdapter.LoginVariable, StringComparison.Ordinal));
+        spec.Notices.ShouldAllBe(n => !n.Contains("gefälscht", StringComparison.Ordinal)
+            && !n.Contains("gesetzt", StringComparison.Ordinal)
+            && !n.Contains("geerbt", StringComparison.Ordinal));
     }
 
     [Fact]

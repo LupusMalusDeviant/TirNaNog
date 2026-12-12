@@ -122,6 +122,24 @@ public sealed class AdaptersTests
         spec.Notices.ShouldAllBe(n => !n.Contains("sk-", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("claude")]
+    [InlineData("codex")]
+    public void An_inherited_login_token_does_not_reach_a_subscription_session(string id)
+    {
+        // Claude Code zöge ANTHROPIC_AUTH_TOKEN der Anmeldung des Abos vor: das Abo würde still zur API-Abrechnung.
+        var inherited = Guid.NewGuid().ToString("N");
+        var host = new FakeHost();
+        host.Variables["ANTHROPIC_AUTH_TOKEN"] = inherited;
+
+        var spec = Adapter(host, id).BuildLaunch(Request(Abo));
+
+        SubscriptionGuard.KeyVariables.ShouldContain("ANTHROPIC_AUTH_TOKEN");
+        spec.Environment.ShouldContainKeyAndValue("ANTHROPIC_AUTH_TOKEN", null);
+        spec.Notices.ShouldHaveSingleItem().ShouldContain("ANTHROPIC_AUTH_TOKEN");
+        spec.Notices.ShouldAllBe(n => !n.Contains(inherited, StringComparison.Ordinal));
+    }
+
     [Fact]
     public void A_local_launch_loses_the_key_variables_too()
     {

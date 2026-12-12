@@ -251,7 +251,7 @@ public sealed class SecretLaunchTests
 
         // Die Variable des Nutzers gilt nicht mehr: die CLI bekommt ihren Namen nicht.
         given.ShouldAllBe(text => !text.Contains(KeyName, StringComparison.Ordinal));
-        start.Environment.Keys.ShouldNotContain(ClaudeAdapter.LoginVariable);
+        start.Environment.GetValueOrDefault(ClaudeAdapter.LoginVariable).ShouldBeNull();
         FilesHolding(hub.DataDir, value).ShouldBeEmpty();
     }
 

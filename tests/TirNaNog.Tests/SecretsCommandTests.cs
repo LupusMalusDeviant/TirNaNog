@@ -100,6 +100,27 @@ public sealed class SecretsCommandTests
         error.ShouldNotContain(secret);
     }
 
+    [Theory]
+    [InlineData("password", "secrets", "unlock")]
+    [InlineData("password", "secrets", "password")]
+    [InlineData("key", "source", "key", "mammut")]
+    [InlineData("token", "ls")]
+    public async Task A_value_behind_an_unknown_option_is_not_repeated_either(string option, params string[] args)
+    {
+        var secret = Value();
+
+        var joined = await RunAsync(CliRunner.HostWithoutService(), [.. args, $"--{option}={secret}"]);
+        var apart = await RunAsync(CliRunner.HostWithoutService(), [.. args, $"--{option}", secret]);
+
+        foreach (var (code, output, error) in (IEnumerable<(ExitCode, string, string)>)[joined, apart])
+        {
+            code.ShouldBe(ExitCode.Usage);
+            output.ShouldBeEmpty();
+            error.ShouldContain($"--{option}");
+            error.ShouldNotContain(secret);
+        }
+    }
+
     [Fact]
     public async Task Secrets_shows_the_state_and_what_to_do_next()
     {

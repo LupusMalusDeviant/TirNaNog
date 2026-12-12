@@ -775,7 +775,7 @@ public sealed class NetworkSourceTests
         string[] given = [.. start.Arguments, .. start.Environment.Values.Select(v => v ?? string.Empty)];
         given.ShouldAllBe(text => !text.Contains(KeyValue, StringComparison.Ordinal));
         given.ShouldContain(text => text.Contains(KeyName, StringComparison.Ordinal));
-        start.Environment.Keys.ShouldNotContain(ClaudeAdapter.LoginVariable);
+        start.Environment.GetValueOrDefault(ClaudeAdapter.LoginVariable).ShouldBeNull();
         hub.Notifications.All.ShouldAllBe(n => n.Params == null || !n.Params.Value.GetRawText().Contains(KeyValue, StringComparison.Ordinal));
         FilesHolding(hub.DataDir, KeyValue).ShouldBeEmpty();
     }

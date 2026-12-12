@@ -1,0 +1,106 @@
+# Plan 0006 – Befunde aus dem Review vor dem ersten Push
+
+Stand: 2026-12-12 · Anlass: das Codex-Review (gpt-6.3-astra) über den ganzen Stand vor dem ersten Push,
+14 Befunde. Entscheidung des Nutzers vom 2026-12-12: die Autorenadresse umschreiben (Befund 1) und die
+Befunde 2, 3, 4 und 13 vor dem Push beheben; die übrigen kommen als offene Punkte in diesen Plan.
+
+Erledigt vor dem Push, mit Nachtrag im Vertrag: Befund 2 (`ANTHROPIC_AUTH_TOKEN` im Abo-Schutz, Vertrag
+0003), Befund 3 (Frage nach der Fassung, Vertrag 0008 N93), Befund 4 (Zugangsdaten in Argumenten, Vertrag
+0004 N45 und Vertrag 0008 N94), Befund 13 (Wert hinter einer unbekannten Option, Vertrag 0009 N28).
+
+## Ziel
+
+Jeder offene Befund ist entweder am Code widerlegt oder behoben, mit einem Test, der den Fehlerfall zeigt,
+und wo eine abgenommene Regel sich ändert, mit einem Nachtrag im Vertrag.
+
+Abnahmekriterium: zu jedem Schritt unten steht im zugehörigen Vertrag, was gilt und wie es geprüft ist;
+`scripts/verify.ps1` ist grün; ein Folge-Review nennt keinen dieser Befunde mehr.
+
+## Schritte
+
+Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan done <plan> <schritt>`.
+
+Die Befunde 7 bis 12 und 14 sind **nicht nachgeprüft**: jeder Schritt beginnt damit, die Angabe des Reviews
+am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten und nichts geändert.
+
+### Sicherheit
+
+1. [Claude-prüfbar] **Befund 7 – die Pipe weist entfernte Clients nicht ab** (mittel).
+   `src/TirNaNog.Dienst/HubServer.cs` (`CreateListener`), `src/TirNaNog.Dienst/DataChannel.cs`.
+   `PipeOptions.CurrentUserOnly` regelt die Rechte; laut Review setzt die Laufzeit unter Windows
+   `PIPE_REJECT_REMOTE_CLIENTS` nicht. Prüfen an der Laufzeit, dann für beide Pipes entfernte Clients
+   abweisen. Vertrag 0002.
+2. [Claude-prüfbar] **Befund 9 – `.cmd` und `.bat` laufen über `cmd.exe`** (mittel).
+   `src/TirNaNog.Pty/CommandLine.cs`, `src/TirNaNog.Dienst/SystemHost.cs`, `src/TirNaNog.Core/Mcp.cs`.
+   Sonderzeichen der Shell in Argumenten (etwa in einer MCP-Adresse) könnten etwas anderes ausführen als
+   angezeigt. Prüfen, welche Zeichen durchkommen; dann entweder ohne Shell starten oder für diesen Weg
+   streng prüfen.
+3. [Claude-prüfbar] **Befund 10 – die MCP-Rückfrage ist nicht an das gezeigte Ziel gebunden** (mittel).
+   `src/TirNaNog/Commands/Mcp.cs`, `src/TirNaNog.Dienst/McpSync.cs`. Der Aufruf schickt nur die CLI und
+   den Schalter „ersetzen"; ein anderer Client kann das Ziel dazwischen ändern. Außerdem laut Review:
+   `remove` ruft auch ohne Rückfrage auf, wenn der Stand unbekannt ist. Vertrag 0006.
+4. [Claude-prüfbar] **Befund 8 – Quelle und Schlüssel werden nicht in einem Zug gelöscht** (mittel).
+   `src/TirNaNog.Dienst/SourceManager.cs`, `src/TirNaNog.Dienst/SecretManager.cs`. Ein Abbruch dazwischen
+   ließe einen Schlüssel ohne Quelle zurück; eine spätere Quelle mit derselben Kennung bekäme ihn.
+   Vertrag 0009.
+5. [Claude-prüfbar] **Befund 12 – die Aufzeichnung der Signale schreibt ganze Hook-Daten** (mittel).
+   `src/TirNaNog.Dienst/SessionManager.cs`, `src/TirNaNog/Commands/Signal.cs`. Bei eingeschalteter
+   Aufzeichnung könnten Zugangsdaten aus Werkzeug-Ausgaben in `signale.jsonl` landen. Nur aufzeichnen,
+   was der Hub auswertet.
+6. [Claude-prüfbar] **Befund 14 – der End-to-End-Test unter Windows öffnet den Hub mit dem wirklichen
+   Home-Ordner** (mittel). `tests/TirNaNog.Tests/EndToEndTests.cs`, `src/TirNaNog.Dienst/UsageManager.cs`.
+   Läuft der Zeitgeber für den Verbrauch, könnte er wirkliche Dateien der CLIs lesen. Home, Variablen und
+   Katalog des Tests verlegen.
+
+### Richtigkeit
+
+7. [Claude-prüfbar] **Befund 11 – gescheiterte MCP-Befehle gelten als gelungen** (mittel).
+   `src/TirNaNog.Dienst/SystemHost.cs` (`Query`), `src/TirNaNog.Dienst/McpSync.cs`. Der Exit-Code wird
+   nicht gelesen; ein unlesbarer Stand danach zählt als Erfolg. Vertrag 0006.
+
+### Vor dem ersten Release
+
+8. [Claude-prüfbar] **Befund 6 – der Release-Workflow baut nichts Brauchbares** (hoch, stimmt).
+   `.github/workflows/release.yml`, `scripts/publish.sh`, `scripts/publish.ps1`. Der Workflow sucht
+   `tir-na-nog`, das Programm heißt `tirnanog`; er ruft `publish.ps1 -Rid` auf, den Parameter gibt es
+   nicht; er erwartet `artifacts/<rid>/`, gebaut wird nach `dist\`; hochgeladen würde eine einzelne Datei
+   ohne die SQLite-Bibliothek, den Katalog und die Oberfläche. Er läuft nur bei einem Tag `v*`. Namen,
+   Ordner und Parameter angleichen, je Plattform ein Archiv des ganzen Ordners.
+9. [braucht Nutzer/Unreal/Hardware] Entscheiden, wie ein Release unter Windows signiert wird. Der
+   Workflow erwartet die `.pfx` als Secret im Repository (`SIGN_PFX_BASE64`, `SIGN_PFX_PASSWORD`); die
+   Hausregel sagt, dass die `.pfx` den Rechner nicht verlässt. Entweder signiert der Nutzer das Release
+   auf seinem Rechner, oder er hinterlegt die Secrets selbst.
+
+### Gehört in einen eigenen Vertrag
+
+10. [braucht Nutzer/Unreal/Hardware] **Befund 5 – der Dienst läuft nicht unter Linux und macOS** (hoch,
+    stimmt, bekannt). `Hub.OpenDefault` wirft außerhalb von Windows, weil es dort kein ConPTY gibt; die
+    Suche nach Programmen kennt nur Windows. Das ist der Kern des vorgeschlagenen Vertrags „entfernte
+    Rechner" (PTY für Unix, Start des Dienstes je Plattform). Bis dahin laufen unter Linux nur die Tests
+    der plattformneutralen Teile, auch der Schlüsselspeicher. Der Nutzer entscheidet, wann der Vertrag
+    entworfen wird.
+
+### Offen aus Befund 1
+
+11. [braucht Nutzer/Unreal/Hardware] Die Beispiele in den Verträgen 0002 und 0004 und in
+    `docs/runbooks/bauen-und-starten.md` nennen den Ordner `X:\CodingAdventures2\TirNaNog`, ein Test den
+    Pfad `C:\Users\Anwender\…`. Nichts davon nennt eine Person; ob es trotzdem durch erfundene Pfade
+    ersetzt werden soll, entscheidet der Nutzer.
+
+## Risiken
+
+- Die Befunde 7 bis 12 und 14 stammen aus einem Lesen des Codes, nicht aus einem Lauf. Einer oder mehrere
+  können sich als unzutreffend erweisen; dann wird nichts gebaut.
+- Befund 9 kann eine Änderung an der Art erzwingen, wie der Hub `.cmd`-Starter von CLIs aufruft (npm legt
+  solche an). Das berührt jede CLI, die über npm installiert ist, und braucht eine Probe mit einer
+  Wegwerf-Konfiguration.
+- Befund 7 lässt sich über die Schnittstelle von .NET nicht mit einem Schalter beheben; es braucht eine
+  Zugriffsregel oder einen eigenen Aufruf von Windows.
+
+## Prüfliste für den Nutzer
+
+1. Die Nachträge abnehmen, die vor dem Push entstanden sind: Vertrag 0003 (Nachtrag vom 2026-12-12),
+   Vertrag 0004 N45, Vertrag 0008 N93 bis N95, Vertrag 0009 N28.
+2. Schritt 9 entscheiden (Signieren eines Release).
+3. Schritt 10 entscheiden (Vertrag „entfernte Rechner").
+4. Schritt 11 entscheiden (Beispielpfade).

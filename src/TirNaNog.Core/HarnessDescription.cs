@@ -241,7 +241,7 @@ public static class HarnessDescriptionRules
             }
         }
 
-        return description.VersionArguments.Count == 0 ? "Ohne Argument wäre die Frage nach der Fassung ein Start." : null;
+        return VersionProblem(description.VersionArguments);
     }
 
     /// <summary>
@@ -317,6 +317,11 @@ public static class HarnessDescriptionRules
         if (!Command(root, "version", NoPlaceholders, out var versionArguments, out var problem))
         {
             return Fail(problem);
+        }
+
+        if (versionArguments is not null && VersionProblem(versionArguments) is { } versionProblem)
+        {
+            return Fail($"version.arguments: {versionProblem}");
         }
 
         if (!Command(root, "launch", NoPlaceholders, out var launch, out problem, allowEmpty: true))
@@ -664,6 +669,44 @@ public static class HarnessDescriptionRules
             if (value is not null && ProfileRules.ConsentValues.Any(c => c.Switch == name && c.Value == value))
             {
                 return $"{name} {value} überspringt die Zustimmung des Nutzers.";
+            }
+
+            // In einer Beschreibung steht nie ein Schlüssel, auch nicht hinter einem Schalter.
+            if (SourceRules.FindSecretArgument([argument]) is { } secret)
+            {
+                return $"{secret} sieht nach Zugangsdaten aus; in den Argumenten einer Beschreibung steht kein Schlüssel.";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Womit eine Frage nach der Fassung beginnt.</summary>
+    public static IReadOnlyList<string> VersionWords { get; } = ["--version", "-version", "-v", "-V", "version"];
+
+    /// <summary>
+    /// Prüft die Frage nach der Fassung. Sie läuft ohne Rückfrage, sobald der Hub die CLI kennt, und darf
+    /// deshalb nichts anderes sein als diese Frage: sie beginnt mit einem der <see cref="VersionWords"/>,
+    /// danach kommen nur Schalter ohne Wert. Ein Unterbefehl oder ein Paketname käme so nie zur Ausführung.
+    /// </summary>
+    public static string? VersionProblem(IReadOnlyList<string> arguments)
+    {
+        if (arguments.Count == 0)
+        {
+            return "Ohne Argument wäre die Frage nach der Fassung ein Start.";
+        }
+
+        if (!VersionWords.Contains(arguments[0], StringComparer.Ordinal))
+        {
+            return $"die Frage nach der Fassung beginnt mit einem von {string.Join(", ", VersionWords)}; "
+                + "sie läuft ohne Rückfrage und darf nichts anderes ausführen.";
+        }
+
+        foreach (var argument in arguments.Skip(1))
+        {
+            if (!argument.StartsWith('-') || argument.Contains('=', StringComparison.Ordinal))
+            {
+                return "nach dem ersten Argument der Frage nach der Fassung gehen nur Schalter ohne Wert.";
             }
         }
 

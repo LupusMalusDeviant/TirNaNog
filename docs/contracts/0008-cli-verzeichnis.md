@@ -3,8 +3,8 @@
 Status: **Abgenommen** · 2026-12-11 · V1 bis V7 entschieden, jeweils a) · die Nachträge N1 bis N5 aus dem
 Befund zu Teil B und N58 bis N63 aus dem Befund zu Teil C abgenommen am 2026-12-11 · V8 (die Anzeige)
 entschieden am 2026-12-12: Variante A · offen: die Nachträge N6 bis N57 aus dem Bau der Schritte 1 bis 4
-und 7 bis 10, N64 bis N72 aus dem Bau von Schritt 14, N73 bis N84 aus dem Bau von Schritt 17 und N85 bis
-N91 aus dem Bau von Schritt 19 (zur Abnahme, unten)
+und 7 bis 10, N64 bis N72 aus dem Bau von Schritt 14, N73 bis N84 aus dem Bau von Schritt 17, N85 bis
+N91 aus dem Bau von Schritt 19, N92 und N93 bis N95 aus dem Review vor dem ersten Push (zur Abnahme, unten)
 
 Der Nutzer will jede Coding-CLI frei führen können: weitere CLIs über den Hub installieren, deaktivieren,
 aktualisieren und löschen, und sie mit beliebigen Modell-Quellen verbinden (genannt: Ollama, Open WebUI,
@@ -1455,3 +1455,24 @@ Installation selbst war echt und galt für den ganzen Rechner.
   OpenCode bekommt ohne Quelle `unknown` wie eine beschriebene CLI, und in der Ansicht „CLIs" trägt es die
   Marke „eigene Anmeldung" statt „Abo". Was eine beschriebene CLI sonst von einer eingebauten
   unterscheidet (Herkunft, Verwaltung, Prüfung des Modellnamens), bleibt, wie es ist.
+
+## Nachtrag vom 2026-12-12 – aus dem Review vor dem ersten Push (N93 bis N95, zur Abnahme)
+
+- **N93 Die Frage nach der Fassung ist nichts als diese Frage** (ergänzt N7 und N8; Befund 3 des Reviews).
+  Sie läuft ohne Rückfrage, sobald der Hub eine Beschreibung aufnimmt. Bisher galt für `version` nur die
+  Verbotsliste der anderen Listen; eine Beschreibung konnte so als „Fassung" einen beliebigen Befehl
+  nennen, etwa `install -g <paket>` mit einem Paketverwalter als Programm. Jetzt beginnt `version` mit
+  einem von `--version`, `-version`, `-v`, `-V`, `version`, und danach kommen nur Schalter ohne Wert
+  (`version --kurz` geht, `version paket` und `--version --registry=…` nicht). Alles, was etwas
+  ausführt, bleibt bei `update`, `uninstall` und den Wegen der Verwaltung: mit Plan und Rückfrage.
+- **N94 Kein Schalter für Zugangsdaten in den Argumenten einer Beschreibung** (Befund 4). Für jede Liste
+  gilt dieselbe Prüfung wie für die Argumente einer Quelle: `--api-key`, `--apikey` und Schalter, deren
+  letztes Wort `token`, `secret`, `password`, `passwd` oder `key` ist, sind ungültig. `--max-tokens` ist
+  keiner. Die Meldung nennt den Schalter, nie seinen Wert.
+- **N95 `ANTHROPIC_AUTH_TOKEN`** steht jetzt in der Liste des Abo-Schutzes (Vertrag 0003, Nachtrag vom
+  2026-12-12; Befund 2). Der Punkt „Bekannt" im Nachweis zu Schritt 14 ist damit erledigt.
+
+Nachweis: `HarnessDescriptionTests` (sieben gültige und sieben ungültige Fragen nach der Fassung, sechs
+Schalter für Zugangsdaten quer über die Listen) und `DescribedAdapterTests` (ein Adapter aus einer
+solchen Beschreibung entsteht nicht und fragt nichts). Der mitgelieferte Katalog fragt überall mit
+`--version` und bleibt gültig.

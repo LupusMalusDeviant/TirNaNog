@@ -57,9 +57,25 @@ public sealed class ProfileRulesTests
     [InlineData("Modell", "-m", "gpt")]
     [InlineData("Modell", "--model=opus")]
     [InlineData("leer", "--verbose", " ")]
+    [InlineData("Zugangsdaten", "--api-key", "wert-im-klartext")]
+    [InlineData("Zugangsdaten", "--api-key=wert-im-klartext")]
+    [InlineData("Zugangsdaten", "--verbose", "--auth-token", "wert-im-klartext")]
+    [InlineData("Zugangsdaten", "--password=wert-im-klartext")]
+    [InlineData("Zugangsdaten", "--client_secret", "wert-im-klartext")]
     public void Arguments_that_start_headless_skip_consent_or_name_a_model_are_refused(string hint, params string[] arguments)
     {
-        ProfileRules.ArgumentProblem(arguments).ShouldNotBeNull().ShouldContain(hint, Case.Insensitive);
+        var problem = ProfileRules.ArgumentProblem(arguments).ShouldNotBeNull();
+
+        problem.ShouldContain(hint, Case.Insensitive);
+
+        // Was hinter einem Schalter für Zugangsdaten steht, wiederholt die Meldung nicht.
+        problem.ShouldNotContain("wert-im-klartext");
+    }
+
+    [Fact]
+    public void A_switch_that_only_sounds_like_credentials_is_fine()
+    {
+        ProfileRules.ArgumentProblem(["--max-tokens", "4000", "--key-bindings", "vim"]).ShouldBeNull();
     }
 
     [Fact]

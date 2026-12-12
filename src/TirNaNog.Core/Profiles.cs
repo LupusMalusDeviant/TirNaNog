@@ -182,6 +182,14 @@ public static class ProfileRules
             {
                 return $"{name} gehört nicht in die Argumente: das Modell steht im Feld „Modell“.";
             }
+
+            // Wie bei der Umgebung (Regel 23): der Hub speichert keine Zugangsdaten im Profil. Nur der Name
+            // des Schalters steht in der Meldung, nie sein Wert.
+            if (SourceRules.FindSecretArgument([argument]) is { } secret)
+            {
+                return $"{secret} sieht nach Zugangsdaten aus. Der Hub speichert keine im Profil; "
+                    + "der Schlüssel einer Quelle gehört in den Schlüsselspeicher.";
+            }
         }
 
         return null;

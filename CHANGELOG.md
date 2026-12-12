@@ -314,6 +314,17 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Aus dem Review vor dem ersten Push (die übrigen Befunde stehen in Plan 0006):
+  - `ANTHROPIC_AUTH_TOKEN` gehört jetzt zu den Schlüsselvariablen des Abo-Schutzes. Stand die Variable in
+    der Umgebung des Dienstes, lief ein Abo-Profil von Claude Code still über die API-Abrechnung (Vertrag
+    0003, Nachtrag vom 2026-12-12).
+  - Die Frage nach der Fassung in der Beschreibung einer CLI konnte ein beliebiger Befehl sein und lief
+    beim Aufnehmen ohne Rückfrage. Sie beginnt jetzt mit `--version`, `-version`, `-v`, `-V` oder `version`,
+    danach kommen nur Schalter ohne Wert (Vertrag 0008, N93).
+  - Profile und Beschreibungen nahmen Schalter für Zugangsdaten wie `--api-key <wert>` an und speicherten
+    den Wert im Klartext. Solche Schalter sind jetzt ungültig (Vertrag 0004, N45, und Vertrag 0008, N94).
+  - `--password=<wert>` und `--key=<wert>` wurden abgewiesen, die Fehlermeldung wiederholte aber den Wert.
+    „Unbekannte Option" nennt jetzt nur den Namen (Vertrag 0009, N28).
 - Der Hinweis „braucht dich" nach der Abweisung eines Gates hielt nur bis zum nächsten Zustandswechsel der
   Sitzung, also wenige Sekunden. Er bleibt jetzt, bis die Sitzung angesehen wird (Vertrag 0007, Regel 6
   und N4).

@@ -106,6 +106,7 @@
     "docs/plans/0003-cli-verzeichnis.md": "sha256:fece16944a1d1e9a269edc1fa86244edb40dbaed6528d13f9182507f0af1915e",
     "docs/plans/0004-schluesselspeicher.md": "sha256:ac3eeeca7c1ed9d3d7de30e5aa464f23871ced2a2a0abdeceb7a6d3ae672d9b8",
     "docs/plans/0005-bauumgebung-docker.md": "sha256:ab544b7a911792c121df5154dc37e9d8f4af16ae77bdd9735de5929b93127bb3",
+    "docs/plans/0006-befunde-erstes-review.md": "sha256:b5add58ecc5b28d9a050d06b68ec2cd8fb3964e56548b6e88a6eb86bfff96ca5",
     "docs/plans/README.md": "sha256:54c4c6e20a7a67e584a499e2eef3c68191902da53df453e69b7003a847e5954a",
     "docs/prd/README.md": "sha256:3b6ddfcf5dac51330acdc7e57ffddd5bb7d7219c82388587d414b35250189500",
     "docs/reviews/REVIEW_LOG.md": "sha256:426f3b758cbbd175da18818aff15f68d3f9050d25b9de1d6477f92d718511237",
@@ -675,6 +676,11 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "SecretBoard"
+    },
+    {
+      "id": "plan",
+      "version": "1.0.1",
+      "name": "befunde-erstes-review"
     }
   ],
   "resolvedCatalog": [
