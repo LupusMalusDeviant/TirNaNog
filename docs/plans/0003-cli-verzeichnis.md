@@ -76,9 +76,9 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 ### Stufe D – Oberfläche und Katalog
 
-16. [braucht Nutzer/Unreal/Hardware] Zwei Varianten der Ansicht „CLIs" ansehen und wählen (V8): 1280 Pixel
+16. [erledigt] [braucht Nutzer/Unreal/Hardware] Zwei Varianten der Ansicht „CLIs" ansehen und wählen (V8): 1280 Pixel
     und die kleinste Fenstergröße, Kontrast geprüft.
-17. [Claude-prüfbar] Die Ansicht „CLIs" bauen und in „Quellen" die Art „kompatibel"; die Kennzeichnungen
+17. [erledigt] [Claude-prüfbar] Die Ansicht „CLIs" bauen und in „Quellen" die Art „kompatibel"; die Kennzeichnungen
     „eigene Anmeldung" und „Netz" an Profil und Sitzung. Am Fenster gegen einen Probedienst prüfen
     (Bild und UI Automation), Farben nur in `Theme.xaml`.
 18. [braucht Nutzer/Unreal/Hardware] Entscheiden, welche CLIs in den mitgelieferten Katalog kommen.
@@ -121,9 +121,14 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 1. **Nachträge N1 bis N5** in Vertrag 0008 abnehmen (Schritt 6). Erledigt am 2026-12-11, ebenso N58 bis
    N63 aus dem Befund zur Bindung (Schritt 13). Zur Abnahme stehen dort jetzt N6 bis N57 aus dem Bau der
-   Schritte 1 bis 4 und 7 bis 10 und N64 bis N72 aus dem Bau von Schritt 14.
+   Schritte 1 bis 4 und 7 bis 10, N64 bis N72 aus dem Bau von Schritt 14 und N73 bis N84 aus dem Bau von
+   Schritt 17.
 2. **Katalog:** sagen, welche CLIs hinein sollen (Schritt 18).
-3. **Ansicht „CLIs":** aus zwei Varianten wählen (Schritt 16).
+3. **Ansicht „CLIs":** aus zwei Varianten wählen (Schritt 16). Erledigt am 2026-12-12: Variante A, gebaut
+   mit Schritt 17. Am eigenen Fenster ansehen, was Claude nicht prüfen konnte: „+ CLI" mit einer eigenen
+   Beschreibung (der Dateidialog), „Diesen Weg nennen" an einer CLI mit zwei Wegen, und einmal mit dem
+   Vorleseprogramm (Sprachausgabe von Windows) durch die Seite einer CLI gehen – liest es die Zeilen unter
+   „Kann" und „Wege" und den Schalter „An"?
 4. **Verwaltung wirklich ausführen** (Schritt 11), mit einer CLI aus dem Katalog, die du haben willst:
    „Installieren" – der Plan zeigt den Befehl; nach der Freigabe läuft er sichtbar als Sitzung, Rückfragen
    beantwortest du. Danach steht die CLI mit Fassung da. „Nach Updates sehen", „Aktualisieren", und zuletzt
@@ -132,7 +137,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
    laufende Sitzung läuft weiter; nach dem Anschalten ist alles wie vorher.
 6. **Quellen im Netz** (Schritt 15): den Schlüssel als Umgebungsvariable setzen (der Hub fragt nur nach
    ihrem Namen) und danach den Dienst neu starten – er kennt nur, was bei seinem Start gesetzt war. Die
-   Quelle eintragen (das geht erst, wenn die Oberfläche die Art „kompatibel" anbietet, Schritt 17, oder
-   ein Befehl dafür abgenommen ist), ein Profil anlegen, eine Sitzung starten. Erwartet: die Sitzung
+   Quelle eintragen (in „Quellen" mit „+ Quelle", Art „Kompatibel"; das geht seit Schritt 17), ein Profil
+   anlegen und das Modell von Hand eintragen, eine Sitzung starten. Erwartet: die Sitzung
    trägt „Netz", das Feld der CLI im Kopf bewegt sich nicht, und beim Anbieter steht die Anfrage.
 7. **Abnahme des Plans** nach dem Kriterium oben (Schritt 20).

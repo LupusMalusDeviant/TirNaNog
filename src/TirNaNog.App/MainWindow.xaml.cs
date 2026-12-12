@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Threading;
 using TirNaNog.App.Model;
@@ -112,6 +113,15 @@ public partial class MainWindow : Window
         SourcesView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
         SyncView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
         SourcesView.Show(_sources);
+        ClisView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
+        ClisView.TerminalSize = () => (_active.Cols, _active.Rows);
+        ClisView.SessionStarted += (_, session) =>
+        {
+            // Der freigegebene Befehl läuft als Sitzung wie jede andere (Vertrag 0008, Regel 9): sie wird gezeigt.
+            _board.Apply(session);
+            Refresh();
+            ShowSession(session.Id);
+        };
         ProfilesView.SessionRequested += async (_, profileId) => await NewSessionAsync(profileId);
         ProfilesView.SessionChosen += (_, sessionId) => ShowSession(sessionId);
         ProfilesView.Failed += (_, text) => ShowNotice(text, canReconnect: false);
@@ -195,6 +205,7 @@ public partial class MainWindow : Window
         NewButton.IsEnabled = true;
         ProjectsView.Bind(client);
         SourcesView.Bind(client);
+        ClisView.Bind(client);
         SyncView.Bind(client);
         ProfilesView.Bind(client);
         UsageView.Bind(client);
@@ -259,6 +270,7 @@ public partial class MainWindow : Window
         NewButton.IsEnabled = false;
         ProjectsView.Bind(null);
         SourcesView.Bind(null);
+        ClisView.Bind(null);
         SyncView.Bind(null);
         ProfilesView.Bind(null);
         UsageView.Bind(null);
@@ -426,6 +438,7 @@ public partial class MainWindow : Window
         ShowWaiting(sessions);
         ProjectsView.Show(_projects, sessions, _profiles.All());
         SourcesView.Show(_sources);
+        ClisView.Show(_harnesses, sessions);
         ProfilesView.Show(_profiles, _sources, _harnesses, sessions, _projects);
         ShowUsage();
     }
@@ -501,7 +514,7 @@ public partial class MainWindow : Window
     {
         // Das erste „Checked" kommt, während das Fenster noch aufgebaut wird.
         if (ProjectsView is null || SourcesView is null || ProfilesView is null || SyncView is null || SessionsView is null
-            || SplitButton is null)
+            || ClisView is null || SplitButton is null)
         {
             return;
         }
@@ -509,8 +522,12 @@ public partial class MainWindow : Window
         var projects = ProjectsTab.IsChecked == true;
         var sources = SourcesTab.IsChecked == true;
         var profiles = ProfilesTab.IsChecked == true;
+        var clis = ClisTab.IsChecked == true;
         var sync = SyncTab.IsChecked == true;
-        var sessions = !projects && !sources && !profiles && !sync;
+        var sessions = !projects && !sources && !profiles && !clis && !sync;
+
+        // Sichtbar holt die Ansicht den Stand der CLIs selbst; nach Updates sieht sie nur auf Wunsch (Vertrag 0008, Regel 17).
+        ClisView.Visibility = clis ? Visibility.Visible : Visibility.Collapsed;
         ProjectsView.Visibility = projects ? Visibility.Visible : Visibility.Collapsed;
 
         // Sichtbar holt auch diese Ansicht ihren Stand selbst (Vertrag 0004, N35).
@@ -604,7 +621,8 @@ public partial class MainWindow : Window
     private SessionRow Row(Session session)
     {
         var tone = Labels.ToneOf(session.State);
-        var profile = _profiles.Find(session.ProfileId)?.Name ?? session.ProfileId;
+        // Eine Verwaltungssitzung hat kein Profil; sie nennt stattdessen ihren Weg (Vertrag 0008, Regel 9).
+        var profile = CliText.MaintenanceLabel(session) ?? _profiles.Find(session.ProfileId)?.Name ?? session.ProfileId;
         var folder = Path.GetFileName(Path.TrimEndingDirectorySeparator(session.Cwd));
         return new SessionRow(
             session.Id,
@@ -774,8 +792,19 @@ public partial class MainWindow : Window
         ContextSince.Text = $"seit {Labels.Elapsed(DateTimeOffset.UtcNow - session.StateSince)} · {Labels.Source(session.StateSource)}";
         ShowGates(session);
         var profile = _profiles.Find(session.ProfileId);
-        var runsOn = ProjectText.RunsOn(session, profile) is { Length: > 0 } text ? $" · {text}" : string.Empty;
-        ContextProfile.Text = (profile?.Name ?? session.ProfileId) + runsOn;
+
+        // Worüber die Sitzung läuft, steht in der Farbe ihrer Marke hinter dem Profil: „Netz" und die eigene
+        // Anmeldung einer CLI sehen nie aus wie etwas, das sicher nichts kostet (Vertrag 0008, N13).
+        ContextProfile.Inlines.Clear();
+        ContextProfile.Inlines.Add(new Run(CliText.MaintenanceLabel(session) ?? profile?.Name ?? session.ProfileId));
+        if (session.Maintenance is null && (session.Billing ?? profile?.Billing) is { } billing)
+        {
+            ContextProfile.Inlines.Add(new Run(" · "));
+            ContextProfile.Inlines.Add(new Run(ProjectText.RunsOn(session, profile))
+            {
+                Foreground = (Brush)FindResource($"Chip.{ProfileText.BillingKey(billing)}.Text"),
+            });
+        }
         ContextFolder.Text = session.Cwd;
         ContextId.Text = session.Id;
 

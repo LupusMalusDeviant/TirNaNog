@@ -144,6 +144,13 @@ public static class ProfileText
         Clis.FirstOrDefault(c => c.Id == harnessId) ?? new CliTraits(harnessId, null, ModelSwitch: false, Shell: false);
 
     /// <summary>
+    /// true: eine CLI aus einer Beschreibung (Katalog oder eigene). Ob sie sich an eine Quelle binden lässt
+    /// und einen Schalter für ein Modell hat, steht in ihrer Beschreibung beim Dienst, nicht in der Tabelle
+    /// der Oberfläche: der Dialog lässt die Eingabe zu, und der Dienst sagt, wenn sie nicht geht.
+    /// </summary>
+    public static bool Described(Harness? harness) => harness is { Origin: not HarnessOrigin.BuiltIn };
+
+    /// <summary>
     /// „Abo", „Lokal" oder „Netz": der Schlüssel der Farben in Theme.xaml. Die eigene Anmeldung einer
     /// beschriebenen CLI trägt bis zur Wahl der Anzeige (Vertrag 0008, V8) die Farben von „Netz": sie darf
     /// nicht aussehen wie etwas, das sicher nichts kostet.
@@ -178,6 +185,17 @@ public static class ProfileText
         profile.Billing == Core.Billing.Remote && source is not null
             ? $"über {source.Name} ins Netz"
             : ProjectText.Billing(profile.Billing);
+
+    /// <summary>
+    /// Die Marke in der Liste der Profile. Kurz, damit der Name daneben lesbar bleibt: welche Quelle ins Netz
+    /// reicht, steht in der Zeile darunter und auf der Seite des Profils.
+    /// </summary>
+    public static string ListChip(Billing billing) => billing switch
+    {
+        Core.Billing.Remote => "Netz",
+        Core.Billing.Unknown => "eigene Anmeldung",
+        _ => ProjectText.Billing(billing),
+    };
 
     /// <summary>Name und Fassung der CLI; „abgeschaltet" oder „nicht installiert", wenn sie fehlt.</summary>
     public static string Cli(Profile profile, Harness? harness) =>
@@ -228,6 +246,15 @@ public static class ProfileText
         {
             Core.Billing.Subscription =>
                 "Läuft über dein Abo: die CLI meldet sich an wie sonst auch, der Hub startet sie nur im Terminal. " + Keys,
+            Core.Billing.Remote when source is not null && SourceText.IsNetwork(source) =>
+                $"{source.Name} liegt im Netz: das Modell rechnet nicht auf diesem Rechner, und was es kostet, bestimmt "
+                + "dein Konto bei der Quelle. Der Hub fragt sie nie selbst; ob sie antwortet, zeigt erst die Sitzung. "
+
+                // „Entfernt jede Schlüsselvariable" wäre hier falsch: den Schlüssel der Quelle bekommt die Sitzung.
+                + (source.KeyVariable is { } variable
+                    ? $"Den Schlüssel der Quelle bekommt nur die Sitzung, aus der Variable {variable}; alle anderen "
+                        + "Schlüsselvariablen entfernt der Hub wie bei jedem Profil."
+                    : Keys),
             Core.Billing.Remote =>
                 $"{source?.Name ?? "Die Quelle"} reicht dieses Modell ins Netz weiter: es rechnet nicht auf diesem Rechner, "
                 + "und was es kostet, bestimmt dein Konto bei der Quelle. " + Keys,
@@ -250,9 +277,18 @@ public static class ProfileText
         {
             lines.Add(source is null
                 ? new FactLine("Quelle", $"{sourceId} · gibt es nicht mehr")
-                : new FactLine("Quelle", $"{source.Name} · {SourceText.State(source.State)} · {source.Endpoint}"));
+                : new FactLine("Quelle", $"{source.Name} · {SourceText.State(source)} · {source.Endpoint}"));
             lines.Add(new FactLine("Modell", ModelWithNote(profile, source)));
-            lines.Add(new FactLine("Sprache", traits.Api is { } api ? SourceText.ApiName(api) : "keine: diese CLI lässt sich an keine Quelle binden"));
+            lines.Add(new FactLine(
+                "Sprache",
+                traits.Api is { } api ? SourceText.ApiName(api)
+                : Described(harness) ? "nennt die Beschreibung der CLI"
+                : "keine: diese CLI lässt sich an keine Quelle binden"));
+            if (source?.KeyVariable is { } variable)
+            {
+                lines.Add(new FactLine("Schlüssel", $"aus der Variable {variable}; den Wert kennt nur die Sitzung"));
+            }
+
             if (source is { ToolCalls: false })
             {
                 lines.Add(new FactLine("Werkzeuge", "Diese Quelle reicht keine Werkzeugaufrufe durch: die CLI kann reden, aber keine Dateien ändern oder Befehle ausführen."));
@@ -281,8 +317,19 @@ public static class ProfileText
             return name;
         }
 
+        if (SourceText.IsNetwork(source))
+        {
+            // Der Hub fragt eine Quelle im Netz nicht: der Name steht da, wie der Nutzer ihn eingetragen hat.
+            return $"{name} · im Netz, vom Hub nicht geprüft";
+        }
+
         if (source.Models.FirstOrDefault(m => m.Name == profile.Model) is not { } model)
         {
+            if (source.State == SourceState.Running && source.Models.Count == 0 && source.Kind == SourceRules.CompatibleKind)
+            {
+                return $"{name} · die Quelle nennt dem Hub keine Modelle";
+            }
+
             return source.State == SourceState.Running
                 ? $"{name} · führt die Quelle nicht"
                 : $"{name} · die Quelle nennt ihre Modelle erst, wenn sie läuft";
@@ -418,26 +465,47 @@ public static class ProfileText
             none,
             .. sources.Select(source =>
             {
-                var state = $"{SourceText.KindName(source.Kind)} · {SourceText.State(source.State)}";
+                var state = $"{SourceText.KindName(source.Kind)} · {SourceText.State(source)}";
+                var usable = source.ToolCalls ? state : state + " · ohne Werkzeugaufrufe";
                 return traits.Shell ? new SourceChoice(source.Id, source.Name, "ein Terminal ohne Modell braucht keine Quelle", Startable: false)
-                    : traits.Api is not { } api ? new SourceChoice(source.Id, source.Name, $"{name} lässt sich an keine lokale Quelle binden", Startable: false)
+                    : Described(harness) ? new SourceChoice(source.Id, source.Name, $"{usable} · ob {name} damit reden kann, prüft der Dienst", Startable: true)
+                    : traits.Api is not { } api ? new SourceChoice(
+                        source.Id,
+                        source.Name,
+                        SourceText.IsNetwork(source) ? $"{name} lässt sich an keine Quelle binden" : $"{name} lässt sich an keine lokale Quelle binden",
+                        Startable: false)
                     : !source.Apis.Contains(api) ? new SourceChoice(source.Id, source.Name, $"{name} braucht {SourceText.ApiName(api)}; das spricht diese Quelle nicht", Startable: false)
-                    : new SourceChoice(source.Id, source.Name, source.ToolCalls ? state : state + " · ohne Werkzeugaufrufe", Startable: true);
+                    : SourceText.BasePathBlock(source, api) is { } block ? new SourceChoice(source.Id, source.Name, $"{name} {block}", Startable: false)
+                    : new SourceChoice(source.Id, source.Name, usable, Startable: true);
             }),
         ];
     }
+
+    /// <summary>Der Satz unter dem Feld „Modell" im Dialog, wenn eine Quelle gewählt ist: was dort stehen darf.</summary>
+    public static string ModelNote(ModelSource? source) =>
+        source is null ? "Diese Quelle gibt es nicht mehr; ihre Modelle sind unbekannt."
+        : source.Models.Count > 0 ? "Eines aus der Liste wählen oder den Namen eintragen. Der Hub lädt kein Modell nach: führt die Quelle es nicht, startet das Profil nicht."
+        : SourceText.IsNetwork(source) ? "Im Netz fragt der Hub nicht nach Modellen: trage den Namen ein, wie die Quelle ihn nennt. Ob er stimmt, zeigt erst die Sitzung."
+        : source.State == SourceState.Running && source.Kind == SourceRules.CompatibleKind ? "Die Quelle nennt dem Hub kein Modell: trage den Namen ein, wie sie ihn nennt."
+        : (SourceText.NoModels(source) ?? string.Empty) + " Den Namen kannst du trotzdem eintragen.";
 
     /// <summary>
     /// Worüber ein Profil mit dieser Eingabe liefe, schon im Dialog: dieselbe Ableitung wie im Dienst (Regel 19),
     /// soweit die Oberfläche sie kennt. Führt die Quelle das Modell gerade nicht, bleibt es offen.
     /// </summary>
-    public static string Preview(ProfileDraft draft, ModelSource? source)
+    /// <param name="harness">Die gewählte CLI; eine beschriebene läuft ohne Quelle über ihre eigene Anmeldung (Vertrag 0008, Regel 5).</param>
+    public static string Preview(ProfileDraft draft, ModelSource? source, Harness? harness = null)
     {
         if (draft.SourceId is null)
         {
-            return Traits(draft.HarnessId).Shell
-                ? "Läuft lokal: ein Terminal ohne Modell."
+            return Traits(draft.HarnessId).Shell ? "Läuft lokal: ein Terminal ohne Modell."
+                : Described(harness) ? "Läuft über die eigene Anmeldung der CLI: ob dahinter ein Abo steht oder ein Schlüssel, sieht der Hub nicht."
                 : "Läuft über dein Abo: ohne Quelle meldet sich die CLI an wie sonst auch.";
+        }
+
+        if (source is not null && SourceText.IsNetwork(source))
+        {
+            return $"Läuft über {source.Name} ins Netz: das Modell rechnet nicht auf diesem Rechner, und was es kostet, bestimmt dein Konto bei der Quelle.";
         }
 
         if (source?.Models.FirstOrDefault(m => m.Name == draft.Model) is not { } model)
@@ -471,7 +539,8 @@ public static class ProfileText
     /// Was an einer Eingabe nicht taugt, bevor sie zum Dienst geht; null, wenn sie hinausdarf. Dieselben
     /// Regeln wie im Dienst (ProfileRules); der prüft alles noch einmal und dazu, was nur er wissen kann.
     /// </summary>
-    public static string? Problem(ProfileDraft draft)
+    /// <param name="harness">Die gewählte CLI; ob eine beschriebene einen Schalter für ein Modell hat, weiß nur der Dienst.</param>
+    public static string? Problem(ProfileDraft draft, Harness? harness = null)
     {
         if (string.IsNullOrWhiteSpace(draft.Name))
         {
@@ -489,7 +558,7 @@ public static class ProfileText
             return "Ein Profil mit Quelle nennt ein Modell: der Hub wählt nie selbst eines.";
         }
 
-        if (draft.SourceId is null && draft.Model is not null && !traits.ModelSwitch)
+        if (draft.SourceId is null && draft.Model is not null && !traits.ModelSwitch && !Described(harness))
         {
             return traits.Shell
                 ? "Ein Terminal hat kein Modell."

@@ -141,7 +141,7 @@ public partial class SourcesPane : UserControl
                     source.Name,
                     SourceText.ListLine(source),
                     source.Endpoint,
-                    SourceText.State(source.State),
+                    SourceText.State(source),
                     (Brush)FindResource($"Pill.{tone}.Text"),
                     (Brush)FindResource($"Pill.{tone}.Back")));
             }
@@ -167,6 +167,12 @@ public partial class SourcesPane : UserControl
 
         var actions = SourceText.Actions(selected);
         var connected = _client is not null;
+        var network = SourceText.IsNetwork(selected);
+
+        // An einer Quelle im Netz gibt es nichts zu starten, zu stoppen oder zu fragen (Vertrag 0008, Regel 20).
+        StartButton.Visibility = StopButton.Visibility = RefreshButton.Visibility =
+            network ? Visibility.Collapsed : Visibility.Visible;
+        StartCard.Visibility = network ? Visibility.Collapsed : Visibility.Visible;
         StartButton.IsEnabled = connected && actions.CanStart;
         StopButton.IsEnabled = connected && actions.CanStop;
         RefreshButton.IsEnabled = connected;
@@ -176,6 +182,10 @@ public partial class SourcesPane : UserControl
         StopButton.ToolTip = actions.CanStop
             ? "Beendet den Prozess, den der Hub gestartet hat."
             : "Stoppen geht nur bei Quellen, die der Hub gestartet hat.";
+
+        var connection = SourceText.Connection(selected);
+        ConnectionList.ItemsSource = connection;
+        ConnectionCard.Visibility = connection.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         RemoveButton.ToolTip = actions.CanRemove
             ? "Nimmt nur den Eintrag weg. Die Quelle selbst bleibt, wie sie ist."
             : "Der Hub hat diese Quelle gestartet: erst stoppen, dann entfernen.";
@@ -220,28 +230,43 @@ public partial class SourcesPane : UserControl
             parts.Add(char.ToUpperInvariant(source.StateDetail[0]) + source.StateDetail[1..].TrimEnd('.') + ".");
         }
 
-        parts.Add(SourceText.Asked(source.CheckedAt, DateTimeOffset.UtcNow));
+        // Eine Quelle im Netz fragt der Hub nie; „noch nicht gefragt" klänge, als käme die Antwort noch.
+        if (!SourceText.IsNetwork(source))
+        {
+            parts.Add(SourceText.Asked(source.CheckedAt, DateTimeOffset.UtcNow));
+        }
+
         WhyText.Text = string.Join(' ', parts);
     }
 
     private void ShowChips(ModelSource source)
     {
         Chips.Children.Clear();
-        var tone = SourceText.ToneOf(source.State);
-        Chips.Children.Add(new Border
+        if (SourceText.IsNetwork(source))
         {
-            CornerRadius = new CornerRadius(11),
-            Padding = new Thickness(10, 2, 10, 3),
-            Margin = new Thickness(0, 0, 6, 6),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = (Brush)FindResource($"Pill.{tone}.Back"),
-            Child = new TextBlock
+            // „im Netz" ist kein Zustand, den der Hub erfragt hätte, sondern wo die Quelle liegt. Dieselbe Marke
+            // wie an Profil und Sitzung: was hierüber läuft, rechnet nicht auf diesem Rechner.
+            AddChip(SourceText.State(source), warn: true);
+        }
+        else
+        {
+            var tone = SourceText.ToneOf(source.State);
+            Chips.Children.Add(new Border
             {
-                Text = SourceText.State(source.State),
-                FontSize = 12,
-                Foreground = (Brush)FindResource($"Pill.{tone}.Text"),
-            },
-        });
+                CornerRadius = new CornerRadius(11),
+                Padding = new Thickness(10, 2, 10, 3),
+                Margin = new Thickness(0, 0, 6, 6),
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = (Brush)FindResource($"Pill.{tone}.Back"),
+                Child = new TextBlock
+                {
+                    Text = SourceText.State(source),
+                    FontSize = 12,
+                    Foreground = (Brush)FindResource($"Pill.{tone}.Text"),
+                },
+            });
+        }
+
         AddChip(SourceText.KindAndVersion(source), warn: false);
         if (source.State is SourceState.Running or SourceState.Starting)
         {
@@ -343,7 +368,7 @@ public partial class SourcesPane : UserControl
         }
 
         var dialog = new SourceEditWindow(null, draft => Submit(() => client.AddSourceAsync(
-            new SourceAddParams(draft.Kind, draft.Name, draft.Endpoint, draft.Program, draft.Arguments), CancellationToken.None)))
+            SourceText.Create(draft), CancellationToken.None)))
         {
             Owner = Window.GetWindow(this),
         };
@@ -357,25 +382,12 @@ public partial class SourcesPane : UserControl
             return;
         }
 
-        var dialog = new SourceEditWindow(source, draft => Submit(() => client.UpdateSourceAsync(Changes(source, draft), CancellationToken.None)))
+        var dialog = new SourceEditWindow(source, draft => Submit(() => client.UpdateSourceAsync(SourceText.Changes(source, draft), CancellationToken.None)))
         {
             Owner = Window.GetWindow(this),
         };
         dialog.ShowDialog();
     }
-
-    /// <summary>
-    /// Nur was sich geändert hat, geht zum Dienst: solange der Hub die Quelle gestartet hat, nimmt er an
-    /// Adresse, Programm und Argumenten nichts an (N18), und ein Name allein muss trotzdem gehen.
-    /// </summary>
-    private static SourceUpdateParams Changes(ModelSource source, SourceDraft draft) => new(
-        source.Id,
-        Name: draft.Name == source.Name ? null : draft.Name,
-        Endpoint: draft.Endpoint == source.Endpoint ? null : draft.Endpoint,
-
-        // Ein leeres Programm heißt „entfernen" (N17).
-        Program: draft.Program == source.Program ? null : draft.Program ?? string.Empty,
-        Arguments: draft.Arguments.SequenceEqual(source.Arguments) ? null : draft.Arguments);
 
     /// <summary>Schickt eine Eingabe aus dem Dialog; liefert den Grund, wenn der Dienst sie ablehnt, damit der Dialog offen bleibt.</summary>
     private async Task<string?> Submit(Func<Task<ModelSource>> call)

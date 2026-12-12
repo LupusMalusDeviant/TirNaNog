@@ -72,6 +72,9 @@
             <RadioButton x:Name="SourcesTab" Style="{StaticResource Rail}" GroupName="View" Content="Quellen"
                          Tag="&#xE950;" Checked="OnViewChanged"
                          AutomationProperties.Name="Ansicht Quellen" />
+            <RadioButton x:Name="ClisTab" Style="{StaticResource Rail}" GroupName="View" Content="CLIs"
+                         Tag="&#xE71D;" Checked="OnViewChanged"
+                         AutomationProperties.Name="Ansicht CLIs" />
             <RadioButton x:Name="SyncTab" Style="{StaticResource Rail}" GroupName="View" Content="Abgleich"
                          Tag="&#xE895;" Checked="OnViewChanged"
                          AutomationProperties.Name="Ansicht Abgleich" />
@@ -81,6 +84,7 @@
             <local:ProjectsPane x:Name="ProjectsView" Visibility="Collapsed" />
             <local:ProfilesPane x:Name="ProfilesView" Visibility="Collapsed" />
             <local:SourcesPane x:Name="SourcesView" Visibility="Collapsed" />
+            <local:ClisPane x:Name="ClisView" Visibility="Collapsed" />
             <local:SyncPane x:Name="SyncView" Visibility="Collapsed" />
 
         <!-- Drei Karten mit 8 Pixeln Abstand. Liste und Kontext wachsen bis 300 und geben bei schmalem Fenster

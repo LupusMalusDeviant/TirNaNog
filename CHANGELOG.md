@@ -152,6 +152,18 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   bekommen den Namen der Variable, für Claude Code setzt der Dienst den Wert nur in die Umgebung des
   gestarteten Prozesses. Anlegen geht bisher nur über `source.add`; die Oberfläche folgt mit Schritt 17.
   Vertrag 0008 bekommt dazu die Nachträge N64 bis N72 (zur Abnahme).
+- Plan 0003, Schritt 17: die Ansicht „CLIs" in der Oberfläche (Vertrag 0008, V8, Variante A „Liste und
+  Seite"). Links die CLIs in den Gruppen „Eingebaut", „Katalog" und „Eigene", rechts die Seite der
+  gewählten: Schalter „An", „Installieren …", „Aktualisieren …", „Nach Updates sehen", „Entfernen …",
+  „Vergessen …", der Plan mit dem genauen Befehl vor der Freigabe, was die CLI kann und über welche Wege
+  der Hub sie verwaltet. „+ CLI" nimmt eine eigene Beschreibung auf. Ein freigegebener Befehl läuft als
+  Sitzung; sie heißt „Verwaltung · <Weg>". Nach einem Aktualisieren stehen alte und neue Fassung da.
+- Plan 0003, Schritt 17: „Quellen" bietet die Art „Kompatibel" an – Grundpfad, Sprachen, Werkzeugaufrufe
+  und der Name der Schlüsselvariable, nie ihr Wert. Eine Quelle im Netz trägt „im Netz", hat keine Knöpfe
+  zum Starten, Stoppen oder Fragen und zeigt unter „Verbindung", wohin die Aufrufe gehen. Im Profil trägt
+  man das Modell für eine solche Quelle von Hand ein. Profile und Sitzungen zeigen „Netz" und „eigene
+  Anmeldung" in der Warnfarbe; im Kontext der Sitzung steht es hinter dem Profil. Vertrag 0008 bekommt
+  dazu die Nachträge N73 bis N84 (zur Abnahme).
 - Claude Code an einer Modell-Quelle bekommt das Modell auch für den „auto mode"
   (`CLAUDE_CODE_AUTO_MODE_MODEL`, Vertrag 0008, N59).
 - Korrektur zu Schritt 8: eine beendete Verwaltungssitzung behält, was in ihrem Terminal stand (Vertrag
@@ -239,6 +251,9 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   `web/terminal.js`); alle Farben der Oberfläche stehen weiter in `Theme.xaml`.
 - Oberfläche: die Titelleiste des Systems trägt die Farbe des Fensters (`WindowTone`, über
   `DwmSetWindowAttribute`). Eine eigene Titelleiste mit Kopf darin ist nicht gebaut.
+- Oberfläche: die Marke in der Liste der Profile ist kurz („Netz", „eigene Anmeldung"), damit der Name
+  daneben lesbar bleibt; welche Quelle ins Netz reicht, steht auf der Seite des Profils. Der Dialog
+  „Quelle" ist nie höher als der Bildschirm.
 
 ### Behoben
 

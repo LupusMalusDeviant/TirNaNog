@@ -227,7 +227,7 @@ public partial class ProfilesPane : UserControl
             profile.Name,
             ProfileText.ListLine(profile, HarnessOf(profile), source),
             group,
-            ProfileText.Billing(profile, source),
+            ProfileText.ListChip(profile.Billing),
             (Brush)FindResource($"Chip.{key}.Text"),
             (Brush)FindResource($"Chip.{key}.Border"),
             Dim: !profile.Startable);
@@ -241,7 +241,7 @@ public partial class ProfilesPane : UserControl
         AddChip(ProfileText.Cli(profile, harness));
         if (source is not null)
         {
-            AddChip($"{source.Name} · {SourceText.State(source.State)}");
+            AddChip($"{source.Name} · {SourceText.State(source)}");
             if (!source.ToolCalls)
             {
                 AddChip("ohne Werkzeugaufrufe", (Brush)FindResource("Chip.Dirty.Text"), (Brush)FindResource("Chip.Dirty.Border"));

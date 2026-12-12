@@ -26,6 +26,9 @@ public partial class SourceEditWindow : Window
     {
         InitializeComponent();
         WindowTone.Attach(this);
+
+        // Nie höher als der Bildschirm: darüber rollen die Felder, die Knöpfe bleiben stehen.
+        MaxHeight = SystemParameters.WorkArea.Height - 24;
         _source = source;
         _submit = submit;
 
@@ -46,9 +49,19 @@ public partial class SourceEditWindow : Window
             EndpointBox.Text = source.Endpoint;
             ProgramBox.Text = source.Program ?? string.Empty;
             ArgumentsBox.Text = SourceText.ArgumentsText(source.Arguments);
+            if (source.Kind == SourceRules.CompatibleKind)
+            {
+                BasePathBox.Text = source.BasePath ?? SourceRules.DefaultBasePath;
+                AnthropicBox.IsChecked = source.Apis.Contains(SourceApis.Anthropic);
+                ChatBox.IsChecked = source.Apis.Contains(SourceApis.OpenAiChat);
+                ResponsesBox.IsChecked = source.Apis.Contains(SourceApis.OpenAiResponses);
+                ToolCallsBox.IsChecked = source.ToolCalls;
+                KeyVariableBox.Text = source.KeyVariable ?? string.Empty;
+            }
 
             var free = SourceText.Actions(source).CanChangeStart;
             EndpointBox.IsEnabled = ProgramBox.IsEnabled = ArgumentsBox.IsEnabled = BrowseButton.IsEnabled = free;
+            BasePathBox.IsEnabled = free;
             ManagedNote.Visibility = free ? Visibility.Collapsed : Visibility.Visible;
         }
 
@@ -61,12 +74,46 @@ public partial class SourceEditWindow : Window
         };
     }
 
-    private SourceDraft Draft => new(
-        _source?.Kind ?? (KindList.SelectedItem as SourceKindChoice)?.Id ?? string.Empty,
-        NameBox.Text.Trim(),
-        EndpointBox.Text.Trim(),
-        string.IsNullOrWhiteSpace(ProgramBox.Text) ? null : ProgramBox.Text.Trim().Trim('"'),
-        SourceText.ParseArguments(ArgumentsBox.Text));
+    private string Kind => _source?.Kind ?? (KindList.SelectedItem as SourceKindChoice)?.Id ?? string.Empty;
+
+    private bool Compatible => Kind == SourceRules.CompatibleKind;
+
+    /// <summary>true: die Adresse im Feld ist gültig und liegt im Netz; der Hub startet dort nichts (Vertrag 0008, Regel 20).</summary>
+    private bool Network =>
+        Compatible
+        && SourceRules.NormalizeCompatibleEndpoint(EndpointBox.Text, out _) is { } endpoint
+        && SourceRules.ScopeOf(endpoint) == SourceScopes.Network;
+
+    private SourceDraft Draft
+    {
+        get
+        {
+            // Im Netz gibt es weder Programm noch Argumente; was dort noch im Feld steht, geht nicht mit.
+            var start = !Network;
+            var draft = new SourceDraft(
+                Kind,
+                NameBox.Text.Trim(),
+                EndpointBox.Text.Trim(),
+                start && !string.IsNullOrWhiteSpace(ProgramBox.Text) ? ProgramBox.Text.Trim().Trim('"') : null,
+                start ? SourceText.ParseArguments(ArgumentsBox.Text) : []);
+            return !Compatible
+                ? draft
+                : draft with
+                {
+                    BasePath = BasePathBox.Text.Trim().Length == 0 ? null : BasePathBox.Text.Trim(),
+                    KeyVariable = KeyVariableBox.Text.Trim().Length == 0 ? null : KeyVariableBox.Text.Trim(),
+                    Apis = [.. SourceText.Apis.Where(Speaks)],
+                    ToolCalls = ToolCallsBox.IsChecked == true,
+                };
+        }
+    }
+
+    private bool Speaks(string api) => api switch
+    {
+        SourceApis.Anthropic => AnthropicBox.IsChecked == true,
+        SourceApis.OpenAiChat => ChatBox.IsChecked == true,
+        _ => ResponsesBox.IsChecked == true,
+    };
 
     private void OnKindChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -107,6 +154,15 @@ public partial class SourceEditWindow : Window
         {
             return;
         }
+
+        // Was die Art „kompatibel" dazubringt, steht nur bei ihr da; Programm und Argumente nur, wo der Hub starten kann.
+        var network = Network;
+        CompatibleFields.Visibility = Compatible ? Visibility.Visible : Visibility.Collapsed;
+        StartFields.Visibility = network ? Visibility.Collapsed : Visibility.Visible;
+        NetworkNote.Visibility = network ? Visibility.Visible : Visibility.Collapsed;
+        EndpointCaption.Text = Compatible
+            ? "Adresse ohne Pfad (dieser Rechner mit http, im Netz mit https)"
+            : "Adresse (nur dieser Rechner, mit Port)";
 
         var problem = SourceText.Problem(Draft);
         var shown = _refused ?? (Touched() ? problem : null);

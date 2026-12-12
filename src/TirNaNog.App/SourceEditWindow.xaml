@@ -4,7 +4,17 @@
         Title="Quelle eintragen" Width="540" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{StaticResource SurfaceBrush}" FontFamily="Segoe UI">
-    <StackPanel Margin="20,8,20,20">
+    <!-- Mit der Art „kompatibel" hat der Dialog viele Felder: auf einem niedrigen Bildschirm rollen sie, und
+         die Knöpfe samt dem Grund, warum „Eintragen" gesperrt ist, bleiben stehen. -->
+    <DockPanel Margin="20,8,20,20">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Content="Abbrechen" IsCancel="True" Margin="0,0,8,0" />
+            <Button x:Name="OkButton" Style="{StaticResource Primary}" Content="Eintragen" IsDefault="True" Click="OnOk" />
+        </StackPanel>
+        <TextBlock x:Name="ProblemText" DockPanel.Dock="Bottom" Foreground="{StaticResource Pill.Failed.Text}" FontSize="12"
+                   TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+    <StackPanel>
 
         <TextBlock Text="Art" Style="{StaticResource Caption}" />
         <!-- Beim Eintragen wählbar; danach steht die Art fest. -->
@@ -28,31 +38,56 @@
         <TextBlock Text="Name" Style="{StaticResource Caption}" />
         <TextBox x:Name="NameBox" TextChanged="OnChanged" MaxLength="60" AutomationProperties.Name="Name" />
 
-        <TextBlock Text="Adresse (nur dieser Rechner, mit Port)" Style="{StaticResource Caption}" />
+        <TextBlock x:Name="EndpointCaption" Text="Adresse (nur dieser Rechner, mit Port)" Style="{StaticResource Caption}" />
         <TextBox x:Name="EndpointBox" TextChanged="OnChanged" FontFamily="Cascadia Mono, Consolas"
                  AutomationProperties.Name="Adresse" />
 
-        <TextBlock Text="Programm (freiwillig; ohne zeigt der Hub die Quelle nur an)" Style="{StaticResource Caption}" />
-        <DockPanel>
-            <Button x:Name="BrowseButton" DockPanel.Dock="Right" Content="Wählen …" Click="OnBrowse" Margin="8,0,0,0" />
-            <TextBox x:Name="ProgramBox" TextChanged="OnChanged" FontFamily="Cascadia Mono, Consolas"
-                     AutomationProperties.Name="Programm" />
-        </DockPanel>
+        <!-- Nur bei der Art „kompatibel" (Vertrag 0008, Teil C): Grundpfad, Sprachen und der Name der Variable
+             mit dem Schlüssel. Den Wert des Schlüssels nimmt dieses Fenster nicht an. -->
+        <StackPanel x:Name="CompatibleFields" Visibility="Collapsed">
+            <TextBlock Text="Grundpfad vor den Aufrufen (leer heißt /v1)" Style="{StaticResource Caption}" />
+            <TextBox x:Name="BasePathBox" TextChanged="OnChanged" FontFamily="Cascadia Mono, Consolas"
+                     MaxLength="100" AutomationProperties.Name="Grundpfad" />
 
-        <TextBlock Text="Argumente, eines je Zeile (keine Schlüssel oder Token)" Style="{StaticResource Caption}" />
-        <TextBox x:Name="ArgumentsBox" TextChanged="OnChanged" AcceptsReturn="True" Height="88"
-                 VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas"
-                 AutomationProperties.Name="Argumente" />
+            <TextBlock Text="Was die Quelle spricht (mindestens eines)" Style="{StaticResource Caption}" />
+            <WrapPanel>
+                <CheckBox x:Name="AnthropicBox" Content="Anthropic Messages" Checked="OnChanged" Unchecked="OnChanged" Margin="0,2,18,2" />
+                <CheckBox x:Name="ChatBox" Content="OpenAI Chat" Checked="OnChanged" Unchecked="OnChanged" Margin="0,2,18,2" />
+                <CheckBox x:Name="ResponsesBox" Content="OpenAI Responses" Checked="OnChanged" Unchecked="OnChanged" Margin="0,2,18,2" />
+            </WrapPanel>
+            <CheckBox x:Name="ToolCallsBox" Content="reicht Werkzeugaufrufe durch" IsChecked="True" Checked="OnChanged" Unchecked="OnChanged"
+                      Margin="0,8,0,0"
+                      ToolTip="Ohne Werkzeugaufrufe kann eine CLI mit der Quelle reden, aber keine Dateien ändern oder Befehle ausführen." />
+
+            <TextBlock Text="Variable mit dem Schlüssel (nur ihr Name; leer heißt ohne Schlüssel)" Style="{StaticResource Caption}" />
+            <TextBox x:Name="KeyVariableBox" TextChanged="OnChanged" FontFamily="Cascadia Mono, Consolas"
+                     MaxLength="64" CharacterCasing="Upper" AutomationProperties.Name="Variable mit dem Schlüssel" />
+            <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Text="Den Wert setzt du selbst in deiner Umgebung, bevor der Dienst startet. Der Hub speichert ihn nicht und zeigt ihn nie." />
+        </StackPanel>
+
+        <!-- Starten kann der Hub nur, was auf diesem Rechner liegt. -->
+        <StackPanel x:Name="StartFields">
+            <TextBlock Text="Programm (freiwillig; ohne zeigt der Hub die Quelle nur an)" Style="{StaticResource Caption}" />
+            <DockPanel>
+                <Button x:Name="BrowseButton" DockPanel.Dock="Right" Content="Wählen …" Click="OnBrowse" Margin="8,0,0,0" />
+                <TextBox x:Name="ProgramBox" TextChanged="OnChanged" FontFamily="Cascadia Mono, Consolas"
+                         AutomationProperties.Name="Programm" />
+            </DockPanel>
+
+            <TextBlock Text="Argumente, eines je Zeile (keine Schlüssel oder Token)" Style="{StaticResource Caption}" />
+            <TextBox x:Name="ArgumentsBox" TextChanged="OnChanged" AcceptsReturn="True" Height="88"
+                     VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas"
+                     AutomationProperties.Name="Argumente" />
+        </StackPanel>
+        <TextBlock x:Name="NetworkNote" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0"
+                   Text="Diese Adresse liegt im Netz: der Hub schickt ihr nie eine Anfrage und startet sie nicht. Ob sie antwortet, zeigt erst eine Sitzung; was sie kostet, bestimmt dein Konto bei ihr."
+                   Visibility="Collapsed" />
 
         <TextBlock x:Name="ManagedNote" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0"
                    Text="Der Hub hat diese Quelle gestartet: Adresse, Programm und Argumente lassen sich erst nach dem Stoppen ändern."
                    Visibility="Collapsed" />
-        <TextBlock x:Name="ProblemText" Foreground="{StaticResource Pill.Failed.Text}" FontSize="12" TextWrapping="Wrap"
-                   Margin="0,10,0,0" Visibility="Collapsed" />
-
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-            <Button Content="Abbrechen" IsCancel="True" Margin="0,0,8,0" />
-            <Button x:Name="OkButton" Style="{StaticResource Primary}" Content="Eintragen" IsDefault="True" Click="OnOk" />
-        </StackPanel>
     </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
 </Window>

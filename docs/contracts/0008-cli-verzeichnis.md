@@ -1,9 +1,10 @@
 # Vertrag 0008 – CLI-Verzeichnis: beschriebene CLIs, ihre Verwaltung und Quellen im Netz
 
 Status: **Abgenommen** · 2026-12-11 · V1 bis V7 entschieden, jeweils a) · die Nachträge N1 bis N5 aus dem
-Befund zu Teil B und N58 bis N63 aus dem Befund zu Teil C abgenommen am 2026-12-11 · offen: V8 (die
-Anzeige, an zwei Varianten) und die Nachträge N6 bis N57 aus dem Bau der Schritte 1 bis 4 und 7 bis 10
-und N64 bis N72 aus dem Bau von Schritt 14 (zur Abnahme, unten)
+Befund zu Teil B und N58 bis N63 aus dem Befund zu Teil C abgenommen am 2026-12-11 · V8 (die Anzeige)
+entschieden am 2026-12-12: Variante A · offen: die Nachträge N6 bis N57 aus dem Bau der Schritte 1 bis 4
+und 7 bis 10, N64 bis N72 aus dem Bau von Schritt 14 und N73 bis N84 aus dem Bau von Schritt 17 (zur
+Abnahme, unten)
 
 Der Nutzer will jede Coding-CLI frei führen können: weitere CLIs über den Hub installieren, deaktivieren,
 aktualisieren und löschen, und sie mit beliebigen Modell-Quellen verbinden (genannt: Ollama, Open WebUI,
@@ -362,7 +363,8 @@ Quellen der Art `compatible` anlegen geht wie alle Quellen nur in der Oberfläch
 Eine Ansicht „CLIs": je CLI Herkunft, Fassung, Weg, ob sie an ist, was sie kann, und die Aktionen mit dem
 Plan vor der Freigabe. Die Ansicht „Quellen" bekommt die Art „kompatibel" mit Grundpfad, Sprachen und dem
 Namen der Schlüsselvariable. Wie beides aussieht, wird nach der Abnahme dieses Vertrags an zwei Varianten
-gewählt (V8); alle Farben stehen in `Theme.xaml`.
+gewählt (V8); alle Farben stehen in `Theme.xaml`. Gewählt ist Variante A, gebaut mit Schritt 17; die
+Einzelheiten stehen in den Nachträgen N73 bis N84.
 
 ### Module
 
@@ -498,6 +500,10 @@ Variable und setzt den Wert höchstens für eine Sitzung im Speicher um. Offen b
    ihre Einstellungen, und sie kann ihn auch in einer Abo-Sitzung benutzen.
 8. **V8 Anzeige:** zwei Varianten der Ansicht „CLIs" zum Ansehen (1280 Pixel und die kleinste
    Fenstergröße von 940 Pixel, Kontrast geprüft) folgen nach der Abnahme dieses Vertrags, vor dem Bau der Ansicht.
+   **Entschieden am 2026-12-12: Variante A, „Liste und Seite".** Links die CLIs in den Gruppen
+   „Eingebaut", „Katalog" und „Eigene", rechts die Seite der gewählten CLI: Kopf mit dem Schalter „An" und
+   den Aktionen, darunter der Plan als eigene Karte, dann „Kann" und „Wege" – der Aufbau der Ansichten
+   „Quellen" und „Profile". Verworfen ist Variante B, eine Tabelle mit aufklappbaren Zeilen.
 
 ## Befund zu Teil B – Nachträge N1 bis N5, abgenommen am 2026-12-11
 
@@ -1190,3 +1196,114 @@ Gebaut sind die Regeln 19 bis 25 mit N58 bis N63. Was der Bau darüber hinaus fe
 - **Nicht gebaut:** Die Art `compatible` lässt sich bisher nur über `source.add` an der Pipe anlegen. Die
   Oberfläche bietet sie erst mit Schritt 17 an, und einen Befehl `tirnanog source add` sieht der Vertrag
   nicht vor. Für Schritt 15 braucht es eines von beiden.
+
+## Nachträge aus dem Bau von Schritt 17 (Ansicht „CLIs", Art „kompatibel" in der Oberfläche) – N73 bis N84, zur Abnahme
+
+Gebaut ist Variante A aus V8. Was der Vertrag dazu nicht sagt oder was der Bau anders macht:
+
+- **N73 Was die Liste zeigt.** Die Gruppen „Eingebaut" (in der Reihenfolge des Dienstes), „Katalog" und
+  „Eigene" (nach Namen). Das Terminal ohne CLI (`generic`) steht nicht darin: an ihm gibt es nichts zu
+  verwalten. Unter dem Namen steht ein Wort – „an", „aus", „Update <Fassung>", „nicht installiert",
+  „ungültig" – und im Kopf der Liste die Zahl, mit den bekannten Updates („7 · 1 Update").
+- **N74 Der Schalter** (zu Regel 14) wirkt sofort und ohne Plan. Eine abgeschaltete CLI zeigt außer dem
+  Schalter keinen Handgriff: „Installieren", „Aktualisieren", „Entfernen" und „Nach Updates sehen" fehlen
+  oder sind gesperrt, weil der Dienst sie nicht sucht (N28) und jeden Plan ablehnt. Ohne das stünde an
+  einem abgeschalteten Codex groß „Installieren …".
+- **N75 Der Plan** (zu den Regeln 8 und 9) ist eine eigene Karte unter dem Kopf. „Ausführen" schickt genau
+  den gezeigten Befehl (`harness.run`); lehnt der Dienst ab, steht der Grund in der Karte. Ist der Plan
+  gesperrt oder von Hand zu erledigen, steht der Grund da und kein „Ausführen". Der Plan gilt der CLI, für
+  die er gebaut wurde: ein Wechsel der Auswahl und jeder andere Handgriff schließt ihn. Nach der Freigabe
+  zeigt die Oberfläche die Sitzung.
+- **N76 Alte und neue Fassung** (Regel 18) zeigt die Ansicht nur für ein Aktualisieren, das aus ihr
+  freigegeben wurde, und nur solange das Fenster offen ist: „Aktualisiert von a auf b." oder „Nach dem
+  Aktualisieren ist die Fassung dieselbe: a." Ein Aktualisieren über die Befehlszeile zeigt sie nicht.
+- **N77 Der MCP-Eintrag vor dem Entfernen** (Regel 15: „die Oberfläche bietet es an") ist ein Satz im Plan,
+  der auf die Ansicht „Abgleich" zeigt, kein eigener Knopf. Er steht nur bei CLIs, bei denen der Hub einen
+  MCP-Eintrag pflegen kann.
+- **N78 Wege.** An einer Zeile unter „Wege" steht „Darüber installieren …" (fehlende CLI, der Weg ist auf
+  dem Rechner da) oder „Diesen Weg nennen" (`harness.setWay`, installierte CLI ohne diesen Weg). Einen
+  genannten Weg zurücknehmen geht nur mit `tirnanog cli way <cli> --clear`; einen Knopf dafür gibt es nicht.
+- **N79 „+ CLI" und „Vergessen …".** „+ CLI" nimmt eine JSON-Datei bis 64 KiB und schickt ihren Inhalt an
+  `harness.describe`; was der Dienst daran ablehnt, steht in der Meldezeile des Fensters. „Vergessen …"
+  fragt nach und sagt, was bleibt. Die Seite einer CLI steht als Text zum Markieren da, nicht als Link:
+  die Oberfläche öffnet keinen Browser.
+- **N80 Verwaltungssitzungen** heißen in der Liste der Sitzungen und im Feld „Profil" „Verwaltung · <Weg>"
+  (etwa „Verwaltung · npm"). Bisher stand dort ein leerer Profilname.
+- **N81 „Quellen": die Art „Kompatibel".** Der Dialog zeigt bei ihr Grundpfad, die drei Sprachen als
+  Haken, „reicht Werkzeugaufrufe durch" und den Namen der Schlüsselvariable; den Wert nimmt er nicht an.
+  Liegt die Adresse im Netz, fehlen Programm und Argumente, und ein Satz sagt, dass der Hub sie nie fragt
+  und nicht startet. Die Seite der Quelle bekommt den Abschnitt „Verbindung" (liegt wo, Aufrufe an,
+  Sprachen, Schlüssel). Eine Quelle im Netz trägt statt eines Zustands die Marke „im Netz" in der
+  Warnfarbe und hat weder „Starten" noch „Stoppen" noch „Neu fragen". Die Oberfläche prüft die Eingabe mit
+  den Regeln des Kerns (N64 bis N66); der Dienst prüft dasselbe noch einmal. Der Dialog ist nie höher als
+  der Bildschirm: darüber rollen die Felder, Grund und Knöpfe bleiben stehen.
+- **N82 Profile.** Für eine Quelle, die der Hub nicht fragt, trägt man das Modell von Hand ein; der Dialog
+  sagt das. Eine beschriebene CLI darf im Dialog jede Quelle und ein Modell wählen, mit dem Zusatz „ob
+  <Name> damit reden kann, prüft der Dienst": die Oberfläche kennt die Beschreibung nicht (Vertrag 0001).
+  Für Claude Code sperrt sie eine Quelle, deren Grundpfad nicht auf `/v1` endet, mit dem Grund aus N61.
+  Die Marke in der Liste der Profile ist kurz („Netz", „eigene Anmeldung", „dein Abo", „lokal"), damit der
+  Name daneben lesbar bleibt; die Seite des Profils nennt die Quelle („über <Quelle> ins Netz"). Hat die
+  Quelle eine Schlüsselvariable, sagt die Seite, dass nur die Sitzung den Schlüssel bekommt und der Hub
+  alle anderen Schlüsselvariablen entfernt.
+- **N83 Kennzeichnung an der Sitzung.** Im Kontext steht hinter dem Profil, worüber die Sitzung läuft, in
+  der Farbe ihrer Marke: Abo blau, lokal grün, „über die Quelle ins Netz" und „eigene Anmeldung der CLI"
+  in der Warnfarbe. N13 bleibt damit stehen: mit V8 ist für „eigene Anmeldung" keine eigene Farbe gewählt.
+- **N84 Bedienhilfen.** Der Schalter „An" und die Haken im Dialog „Quelle" hängen am Zustand, nicht am
+  Klick: ein Vorleseprogramm legt sie um, ohne zu klicken. Der Schalter ist neu in `Theme.xaml` (Stil
+  `Switch`), samt Rahmen für die Tastatur.
+
+Damit erledigt sind die Vermerke „eine Ansicht „CLIs" gibt es nicht" (Schritt 3), „einen Schalter in der
+Oberfläche gibt es nicht" (Schritt 4), „alte und neue Fassung zeigen" und „Sitzung ohne Profilnamen"
+(Schritte 8 und 10) und „die Oberfläche bietet `compatible` erst mit Schritt 17 an" (Schritt 14).
+
+### Nachweis zu Schritt 17
+
+- `scripts/verify.ps1` am 2026-12-12: 2162 Tests, 2162 bestanden, 0 fehlgeschlagen, 0 übersprungen. Davon
+  neu 65: `CliBoardTests` (51 Fälle: Stand, Zeilen, Marken, Handgriffe, Wege, Plan, Fassung vor und nach
+  einem Lauf, Name der Verwaltungssitzung), 8 in `SourceBoardTests` (Quelle im Netz, „Verbindung", Eingabe
+  der Art „kompatibel", Anlegen und Ändern, Grundpfad für Claude Code gegen `ClaudeAdapter.BindProblem`)
+  und 6 in `ProfileBoardTests` (Quelle im Netz, Schlüsselvariable, getipptes Modell, beschriebene CLI,
+  kurze Marke). Geändert ist eine Erwartung: die Oberfläche kennt jetzt alle vier Arten des Katalogs.
+- **Kontrast** (gerechnet, 23 Paare aus `Theme.xaml`): alle Schrift mindestens 6,3:1; der Schalter 3,6:1
+  (Rand der Spur, aus), 6,3:1 (Knopf, aus), 7,8:1 (Spur, an) und 8,4:1 (Knopf, an). Unter 3:1 liegen nur
+  zwei Ränder, die nichts tragen: der Rand der Plan-Karte (2,4:1) und der um den Befehl (1,3:1).
+- **Am Fenster** (2026-12-12, Entwicklungsstand aus `bin\Release` an einem eigenen Probedienst mit eigenem
+  Datenordner, eigener Pipe und eigenem Katalog; Bild über `PrintWindow`, Handgriffe über UI Automation,
+  1320 × 860 und 940 × 560). Zwei erfundene CLIs: „npm-Probe" (eigene Beschreibung, ihr
+  Aktualisierungsbefehl ist `npm --version`) und „Katalog-Probe" (ein Programm, das es nicht gibt, mit
+  den Wegen npm und winget).
+  - Liste in drei Gruppen, Seite mit Marken („Abo" an den eingebauten, „eigene Anmeldung" an den
+    beschriebenen), „Kann" und „Wege".
+  - Plan „Aktualisieren" der npm-Probe zeigte `npm --version`; nach „Ausführen" lief genau das als
+    Sitzung (Ausgabe `11.12.1`, beendet), sie hieß „Verwaltung · eigener Befehl", und die Seite sagte
+    „Nach dem Aktualisieren ist die Fassung dieselbe: 11.12.1."
+  - Plan „Installieren" der Katalog-Probe zeigte `npm install --global tnn-probe-gibt-es-nicht` und
+    wurde **nicht** freigegeben.
+  - Schalter über die Bedienhilfen umgelegt: `cli ls` am Probedienst zeigte AN „nein", die Seite
+    „abgeschaltet" ohne „Installieren …"; zurückgelegt wieder „ja".
+  - „Nach Updates sehen" an Codex (Weg npm): „aktuell", „Nach Updates gesehen gerade eben." Es ist eine
+    Auskunft der Paketquelle; aktualisiert wurde nichts.
+  - „Vergessen …" an der npm-Probe: danach führte der Probedienst weder die CLI noch ihr festes Profil.
+  - „Quellen": „Mammut Probe" (`https://api.mammut.example`, Schlüsselvariable nur als Name) eingetragen:
+    Marke „im Netz", keine Knöpfe zum Starten, Stoppen oder Fragen, „Verbindung" mit `…/v1`. Ein
+    kleingeschriebener Name der Variable sperrte „Eintragen" mit dem Grund. „Lokal Probe"
+    (`http://127.0.0.1:39999`, Grundpfad `/api`, dort lauscht nichts) eingetragen: mit „Neu fragen" wie
+    die anderen Arten. Dialog 857 Pixel hoch im Netz, 716 beim Bearbeiten auf diesem Rechner.
+  - „Profile": Claude Code über „Mammut Probe" mit getipptem Modell angelegt. Die lokale Quelle war mit
+    Grund gesperrt (spricht kein Anthropic Messages); das Profil trägt „Netz" und ist nicht startbar, weil
+    die Variable nicht gesetzt ist – mit genau diesem Grund. Gestartet wurde es nicht.
+  - Sitzung des Profils der npm-Probe (über `tirnanog new`, `npm` ohne Argumente, endet mit Code 1): im
+    Kontext „npm-Probe (eigene Anmeldung) · eigene Anmeldung der CLI", der zweite Teil in der Warnfarbe.
+  - Auf dem Rechner wurde nichts installiert, aktualisiert oder entfernt; es lief keine CLI mit einem
+    Modell. Aus der Probe behoben: der Schalter und die Haken reagierten nur auf einen Klick (N84), eine
+    abgeschaltete CLI bot „Installieren …" an (N74), „im Netz" und „Netz" standen doppelt (N81), die
+    lange Marke drückte den Namen des Profils zusammen (N82).
+- **Befund ohne Änderung:** Zeilen, die eine Ansicht neu aufbaut (unter „Kann" und „Wege", ebenso die
+  Angaben in „Profile"), meldet UI Automation einem Programm, das nicht auf Änderungen horcht, zeitweise
+  als nicht sichtbar; nach einem Wechsel der Auswahl stimmen sie. Im Bild fehlt nichts. Ob ein
+  Vorleseprogramm sie liest, ist nicht geprüft. Die Zeilen der Ansicht „CLIs" entstehen nur neu, wenn
+  sich ihr Inhalt ändert.
+- **Nicht geprüft:** „+ CLI" am Fenster (der Dateidialog des Systems; `harness.describe` selbst ist in
+  Schritt 3 geprüft), „Diesen Weg nennen" am Fenster (keine der Probe-CLIs hatte einen zweiten Weg;
+  `harness.setWay` ist in Schritt 8 geprüft), ein echtes Vorleseprogramm, die Fassung aus `dist\`, eine
+  Sitzung über eine Quelle im Netz (Schritt 15) und jede echte Verwaltung (Schritt 11).

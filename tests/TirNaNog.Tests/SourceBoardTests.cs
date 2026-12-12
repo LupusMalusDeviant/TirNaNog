@@ -1,6 +1,8 @@
 using TirNaNog.Adapters;
 using TirNaNog.App.Model;
 using TirNaNog.Core;
+using TirNaNog.Protocol;
+using TirNaNog.Tests.Support;
 
 namespace TirNaNog.Tests;
 
@@ -97,9 +99,9 @@ public sealed class SourceBoardTests
     public void The_kinds_are_the_ones_the_service_knows()
     {
         // Die Oberfläche kennt die Adapter nicht und führt Namen und übliche Adresse selbst; hier fiele auf, wenn sie abweichen.
-        // Die Art „kompatibel" bietet die Oberfläche erst mit der Ansicht aus Plan 0003, Schritt 17, an.
-        SourceText.Kinds.Select(k => (k.Id, k.Name))
-            .ShouldBe(SourceCatalog.All.Where(k => !k.Declared).Select(k => (k.Id, k.Name)));
+        SourceText.Kinds.Select(k => (k.Id, k.Name)).ShouldBe(SourceCatalog.All.Select(k => (k.Id, k.Name)));
+        SourceText.Kinds[^1].Id.ShouldBe(SourceRules.CompatibleKind);
+        SourceText.Kinds[^1].DefaultEndpoint.ShouldBeEmpty();
         SourceText.Kinds.Single(k => k.Id == OllamaSource.KindId).DefaultEndpoint.ShouldBe(OllamaSource.DefaultEndpoint);
         foreach (var kind in SourceText.Kinds.Where(k => k.DefaultEndpoint.Length > 0))
         {
@@ -296,6 +298,157 @@ public sealed class SourceBoardTests
         SourceText.Problem(Draft(endpoint: "http://127.0.0.1"))!.ShouldContain("Port");
         SourceText.Problem(Draft(endpoint: "https://127.0.0.1:8080"))!.ShouldContain("nur http");
         SourceText.Problem(Draft(arguments: ["--port", "8080"]))!.ShouldStartWith("Argumente ohne Programm");
+    }
+
+    // ---- Die Art „kompatibel" und Quellen im Netz (Vertrag 0008, Teil C) ----------------------------
+
+    private static ModelSource Compatible(
+        string endpoint = "https://api.mammut.example",
+        string? basePath = "/v1",
+        string? keyVariable = "MAMMUT_SCHLUESSEL",
+        SourceState state = SourceState.Unknown,
+        IReadOnlyList<string>? apis = null,
+        params SourceModel[] models) =>
+        new("mammut", SourceRules.CompatibleKind, "Mammut", endpoint, null, [], apis ?? [SourceApis.OpenAiChat, SourceApis.Anthropic], true, state,
+            null, null, false, models, null)
+        {
+            BasePath = basePath,
+            KeyVariable = keyVariable,
+            Scope = SourceRules.ScopeOf(endpoint),
+        };
+
+    private static SourceDraft CompatibleDraft(
+        string endpoint = "https://api.mammut.example",
+        string? basePath = null,
+        string? keyVariable = null,
+        IReadOnlyList<string>? apis = null,
+        string? program = null,
+        bool toolCalls = true) =>
+        new(SourceRules.CompatibleKind, "Mammut", endpoint, program, [], basePath, keyVariable, apis ?? [SourceApis.OpenAiChat], toolCalls);
+
+    [Fact]
+    public void A_source_in_the_network_is_never_called_not_yet_asked()
+    {
+        var network = Compatible();
+        var here = Compatible("http://127.0.0.1:3000", state: SourceState.Running);
+
+        SourceText.IsNetwork(network).ShouldBeTrue();
+        SourceText.State(network).ShouldBe("im Netz");
+        SourceText.IsNetwork(here).ShouldBeFalse();
+        SourceText.State(here).ShouldBe("läuft");
+        SourceText.NoModels(network).ShouldBe("Im Netz fragt der Hub nicht nach Modellen. Den Namen des Modells trägst du im Profil ein.");
+        SourceText.NoModels(here).ShouldBe("Die Quelle antwortet und nennt dem Hub kein Modell. Den Namen des Modells trägst du im Profil ein.");
+    }
+
+    [Fact]
+    public void The_hub_neither_starts_nor_stops_a_source_in_the_network()
+    {
+        var actions = SourceText.Actions(Compatible());
+
+        actions.CanStart.ShouldBeFalse();
+        actions.CanStop.ShouldBeFalse();
+        actions.CanRemove.ShouldBeTrue();
+        actions.CanChangeStart.ShouldBeTrue();
+        actions.Why.ShouldBe("Eine Quelle im Netz startet und stoppt der Hub nicht.");
+    }
+
+    [Fact]
+    public void The_connection_names_where_calls_go_and_the_variable_but_never_a_key()
+    {
+        var lines = SourceText.Connection(Compatible(basePath: "/api/v1"));
+
+        lines.Select(l => l.Key).ShouldBe(["Liegt", "Aufrufe an", "Sprachen", "Schlüssel"]);
+        lines[0].Value.ShouldStartWith("im Netz: der Hub schickt dieser Quelle keine Anfrage");
+        lines[1].ShouldBe(new FactLine("Aufrufe an", "https://api.mammut.example/api/v1", Mono: true));
+        lines[2].Value.ShouldBe("OpenAI Chat, Anthropic Messages");
+        lines[3].Value.ShouldStartWith("aus der Variable MAMMUT_SCHLUESSEL;");
+        SourceText.Connection(Compatible("http://127.0.0.1:3000", keyVariable: null))[0].Value
+            .ShouldStartWith("auf diesem Rechner: der Hub fragt nur ihre Liste der Modelle");
+        SourceText.Connection(Compatible(keyVariable: null))[3].Value.ShouldBe("keiner: die Quelle wird ohne Schlüssel angesprochen");
+        SourceText.Connection(Source()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Claude_code_needs_a_base_path_that_ends_in_v1()
+    {
+        // Dieselbe Regel wie in der Bindung des Adapters (N61); die Oberfläche kennt die Adapter nicht.
+        var plain = SourceText.UsableWith(Compatible(basePath: "/api"));
+        var nested = SourceText.UsableWith(Compatible(basePath: "/api/v1"));
+
+        plain[0].ShouldBe(new UseLine("Claude Code", "hängt /v1/messages selbst an: der Grundpfad muss auf /v1 enden, er ist /api", false));
+        nested[0].Usable.ShouldBeTrue();
+        plain[2].Usable.ShouldBeTrue();
+        plain[3].Text.ShouldBe("lässt sich an keine Quelle binden");
+        foreach (var basePath in new[] { "/api", "/api/v1", "/v1", "/", "/v1beta" })
+        {
+            var info = new SourceInfo(SourceRules.CompatibleKind, new Uri("https://api.mammut.example"), [SourceApis.Anthropic], basePath);
+            (SourceText.BasePathBlock(Compatible(basePath: basePath), SourceApis.Anthropic) is null)
+                .ShouldBe(new ClaudeAdapter(new FakeHost()).BindProblem(info) is null, basePath);
+        }
+    }
+
+    [Fact]
+    public void A_compatible_input_is_checked_with_the_rules_of_the_service()
+    {
+        SourceText.Problem(CompatibleDraft()).ShouldBeNull();
+        SourceText.Problem(CompatibleDraft("http://127.0.0.1:3000", program: @"C:\x\server.exe")).ShouldBeNull();
+        SourceText.Problem(CompatibleDraft("http://api.mammut.example"))!.ShouldContain("https");
+        SourceText.Problem(CompatibleDraft("https://api.mammut.example/v1"))!.ShouldContain("Grundpfad");
+        SourceText.Problem(CompatibleDraft(basePath: "v1"))!.ShouldContain("Schrägstrich");
+        SourceText.Problem(CompatibleDraft(apis: [])).ShouldBe("Wähle mindestens eine Sprache: der Hub rät nicht, was die Quelle spricht.");
+        SourceText.Problem(CompatibleDraft(keyVariable: "klein"))!.ShouldContain("Großbuchstaben");
+        SourceText.Problem(CompatibleDraft(keyVariable: "TIRNANOG_X"))!.ShouldContain("TIRNANOG_");
+        SourceText.Problem(CompatibleDraft(program: @"C:\x\server.exe")).ShouldBe("Eine Quelle im Netz hat kein Programm: der Hub startet sie nicht.");
+    }
+
+    [Fact]
+    public void A_new_compatible_source_carries_its_fields_and_the_other_kinds_none_of_them()
+    {
+        var compatible = SourceText.Create(CompatibleDraft(keyVariable: "MAMMUT_SCHLUESSEL", apis: [SourceApis.OpenAiChat], toolCalls: false));
+        var plain = SourceText.Create(Draft());
+
+        compatible.Kind.ShouldBe("compatible");
+        compatible.BasePath.ShouldBeNull();
+        compatible.KeyVariable.ShouldBe("MAMMUT_SCHLUESSEL");
+        compatible.Apis.ShouldBe([SourceApis.OpenAiChat]);
+        compatible.ToolCalls.ShouldBe(false);
+        SourceText.Create(CompatibleDraft(basePath: "/api/v1")).BasePath.ShouldBe("/api/v1");
+        plain.BasePath.ShouldBeNull();
+        plain.KeyVariable.ShouldBeNull();
+        plain.Apis.ShouldBeNull();
+        plain.ToolCalls.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Only_what_changed_goes_to_the_service()
+    {
+        var source = Compatible();
+        var same = new SourceDraft(
+            source.Kind, source.Name, source.Endpoint, null, [], "/v1", "MAMMUT_SCHLUESSEL", [SourceApis.Anthropic, SourceApis.OpenAiChat], true);
+
+        SourceText.Changes(source, same).ShouldBe(new SourceUpdateParams("mammut"));
+        SourceText.Changes(source, same with { BasePath = null }).BasePath.ShouldBeNull();
+        SourceText.Changes(source, same with { BasePath = "/api/v1" }).BasePath.ShouldBe("/api/v1");
+
+        // Eine leere Variable heißt „ohne Schlüssel"; fehlt das Feld, bleibt sie, wie sie ist.
+        SourceText.Changes(source, same with { KeyVariable = null }).KeyVariable.ShouldBe(string.Empty);
+        SourceText.Changes(source, same with { KeyVariable = "ANDERE" }).KeyVariable.ShouldBe("ANDERE");
+        SourceText.Changes(source, same with { Apis = [SourceApis.OpenAiChat] }).Apis.ShouldBe([SourceApis.OpenAiChat]);
+        SourceText.Changes(source, same with { ToolCalls = false }).ToolCalls.ShouldBe(false);
+        SourceText.Changes(source, same with { Name = "Mammut 2" }).ShouldBe(new SourceUpdateParams("mammut", Name: "Mammut 2"));
+    }
+
+    [Fact]
+    public void A_change_to_another_kind_never_carries_the_fields_of_compatible()
+    {
+        var changes = SourceText.Changes(Source(), new SourceDraft("ollama", "Ollama 2", "http://127.0.0.1:11434", null, []));
+
+        changes.Name.ShouldBe("Ollama 2");
+        changes.Program.ShouldBe(string.Empty);
+        changes.BasePath.ShouldBeNull();
+        changes.KeyVariable.ShouldBeNull();
+        changes.Apis.ShouldBeNull();
+        changes.ToolCalls.ShouldBeNull();
     }
 
     [Fact]

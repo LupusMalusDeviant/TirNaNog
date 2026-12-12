@@ -134,12 +134,11 @@ public partial class ProfileEditWindow : Window
         }
 
         ModelList.Visibility = models.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        ModelBox.IsEnabled = SourceId is not null || traits.ModelSwitch;
-        ModelNote.Text = SourceId is not null
-            ? source is null ? "Diese Quelle gibt es nicht mehr; ihre Modelle sind unbekannt."
-                : models.Count > 0 ? "Eines aus der Liste wählen oder den Namen eintragen. Der Hub lädt kein Modell nach: führt die Quelle es nicht, startet das Profil nicht."
-                : (SourceText.NoModels(source) ?? string.Empty) + " Den Namen kannst du trotzdem eintragen."
+        var described = ProfileText.Described(Cli);
+        ModelBox.IsEnabled = SourceId is not null || traits.ModelSwitch || described;
+        ModelNote.Text = SourceId is not null ? ProfileText.ModelNote(source)
             : traits.Shell ? "Ein Terminal hat kein Modell."
+            : described ? "Freiwillig. Ob die CLI einen Schalter für ein Modell hat, steht in ihrer Beschreibung; hat sie keinen, sagt es der Dienst beim Anlegen."
             : traits.ModelSwitch ? "Freiwillig. Leer heißt: die CLI wählt selbst, und du stellst es in der Sitzung um."
             : $"{Cli?.Name ?? "Diese CLI"} hat keinen Schalter für ein Modell; ohne Quelle wählst du es in der Sitzung.";
     }
@@ -195,21 +194,21 @@ public partial class ProfileEditWindow : Window
         }
 
         var draft = Draft(out var environmentProblem);
-        var problem = environmentProblem ?? ProfileText.Problem(draft);
+        var problem = environmentProblem ?? ProfileText.Problem(draft, Cli);
 
         // Ein neues Formular mahnt den fehlenden Namen noch nicht an: es zeigt, was sonst nicht stimmt, oder nichts.
         var unnamed = _profile is null && draft.Name.Length == 0;
-        var shown = _refused ?? (unnamed ? environmentProblem ?? ProfileText.Problem(draft with { Name = "x" }) : problem);
+        var shown = _refused ?? (unnamed ? environmentProblem ?? ProfileText.Problem(draft with { Name = "x" }, Cli) : problem);
         ProblemText.Text = shown ?? string.Empty;
         ProblemText.Visibility = shown is null ? Visibility.Collapsed : Visibility.Visible;
-        RunsOnText.Text = ProfileText.Preview(draft, Source);
+        RunsOnText.Text = ProfileText.Preview(draft, Source, Cli);
         OkButton.IsEnabled = problem is null && !_sending;
     }
 
     private async void OnOk(object sender, RoutedEventArgs e)
     {
         var draft = Draft(out var environmentProblem);
-        if (_sending || environmentProblem is not null || ProfileText.Problem(draft) is not null)
+        if (_sending || environmentProblem is not null || ProfileText.Problem(draft, Cli) is not null)
         {
             return;
         }

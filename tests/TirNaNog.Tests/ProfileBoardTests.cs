@@ -499,4 +499,101 @@ public sealed class ProfileBoardTests
         other.Environment.ShouldNotBeNull()["A"].ShouldBe("2");
         other.Name.ShouldBeNull();
     }
+
+    // ---- Quellen im Netz und beschriebene CLIs (Vertrag 0008) -------------------------------------
+
+    private static readonly Harness Probe =
+        new("probe", "Probe-CLI", true, "1.4.0", @"C:\x\probe.exe", new(false, false, false)) { Origin = HarnessOrigin.Own };
+
+    private static ModelSource Mammut(string? basePath = "/v1", string? keyVariable = "MAMMUT_SCHLUESSEL") =>
+        new("mammut", SourceRules.CompatibleKind, "Mammut", "https://api.mammut.example", null, [], AllApis, true, SourceState.Unknown,
+            SourceRules.NetworkDetail, null, false, [], null)
+        {
+            BasePath = basePath,
+            KeyVariable = keyVariable,
+            Scope = SourceScopes.Network,
+        };
+
+    [Fact]
+    public void A_profile_over_a_source_in_the_network_says_that_the_hub_never_asks_it()
+    {
+        var profile = Own("Claude im Netz", sourceId: "mammut", model: "claude-beispiel", billing: Billing.Remote);
+
+        ProfileText.Billing(profile, Mammut()).ShouldBe("über Mammut ins Netz");
+        ProfileText.BillingKey(profile.Billing).ShouldBe("Netz");
+        ProfileText.Why(profile, Mammut()).ShouldStartWith("Mammut liegt im Netz:");
+        ProfileText.Why(profile, Mammut()).ShouldContain("Der Hub fragt sie nie selbst");
+        ProfileText.Why(profile, Mammut()).ShouldEndWith(
+            "Den Schlüssel der Quelle bekommt nur die Sitzung, aus der Variable MAMMUT_SCHLUESSEL; alle anderen "
+            + "Schlüsselvariablen entfernt der Hub wie bei jedem Profil.");
+        ProfileText.Why(profile, Mammut(keyVariable: null)).ShouldEndWith("Schlüsselvariablen entfernt der Hub bei jedem Profil aus der Sitzung.");
+        ProfileText.ModelWithNote(profile, Mammut()).ShouldBe("claude-beispiel · im Netz, vom Hub nicht geprüft");
+    }
+
+    [Fact]
+    public void The_chip_in_the_list_stays_short_so_the_name_beside_it_stays_readable()
+    {
+        ProfileText.ListChip(Billing.Remote).ShouldBe("Netz");
+        ProfileText.ListChip(Billing.Unknown).ShouldBe("eigene Anmeldung");
+        ProfileText.ListChip(Billing.Subscription).ShouldBe("dein Abo");
+        ProfileText.ListChip(Billing.Local).ShouldBe("lokal");
+    }
+
+    [Fact]
+    public void Runs_over_names_the_key_variable_of_the_source_and_never_a_key()
+    {
+        var profile = Own("Claude im Netz", sourceId: "mammut", model: "claude-beispiel", billing: Billing.Remote);
+
+        var lines = ProfileText.RunsOver(profile, Claude, Mammut());
+        var without = ProfileText.RunsOver(profile, Claude, Mammut(keyVariable: null));
+
+        lines.Single(l => l.Key == "Quelle").Value.ShouldBe("Mammut · im Netz · https://api.mammut.example");
+        lines.Single(l => l.Key == "Schlüssel").Value.ShouldBe("aus der Variable MAMMUT_SCHLUESSEL; den Wert kennt nur die Sitzung");
+        without.ShouldNotContain(l => l.Key == "Schlüssel");
+    }
+
+    [Fact]
+    public void The_dialog_takes_a_typed_model_for_a_source_the_hub_does_not_ask()
+    {
+        ProfileText.ModelNote(Mammut()).ShouldStartWith("Im Netz fragt der Hub nicht nach Modellen: trage den Namen ein");
+        ProfileText.ModelNote(Ollama()).ShouldStartWith("Eines aus der Liste wählen oder den Namen eintragen.");
+        ProfileText.ModelNote(Ollama(SourceState.Stopped)).ShouldBe("Modelle nennt die Quelle erst, wenn sie läuft. Den Namen kannst du trotzdem eintragen.");
+        ProfileText.ModelNote(null).ShouldBe("Diese Quelle gibt es nicht mehr; ihre Modelle sind unbekannt.");
+        ProfileText.Problem(Draft(sourceId: "mammut", model: "claude-beispiel")).ShouldBeNull();
+        ProfileText.Preview(Draft(sourceId: "mammut", model: "claude-beispiel"), Mammut()).ShouldStartWith("Läuft über Mammut ins Netz:");
+    }
+
+    [Fact]
+    public void A_source_in_the_network_is_offered_with_its_place_and_blocked_by_a_wrong_base_path()
+    {
+        var choices = ProfileText.SourceChoices(Claude, [Mammut()]);
+        var wrong = ProfileText.SourceChoices(Claude, [Mammut(basePath: "/api")]);
+        var forAgy = ProfileText.SourceChoices(Agy, [Mammut()]);
+
+        choices[1].ShouldBe(new SourceChoice("mammut", "Mammut", "Kompatibel · im Netz", true));
+        wrong[1].Startable.ShouldBeFalse();
+        wrong[1].Note.ShouldBe("Claude Code hängt /v1/messages selbst an: der Grundpfad muss auf /v1 enden, er ist /api");
+        forAgy[1].Note.ShouldBe("AGY lässt sich an keine Quelle binden");
+    }
+
+    [Fact]
+    public void A_described_cli_may_choose_any_source_and_a_model_and_the_service_decides()
+    {
+        // Was eine beschriebene CLI spricht und ob sie einen Schalter für ein Modell hat, steht nur beim Dienst.
+        var choices = ProfileText.SourceChoices(Probe, [Ollama(), Mammut()]);
+
+        ProfileText.Described(Probe).ShouldBeTrue();
+        ProfileText.Described(Claude).ShouldBeFalse();
+        ProfileText.Described(null).ShouldBeFalse();
+        choices.ShouldAllBe(c => c.Startable);
+        choices[1].Note.ShouldBe("Ollama · läuft · ob Probe-CLI damit reden kann, prüft der Dienst");
+        ProfileText.Problem(Draft(harnessId: "probe", sourceId: null, model: "beispiel"), Probe).ShouldBeNull();
+        ProfileText.Problem(Draft(harnessId: "probe", sourceId: null, model: "beispiel"))
+            .ShouldBe("Diese CLI hat keinen Schalter für ein Modell; ohne Quelle wählst du es in der Sitzung.");
+        ProfileText.Preview(Draft(harnessId: "probe", sourceId: null, model: null), null, Probe)
+            .ShouldStartWith("Läuft über die eigene Anmeldung der CLI:");
+        ProfileText.Preview(Draft(sourceId: null, model: null), null, Claude).ShouldStartWith("Läuft über dein Abo:");
+        ProfileText.RunsOver(Own("Probe lokal", harnessId: "probe"), Probe, Ollama())
+            .Single(l => l.Key == "Sprache").Value.ShouldBe("nennt die Beschreibung der CLI");
+    }
 }

@@ -313,6 +313,48 @@
         <Setter Property="FontSize" Value="13" />
     </Style>
 
+    <!-- Ein Schalter: an oder aus, ohne weiteren Schritt (Ansicht „CLIs"). Aus: Rand der Spur auf der Karte
+         3,6:1, Knopf auf der Spur 6,3:1. An: Spur im Akzent auf der Karte 7,8:1, Knopf darauf 8,4:1. Die
+         Beschriftung steht links davon und gehört zum Schalter. -->
+    <Style x:Key="Switch" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <ContentPresenter VerticalAlignment="Center" Margin="0,0,8,0"
+                                          TextElement.Foreground="{TemplateBinding Foreground}" />
+                        <Grid Width="38" Height="22" VerticalAlignment="Center">
+                            <Border x:Name="Track" CornerRadius="11" Background="{StaticResource RaisedBrush}"
+                                    BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1" />
+                            <Ellipse x:Name="Knob" Width="12" Height="12" Fill="{StaticResource MutedBrush}"
+                                     HorizontalAlignment="Left" Margin="5,0,5,0" VerticalAlignment="Center" />
+                            <Border x:Name="Ring" BorderBrush="{StaticResource TextBrush}" BorderThickness="2"
+                                    CornerRadius="14" Margin="-3" Visibility="Collapsed" />
+                        </Grid>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentBrush}" />
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                            <Setter TargetName="Knob" Property="Fill" Value="{StaticResource OnAccentBrush}" />
+                            <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Die Leiste links: wechselt die Ansicht. Die gewählte ist gefüllt und trägt einen kurzen Akzentstrich. -->
     <Style x:Key="Rail" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
