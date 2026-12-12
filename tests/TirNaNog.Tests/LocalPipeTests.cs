@@ -72,4 +72,66 @@ public sealed class LocalPipeTests
         await using var data = await HubClient.OpenDataPipeAsync(attached.DataPipe, HubFixture.Limit, Cancel);
         data.CanWrite.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task The_control_pipe_belongs_to_the_user_and_admits_nobody_else()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Besitzer und Zugriffsregeln einer Pipe gibt es so nur unter Windows.");
+        await using var hub = new HubFixture();
+        await using var raw = new NamedPipeClientStream(".", hub.Options.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await raw.ConnectAsync(HubFixture.Limit, Cancel);
+
+        if (OperatingSystem.IsWindows())
+        {
+            OnlyTheUser(raw);
+        }
+    }
+
+    [Fact]
+    public async Task The_data_pipe_of_a_terminal_belongs_to_the_user_and_admits_nobody_else()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Besitzer und Zugriffsregeln einer Pipe gibt es so nur unter Windows.");
+        await using var hub = new HubFixture();
+        var client = await hub.ConnectAsync();
+        var session = await hub.CreateAsync(client);
+        var attached = await client.AttachAsync(session.Id, 80, 24, Cancel);
+        await using var raw = new NamedPipeClientStream(".", attached.DataPipe, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await raw.ConnectAsync(HubFixture.Limit, Cancel);
+
+        if (OperatingSystem.IsWindows())
+        {
+            OnlyTheUser(raw);
+        }
+    }
+
+    [Fact]
+    public async Task The_client_refuses_a_pipe_that_does_not_belong_to_the_user()
+    {
+        // Eine Pipe mit den Vorgaben von Windows gehört nur dann nicht dem Nutzer, wenn der Prozess mit
+        // erhöhten Rechten läuft (dann der Gruppe der Administratoren), etwa in der CI. Sonst lässt sich
+        // der Fall ohne ein zweites Konto nicht nachstellen.
+        Assert.SkipUnless(
+            OperatingSystem.IsWindows() && TestPipes.OwnerIsNotTheUser(),
+            "Ohne erhöhte Rechte gehört jede eigene Pipe dem Nutzer; der fremde Besitzer lässt sich nicht nachstellen.");
+        var name = "tirnanog-test-" + Guid.NewGuid().ToString("N");
+        await using var foreign = new NamedPipeServerStream(
+            name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+
+        var refused = await Should.ThrowAsync<UnauthorizedAccessException>(
+            () => HubClient.OpenDataPipeAsync(name, HubFixture.Limit, Cancel));
+
+        refused.Message.ShouldContain("gehört nicht dem angemeldeten Nutzer");
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void OnlyTheUser(NamedPipeClientStream connected)
+    {
+        var user = TestPipes.CurrentUser();
+        var (owner, rules) = TestPipes.SecurityOf(connected);
+
+        owner.ShouldBe(user);
+        var rule = rules.ShouldHaveSingleItem();
+        rule.IdentityReference.ShouldBe(user);
+        rule.AccessControlType.ShouldBe(System.Security.AccessControl.AccessControlType.Allow);
+    }
 }

@@ -317,6 +317,8 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 - Steuerkanal und Datenkanal des Dienstes waren unter Windows über den Netzweg `\\rechner\pipe\…`
   erreichbar, für jeden, der sich dort als derselbe Nutzer anmeldet. Beide Pipes nehmen jetzt nur Clients
   von diesem Rechner an (Befund 7 des Reviews; Plan 0006, Schritt 1; Vertrag 0002, Nachtrag vom 2026-12-12).
+  Sie gehören außerdem der Kennung des Nutzers selbst: lief der Dienst mit erhöhten Rechten, hatte bisher
+  jeder Administrator des Rechners Zugriff. Oberfläche und Befehlszeile prüfen den Besitzer entsprechend.
 - Aus dem ersten Lauf der CI (Plan 0006): 35 Tests des MCP-Abgleichs scheiterten unter Linux, weil der
   nachgestellte Rechner der Tests den Programmnamen aus einem Windows-Pfad nicht erkannte; das Programm
   selbst war nicht betroffen. Vier Fehlalarme von gitleaks stehen in `.gitleaksignore`.

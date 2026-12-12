@@ -41,6 +41,10 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
    `\\127.0.0.1\pipe\…` erreichbar, und der Dienst sah den Client als entfernt. Beide Pipes entstehen jetzt
    in `src/TirNaNog.Dienst/LocalPipe.cs` mit dem Schalter; Regel, Probe und Tests stehen im Nachtrag vom
    2026-12-12 in Vertrag 0002.
+   *Aus dem Review dieses Schrittes (2026-12-12), auf Entscheidung des Nutzers vor dem Push behoben:* die
+   Pipes gehören der Kennung des Nutzers statt dem Besitzer des Prozesses (bei erhöhten Rechten wäre das
+   die Gruppe der Administratoren), der Client prüft das selbst (`LocalPipeClient`), und ein gescheitertes
+   Anlegen trägt den richtigen Fehlercode.
 2. [Claude-prüfbar] **Befund 9 – `.cmd` und `.bat` laufen über `cmd.exe`** (mittel).
    `src/TirNaNog.Pty/CommandLine.cs`, `src/TirNaNog.Dienst/SystemHost.cs`, `src/TirNaNog.Core/Mcp.cs`.
    Sonderzeichen der Shell in Argumenten (etwa in einer MCP-Adresse) könnten etwas anderes ausführen als

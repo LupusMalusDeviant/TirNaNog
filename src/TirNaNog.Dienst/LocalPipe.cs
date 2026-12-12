@@ -13,8 +13,8 @@ namespace TirNaNog.Dienst;
 /// diesem Rechner aus. <see cref="PipeOptions.CurrentUserOnly"/> regelt allein die Rechte; unter Windows ist
 /// eine solche Pipe trotzdem über <c>\\rechner\pipe\name</c> erreichbar, für jeden, der sich über das Netz
 /// als derselbe Nutzer anmeldet. Das schließt nur <c>PIPE_REJECT_REMOTE_CLIENTS</c>, und den Schalter reicht
-/// die Laufzeit nicht durch. Deshalb legt diese Klasse die Pipe unter Windows selbst an, mit denselben
-/// Rechten wie <see cref="PipeOptions.CurrentUserOnly"/>.
+/// die Laufzeit nicht durch. Deshalb legt diese Klasse die Pipe unter Windows selbst an. Besitzer und einzige
+/// Zugriffsregel ist die Kennung des Nutzers; die Gegenseite prüft das in <c>LocalPipeClient</c>.
 /// </summary>
 internal static unsafe partial class LocalPipe
 {
@@ -45,11 +45,13 @@ internal static unsafe partial class LocalPipe
     {
         ArgumentException.ThrowIfNullOrEmpty(pipeName);
 
-        // Die Rechte wie die Laufzeit bei CurrentUserOnly: Besitzer ist der Nutzer, und nur er hat Zugriff.
+        // Besitzer ist der Nutzer, und nur er hat Zugriff. Die Laufzeit nimmt bei CurrentUserOnly den Besitzer
+        // des Prozesses; läuft der mit erhöhten Rechten, ist das die Gruppe der Administratoren, und jeder
+        // Administrator des Rechners käme hinein. Deshalb hier die Kennung des Nutzers selbst.
         byte[] descriptor;
         using (var identity = WindowsIdentity.GetCurrent())
         {
-            var owner = identity.Owner ?? throw new IOException("Die Kennung des angemeldeten Nutzers ist nicht lesbar.");
+            var owner = identity.User ?? throw new IOException("Die Kennung des angemeldeten Nutzers ist nicht lesbar.");
             var security = new PipeSecurity();
             security.AddAccessRule(new PipeAccessRule(owner, PipeAccessRights.FullControl, AccessControlType.Allow));
             security.SetOwner(owner);
@@ -70,10 +72,11 @@ internal static unsafe partial class LocalPipe
         if (handle.IsInvalid)
         {
             handle.Dispose();
+            // Der HRESULT aus dem gemerkten Fehler: die Meldung zu holen überschreibt den letzten Fehler.
             var message = new Win32Exception(error).Message;
             throw error == ErrorAccessDenied
                 ? new UnauthorizedAccessException(message)
-                : new IOException(message, Marshal.GetHRForLastWin32Error());
+                : new IOException(message, unchecked((int)0x80070000 | (error & 0xFFFF)));
         }
 
         try

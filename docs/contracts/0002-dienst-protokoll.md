@@ -211,6 +211,13 @@ Nutzer kommt.
   Windows weist einen Client über das Netz schon beim Öffnen ab („Zugriff verweigert"). Für Clients auf
   dem Rechner ändert sich nichts, auch nicht für die Einzelinstanz-Sperre. Außerhalb von Windows bleibt es
   bei `CurrentUserOnly`; dort gibt es diesen Weg nicht.
+- **Wem die Pipe gehört.** Besitzer und einzige Zugriffsregel ist die Kennung des Nutzers selbst, nicht der
+  „Besitzer" des Prozesses. `CurrentUserOnly` nimmt den Besitzer; läuft der Dienst mit erhöhten Rechten
+  („als Administrator"), ist das die Gruppe der Administratoren, und jeder Administrator des Rechners hätte
+  Zugriff gehabt (Befund aus dem Review dieses Schrittes). Oberfläche und Befehlszeile prüfen nach dem
+  Verbinden entsprechend selbst, dass die Pipe der Kennung des Nutzers gehört, und brechen sonst mit
+  „Die Pipe gehört nicht dem angemeldeten Nutzer." ab (`src/TirNaNog.Protocol/LocalPipeClient.cs`).
+  Außerhalb von Windows prüft weiter die Laufzeit.
 - **Was nicht reicht.** Eine Zugriffsregel, die Anmeldungen über das Netz verweigert (Kennung `NETWORK`),
   hält den Weg über die eigene Adresse des Rechners nicht auf; das hat die Probe gezeigt. Deshalb der
   Schalter von Windows und keine Regel.
@@ -233,5 +240,12 @@ Nachweis:
   über `127.0.0.1`, `localhost` und den Rechnernamen: „Zugriff verweigert". Ein roher Client über `.` und
   `tirnanog ls`: verbunden. Ein zweiter `tirnanog serve` auf derselben Pipe meldet den laufenden Dienst.
   `dist\` ist dabei nicht neu gebaut worden.
+- `LocalPipeTests`, Besitz: Steuerkanal und Datenkanal haben als Besitzer die Kennung des Nutzers und genau
+  eine Zugriffsregel, die ihn zulässt. Ohne erhöhte Rechte sind Besitzer des Prozesses und Nutzer dasselbe;
+  den Unterschied zeigt der Test erst in einem Lauf mit erhöhten Rechten. Dasselbe gilt für den Test, dass
+  der Client eine Pipe abweist, die der Gruppe der Administratoren gehört: ohne erhöhte Rechte wird er
+  übersprungen.
+- Nicht geprüft: ein Dienst oder ein Client, der wirklich „als Administrator" gestartet ist, und ob beide
+  dann bei gemischten Rechten zueinander finden.
 - Nicht geprüft: ein Client von einem **anderen** Rechner. Geprüft ist der Netzweg des eigenen Rechners;
   dass Windows beide gleich behandelt, sagt die Beschreibung des Schalters, nicht ein eigener Lauf.

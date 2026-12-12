@@ -1,4 +1,3 @@
-using System.IO.Pipes;
 using System.Text.Json;
 using TirNaNog.Core;
 using TirNaNog.Protocol;
@@ -114,8 +113,7 @@ public sealed class CliTests
     public async Task A_service_with_another_protocol_is_refused_and_the_older_side_is_named()
     {
         var host = CliRunner.HostWithoutService();
-        await using var pipe = new NamedPipeServerStream(
-            host.PipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        await using var pipe = TestPipes.OwnedByUser(host.PipeName);
         var newer = ProtocolVersion.Current + 1;
         var serving = Task.Run(
             async () =>

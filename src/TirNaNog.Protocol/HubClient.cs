@@ -37,18 +37,7 @@ public sealed class HubClient : IAsyncDisposable
         Action<string, JsonElement?>? onNotification,
         CancellationToken cancellationToken)
     {
-        var pipe = new NamedPipeClientStream(
-            ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-        try
-        {
-            await pipe.ConnectAsync(timeout, cancellationToken).ConfigureAwait(false);
-        }
-        catch
-        {
-            await pipe.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
-
+        var pipe = await LocalPipeClient.ConnectAsync(pipeName, timeout, cancellationToken).ConfigureAwait(false);
         var connection = new RpcConnection(pipe, handler: null, onNotification);
         var reader = Task.Run(() => connection.RunAsync(CancellationToken.None), CancellationToken.None);
         try
@@ -372,21 +361,8 @@ public sealed class HubClient : IAsyncDisposable
         _connection.CallAsync(method, parameters, cancellationToken);
 
     /// <summary>Öffnet den Datenkanal, dessen Namen session.attach geliefert hat.</summary>
-    public static async Task<Stream> OpenDataPipeAsync(string dataPipe, TimeSpan timeout, CancellationToken cancellationToken)
-    {
-        var pipe = new NamedPipeClientStream(
-            ".", dataPipe, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-        try
-        {
-            await pipe.ConnectAsync(timeout, cancellationToken).ConfigureAwait(false);
-            return pipe;
-        }
-        catch
-        {
-            await pipe.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
-    }
+    public static async Task<Stream> OpenDataPipeAsync(string dataPipe, TimeSpan timeout, CancellationToken cancellationToken) =>
+        await LocalPipeClient.ConnectAsync(dataPipe, timeout, cancellationToken).ConfigureAwait(false);
 
     public async ValueTask DisposeAsync()
     {
