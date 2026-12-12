@@ -3,7 +3,8 @@
 Status: **Angenommen** · 2026-12-12 · V1: b), überall ein Passwort · V2 bis V6: jeweils a) ·
 Entscheidung: `docs/adr/0008-schluessel-der-quellen-im-hub.md` · Bau: `docs/plans/0004-schluesselspeicher.md` ·
 offen: die Nachträge N1 bis N6 aus dem Bau von Schritt 2, N7 bis N11 aus dem Bau von Schritt 3, N12 bis
-N15 aus dem Bau von Schritt 4 und N16 bis N19 aus dem Bau von Schritt 5 (zur Abnahme, unten)
+N15 aus dem Bau von Schritt 4, N16 bis N19 aus dem Bau von Schritt 5 und N20 bis N27 aus dem Bau von
+Schritt 6 (zur Abnahme, unten)
 
 ## Zweck
 
@@ -417,6 +418,76 @@ endeten mit Exit 2. Passwort, falsches Passwort und Schlüssel standen in keiner
 (je 0 Treffer), die Kennung der Quelle als Gegenprobe in zweien. Das war die Fassung aus dem Bauordner,
 nicht die AOT-Fassung aus `dist\` (Schritt 7). Die verdeckte Eingabe an einem wirklichen Terminal hat
 niemand geprüft; sie steht in der Prüfliste des Plans.
+
+## Nachträge aus dem Bau von Schritt 6 (die Oberfläche) – N20 bis N27, zur Abnahme
+
+- **N20 Der Stand nennt auch die fehlende Variable.** Zu den fünf Ständen kommt „aus der Variable *NAME* –
+  sie ist nicht gesetzt" (aus N16). Der Stand heißt im Dialog der Quelle und auf ihrer Karte („Verbindung",
+  Zeile „Schlüssel") gleich.
+- **N21 „Schlüssel entfernen" gilt erst mit „Übernehmen".** Bis dahin steht am Feld „wird beim Übernehmen
+  entfernt", und der Knopf heißt „Doch behalten". Ein neu eingegebener Schlüssel geht vor. Am Feld steht
+  auch sonst, was der Dialog gleich tut: „der eingegebene wird gespeichert" oder „der eingegebene ersetzt
+  den gespeicherten". Liegt schon ein Schlüssel im Speicher, sagt die Beschriftung des Feldes, dass ein
+  leeres Feld ihn lässt, wie er ist.
+- **N22 Erst der Speicher, dann die Quelle, dann der Schlüssel.** Soll der Dialog einen Schlüssel speichern,
+  fragt er zuerst nach dem Passwort (anlegen oder aufschließen). Bricht der Nutzer dort ab, ist nichts
+  geändert, und der Dialog der Quelle bleibt offen mit dem Satz „Ohne offenen Schlüsselspeicher lässt sich
+  der Schlüssel nicht speichern. Es wurde nichts geändert." Lehnt der Dienst erst den Schlüssel ab, steht
+  die neue Quelle schon; der nächste Versuch ändert sie, statt sie ein zweites Mal einzutragen.
+- **N23 Der Weg über die Variable ist aufgeklappt, wenn er gerade gilt.** Sonst ist er eingeklappt, wie
+  der Vertrag sagt. Unter dem Feld steht „Ein gespeicherter Schlüssel geht vor."
+- **N24 Ein Profil am geschlossenen Speicher gilt in der Oberfläche als startbar.** Sie erkennt es daran,
+  dass sein Grund mit „Der Schlüsselspeicher ist zu." beginnt (`SecretRules.WaitsForUnlock`); ein neues
+  Feld im Protokoll gibt es dafür nicht. In der Liste steht „Schlüsselspeicher zu: Passwort beim Start"
+  statt „nicht startbar", „Neue Sitzung" bleibt bedienbar, und nach „Starten" im Dialog „Neue Sitzung"
+  kommt der Dialog „Aufschließen", der das Profil nennt. Ein Abbruch dort startet nichts. Ein nicht
+  lesbarer Schlüssel bleibt „nicht startbar".
+- **N25 Die Zeile über der Liste.** Ohne Speicher gibt es sie nicht. Zu steht sie in der Farbe der
+  Rückfragen und nennt die Zahl der Schlüssel; offen sagt sie, wie lange das so bleibt. „Leeren" bietet die
+  Oberfläche nicht an: der Dialog „Aufschließen" nennt dafür `tirnanog secrets reset`.
+- **N26 Die Dialoge für das Passwort.** „Passwort ändern …" fragt das bisherige und das neue zweimal. Ein
+  Dialog mahnt erst, wenn auch die Wiederholung dasteht; lehnt der Dienst ab, bleibt er offen und zeigt
+  dessen Grund. Die Rückfrage vor dem Entfernen einer Quelle sagt, dass ihr gespeicherter Schlüssel mit
+  gelöscht wird.
+- **N27 Zwei neue Stile im Theme, keine neue Farbe:** das verdeckte Feld (gebaut wie das Textfeld) und der
+  eingeklappte Abschnitt.
+
+### Nachweis zu Schritt 6
+
+`SecretBoardTests`, 15 Fälle, für die Texte und Regeln der Ansicht: die Stände am Feld, was der Dialog
+gleich tut, die Zeile über der Liste, ein Profil am geschlossenen Speicher (startbar, „nicht lesbar"
+nicht), die drei Dialoge für das Passwort. Dazu je eine Prüfung in `SecretRulesTests` und
+`SecretLaunchTests`, dass der Grund des Dienstes an der Regel aus N24 erkannt wird.
+
+Am Fenster, in drei Läufen gegen je einen Probedienst mit eigenem Datenordner und eigener Pipe, ohne Maus
+und Tastatur des Nutzers (Bild über `PrintWindow`, Handgriffe über UI Automation). Die Quellen der Probe
+gibt es nicht (`.example`), Passwort und Schlüssel waren erfunden, und die CLI der Probe war eine
+beschriebene „Probe-Shell": PowerShell ohne Profil und ohne Modell. Keine Agent-CLI ist gestartet.
+
+- Dialog der Quelle: Feld leer, Stand „kein Schlüssel", der Weg über die Variable eingeklappt und
+  aufklappbar; mit eingegebenem Schlüssel „der eingegebene wird gespeichert".
+- Erstes Mal: „Übernehmen" öffnet „Passwort für den Schlüsselspeicher"; zwei verschiedene Eingaben und
+  eine zu kurze sperren „Speicher anlegen" mit Grund; danach sind beide Dialoge zu, über der Liste steht
+  „Schlüsselspeicher offen", auf der Karte „gespeichert am 12.12.2026".
+- Eine neue Quelle mit Schlüssel: Abbruch beim Passwort ließ den Dialog offen, und am Dienst gab es
+  weder die Quelle noch einen Speicher (`source ls`, `secrets`); der zweite Versuch legte beides an.
+- „Zuschließen": die Zeile „Der Schlüsselspeicher ist zu", auf der Karte „Speicher ist zu"; „Aufschließen …"
+  öffnet ihn wieder. Bei 940 Pixel Breite bricht die Zeile um, die Knöpfe bleiben ganz zu sehen.
+- Start am geschlossenen Speicher: das Profil steht als „Schlüsselspeicher zu: Passwort beim Start" da;
+  nach „Starten" kommt „Aufschließen", ein falsches Passwort lässt den Dialog offen mit „Das Passwort
+  stimmt nicht.", das richtige startet die Sitzung (`tirnanog ls`: eine Sitzung mit diesem Profil).
+- „Passwort ändern …" zeigt drei verdeckte Felder; „Schlüssel entfernen" merkt vor und löscht mit
+  „Übernehmen" (Karte danach „kein Schlüssel").
+- Was ein Vorleseprogramm über UI Automation bekommt: jedes verdeckte Feld heißt wie seine Beschriftung,
+  und sein Inhalt wird nicht geliefert.
+- Nach jedem Lauf, Oberfläche und Dienst beendet: Passwort, zweites, falsches und zu kurzes Passwort und
+  der Schlüssel standen in keiner Datei des Datenordners, auch nicht im Ordner des eingebetteten Browsers
+  (je 0 Treffer in 192, 183 und 177 Dateien; im zweiten und dritten Lauf lag der Schlüssel dabei im
+  Speicher), die Kennung der Quelle als Gegenprobe in zweien.
+
+Nicht geprüft: die Bedienung mit wirklicher Tastatur (Reihenfolge mit Tab, Eingabe, Esc), ein wirkliches
+Vorleseprogramm, ein wirklicher Schlüssel an einer wirklichen Quelle, der Neustart des Dienstes am Fenster
+und die Fassung aus `dist\` (Schritt 7). Das steht in der Prüfliste des Plans.
 
 ## Entscheidungen
 

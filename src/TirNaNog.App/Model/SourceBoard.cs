@@ -273,8 +273,8 @@ public static class SourceText
 
     /// <summary>
     /// Der Abschnitt „Verbindung" einer „kompatiblen" Quelle: wohin die Aufrufe gehen, was sie spricht und
-    /// welche Variable den Schlüssel trägt. Leer bei den anderen Arten. Den Wert des Schlüssels kennt der Hub
-    /// nicht und zeigt ihn nie (Vertrag 0008, Regel 23).
+    /// woher der Schlüssel kommt. Leer bei den anderen Arten. Den Wert des Schlüssels zeigt der Hub nie
+    /// (Vertrag 0008, Regel 23; Vertrag 0009, Regel 3).
     /// </summary>
     public static IReadOnlyList<FactLine> Connection(ModelSource source)
     {
@@ -291,9 +291,9 @@ public static class SourceText
                 : "auf diesem Rechner: der Hub fragt nur ihre Liste der Modelle, ohne Schlüssel"),
             new FactLine("Aufrufe an", SourceRules.BaseUrl(source.Endpoint, basePath), Mono: true),
             new FactLine("Sprachen", source.Apis.Count == 0 ? "keine genannt" : string.Join(", ", source.Apis.Select(ApiName))),
-            new FactLine("Schlüssel", source.KeyVariable is { } variable
-                ? $"aus der Variable {variable}; ihren Wert setzt du selbst, bevor der Dienst startet, und der Hub speichert ihn nicht"
-                : "keiner: die Quelle wird ohne Schlüssel angesprochen"),
+
+            // Derselbe Stand wie im Dialog der Quelle (Vertrag 0009, „Oberfläche"); nie der Wert.
+            new FactLine("Schlüssel", SecretText.KeyState(source)),
         ];
     }
 

@@ -42,8 +42,9 @@
         <TextBox x:Name="EndpointBox" TextChanged="OnChanged" FontFamily="Cascadia Mono, Consolas"
                  AutomationProperties.Name="Adresse" />
 
-        <!-- Nur bei der Art „kompatibel" (Vertrag 0008, Teil C): Grundpfad, Sprachen und der Name der Variable
-             mit dem Schlüssel. Den Wert des Schlüssels nimmt dieses Fenster nicht an. -->
+        <!-- Nur bei der Art „kompatibel" (Vertrag 0008, Teil C): Grundpfad, Sprachen und der Schlüssel. Der
+             Schlüssel geht in den Schlüsselspeicher (Vertrag 0009); das Feld ist verdeckt, wird nie vorbelegt
+             und hat keinen Knopf zum Anzeigen. -->
         <StackPanel x:Name="CompatibleFields" Visibility="Collapsed">
             <TextBlock Text="Grundpfad vor den Aufrufen (leer heißt /v1)" Style="{StaticResource Caption}" />
             <TextBox x:Name="BasePathBox" TextChanged="OnChanged" FontFamily="Cascadia Mono, Consolas"
@@ -59,11 +60,27 @@
                       Margin="0,8,0,0"
                       ToolTip="Ohne Werkzeugaufrufe kann eine CLI mit der Quelle reden, aber keine Dateien ändern oder Befehle ausführen." />
 
-            <TextBlock Text="Variable mit dem Schlüssel (nur ihr Name; leer heißt ohne Schlüssel)" Style="{StaticResource Caption}" />
-            <TextBox x:Name="KeyVariableBox" TextChanged="OnChanged" FontFamily="Cascadia Mono, Consolas"
-                     MaxLength="64" CharacterCasing="Upper" AutomationProperties.Name="Variable mit dem Schlüssel" />
-            <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
-                       Text="Den Wert setzt du selbst in deiner Umgebung, bevor der Dienst startet. Der Hub speichert ihn nicht und zeigt ihn nie." />
+            <TextBlock x:Name="KeyCaption" Style="{StaticResource Caption}" />
+            <PasswordBox x:Name="KeyBox" PasswordChanged="OnChanged" AutomationProperties.Name="Schlüssel" />
+            <DockPanel Margin="0,6,0,0">
+                <Button x:Name="ClearKeyButton" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="Schlüssel entfernen"
+                        Click="OnClearKey" Margin="12,0,0,0" VerticalAlignment="Top" Visibility="Collapsed" />
+                <!-- Ohne eigenen Namen: ein Vorleseprogramm liest den Stand selbst, nicht eine Überschrift dafür. -->
+                <TextBlock x:Name="KeyStateText" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock x:Name="KeyNote" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+            <Expander x:Name="VariableFold" Style="{StaticResource Fold}" Header="Stattdessen aus einer Umgebungsvariable"
+                      Margin="0,10,0,0">
+                <StackPanel Margin="0,0,0,2">
+                    <TextBlock Text="Variable mit dem Schlüssel (nur ihr Name; leer heißt keine)" Style="{StaticResource Caption}"
+                               Margin="0,6,0,4" />
+                    <TextBox x:Name="KeyVariableBox" TextChanged="OnChanged" FontFamily="Cascadia Mono, Consolas"
+                             MaxLength="64" CharacterCasing="Upper" AutomationProperties.Name="Variable mit dem Schlüssel" />
+                    <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="Den Wert setzt du selbst in deiner Umgebung, bevor der Dienst startet; der Hub speichert ihn nicht. Ein gespeicherter Schlüssel geht vor." />
+                </StackPanel>
+            </Expander>
         </StackPanel>
 
         <!-- Starten kann der Hub nur, was auf diesem Rechner liegt. -->

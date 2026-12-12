@@ -314,6 +314,9 @@ public sealed class SourceBoardTests
         {
             BasePath = basePath,
             KeyVariable = keyVariable,
+
+            // Woher der Schlüssel kommt, rechnet der Dienst aus (Vertrag 0009, Regel 6); hier ist nie einer gespeichert.
+            Key = SecretRules.Origin(stored: false, keyVariable),
             Scope = SourceRules.ScopeOf(endpoint),
         };
 
@@ -361,10 +364,14 @@ public sealed class SourceBoardTests
         lines[0].Value.ShouldStartWith("im Netz: der Hub schickt dieser Quelle keine Anfrage");
         lines[1].ShouldBe(new FactLine("Aufrufe an", "https://api.mammut.example/api/v1", Mono: true));
         lines[2].Value.ShouldBe("OpenAI Chat, Anthropic Messages");
-        lines[3].Value.ShouldStartWith("aus der Variable MAMMUT_SCHLUESSEL;");
+
+        // Der Stand des Schlüssels heißt hier wie im Dialog der Quelle (Vertrag 0009, „Oberfläche").
+        lines[3].Value.ShouldBe("aus der Variable MAMMUT_SCHLUESSEL");
         SourceText.Connection(Compatible("http://127.0.0.1:3000", keyVariable: null))[0].Value
             .ShouldStartWith("auf diesem Rechner: der Hub fragt nur ihre Liste der Modelle");
-        SourceText.Connection(Compatible(keyVariable: null))[3].Value.ShouldBe("keiner: die Quelle wird ohne Schlüssel angesprochen");
+        SourceText.Connection(Compatible(keyVariable: null))[3].Value.ShouldBe("kein Schlüssel");
+        SourceText.Connection(Compatible(keyVariable: null) with { Key = SourceKeyOrigin.Store, KeyProblem = SecretRules.LockedProblem })[3].Value
+            .ShouldBe("Speicher ist zu");
         SourceText.Connection(Source()).ShouldBeEmpty();
     }
 

@@ -18,6 +18,25 @@
                             ToolTip="Trägt einen Modell-Server auf diesem Rechner oder eine kompatible Quelle im Netz ein. Der Hub startet nichts von selbst." />
                     <TextBlock Text="Quellen" Style="{StaticResource Title}" VerticalAlignment="Center" />
                 </DockPanel>
+                <!-- Der Schlüsselspeicher (Vertrag 0009): zu mit „Aufschließen …", offen mit „Zuschließen" und
+                     „Passwort ändern …". Ohne Speicher steht hier nichts. Die Farben setzt die Ansicht aus dem Theme. -->
+                <Border x:Name="StoreBand" DockPanel.Dock="Top" CornerRadius="8" BorderThickness="1" Padding="10,8,10,10"
+                        Margin="2,0,2,8" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock x:Name="StoreTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock x:Name="StoreDetail" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
+                                   Margin="0,2,0,0" />
+                        <WrapPanel Margin="0,8,0,-6">
+                            <Button x:Name="UnlockButton" Style="{StaticResource Small}" Content="Aufschließen …"
+                                    Click="OnUnlock" Margin="0,0,6,6" />
+                            <Button x:Name="LockButton" Style="{StaticResource Small}" Content="Zuschließen"
+                                    Click="OnLock" Margin="0,0,6,6"
+                                    ToolTip="Danach startet ein Profil an einer Quelle mit gespeichertem Schlüssel erst wieder nach dem Passwort. Laufende Sitzungen bleiben, wie sie sind." />
+                            <Button x:Name="ChangePasswordButton" Style="{StaticResource Small}" Content="Passwort ändern …"
+                                    Click="OnChangePassword" Margin="0,0,6,6" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
                 <Grid>
                     <ListBox x:Name="SourceList" SelectionChanged="OnSourceSelection"
                              AutomationProperties.Name="Quellen">

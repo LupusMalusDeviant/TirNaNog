@@ -8,24 +8,31 @@ using TirNaNog.Core;
 namespace TirNaNog.App;
 
 /// <summary>
-/// Der Dialog für source.add und source.update: Art, Name, Adresse, Programm und Argumente einer Quelle. Er
-/// prüft, was sich ohne den Dienst sagen lässt, und bleibt offen, wenn der Dienst die Eingabe ablehnt – mit
-/// dessen Grund, statt die Eingabe zu verwerfen.
+/// Der Dialog für source.add und source.update: Art, Name, Adresse, Programm und Argumente einer Quelle, bei
+/// der Art „kompatibel" dazu ihr Schlüssel (Vertrag 0009). Er prüft, was sich ohne den Dienst sagen lässt, und
+/// bleibt offen, wenn der Dienst die Eingabe ablehnt – mit dessen Grund, statt die Eingabe zu verwerfen. Einen
+/// gespeicherten Schlüssel kennt er nicht: das Feld ist beim Öffnen immer leer.
 /// </summary>
 public partial class SourceEditWindow : Window
 {
     private readonly ModelSource? _source;
-    private readonly Func<SourceDraft, Task<string?>> _submit;
+    private readonly Func<SourceDraft, SourceKeyEdit, Task<string?>> _submit;
     private readonly bool _ready;
     private string? _refused;
     private bool _sending;
+    private bool _clearKey;
 
     /// <param name="source">Die Quelle, die bearbeitet wird; null beim Eintragen.</param>
-    /// <param name="submit">Schickt die Eingabe zum Dienst; liefert dessen Grund, wenn er sie ablehnt, sonst null.</param>
-    public SourceEditWindow(ModelSource? source, Func<SourceDraft, Task<string?>> submit)
+    /// <param name="submit">
+    /// Schickt die Eingabe und, was am Schlüssel geändert werden soll, zum Dienst; liefert dessen Grund, wenn er
+    /// sie ablehnt, sonst null.
+    /// </param>
+    public SourceEditWindow(ModelSource? source, Func<SourceDraft, SourceKeyEdit, Task<string?>> submit)
     {
         InitializeComponent();
         WindowTone.Attach(this);
+        KeyNote.Text = SecretText.StoredNote;
+        KeyCaption.Text = SecretText.KeyCaption(source);
 
         // Nie höher als der Bildschirm: darüber rollen die Felder, die Knöpfe bleiben stehen.
         MaxHeight = SystemParameters.WorkArea.Height - 24;
@@ -57,6 +64,9 @@ public partial class SourceEditWindow : Window
                 ResponsesBox.IsChecked = source.Apis.Contains(SourceApis.OpenAiResponses);
                 ToolCallsBox.IsChecked = source.ToolCalls;
                 KeyVariableBox.Text = source.KeyVariable ?? string.Empty;
+
+                // Eingeklappt, solange die Variable nicht das ist, was gerade gilt.
+                VariableFold.IsExpanded = source.Key == SourceKeyOrigin.Variable;
             }
 
             var free = SourceText.Actions(source).CanChangeStart;
@@ -107,6 +117,14 @@ public partial class SourceEditWindow : Window
                 };
         }
     }
+
+    /// <summary>
+    /// Was am Schlüssel geschehen soll. Ein neu eingegebener ersetzt den gespeicherten; „entfernen" gilt nur,
+    /// wenn kein neuer dasteht. Bei den anderen Arten gibt es keinen Schlüssel.
+    /// </summary>
+    private SourceKeyEdit KeyEdit => !Compatible ? SourceKeyEdit.None
+        : KeyBox.Password.Length > 0 ? new SourceKeyEdit(KeyBox.Password, Clear: false)
+        : new SourceKeyEdit(null, _clearKey);
 
     private bool Speaks(string api) => api switch
     {
@@ -164,7 +182,14 @@ public partial class SourceEditWindow : Window
             ? "Adresse ohne Pfad (dieser Rechner mit http, im Netz mit https)"
             : "Adresse (nur dieser Rechner, mit Port)";
 
-        var problem = SourceText.Problem(Draft);
+        // Der Stand des Schlüssels: was der Dienst zuletzt sagte, oder was dieser Dialog gleich daran ändert.
+        var stored = SecretText.HasStoredKey(_source);
+        var replaces = KeyBox.Password.Length > 0;
+        KeyStateText.Text = SecretText.DialogKeyState(_source, replaces, _clearKey);
+        ClearKeyButton.Visibility = stored && !replaces ? Visibility.Visible : Visibility.Collapsed;
+        ClearKeyButton.Content = _clearKey ? "Doch behalten" : "Schlüssel entfernen";
+
+        var problem = SourceText.Problem(Draft) ?? (Compatible ? SecretText.KeyProblem(KeyBox.Password) : null);
         var shown = _refused ?? (Touched() ? problem : null);
         ProblemText.Text = shown ?? string.Empty;
         ProblemText.Visibility = shown is null ? Visibility.Collapsed : Visibility.Visible;
@@ -173,6 +198,14 @@ public partial class SourceEditWindow : Window
 
     /// <summary>Ein leeres Formular mahnt noch nichts an: erst wenn eine Adresse dasteht, wird sie auch geprüft.</summary>
     private bool Touched() => _source is not null || EndpointBox.Text.Trim().Length > 0;
+
+    /// <summary>„Schlüssel entfernen": gilt erst mit „Übernehmen"; bis dahin lässt es sich zurücknehmen.</summary>
+    private void OnClearKey(object sender, RoutedEventArgs e)
+    {
+        _clearKey = !_clearKey;
+        _refused = null;
+        Update();
+    }
 
     private void OnBrowse(object sender, RoutedEventArgs e)
     {
@@ -197,7 +230,8 @@ public partial class SourceEditWindow : Window
     private async void OnOk(object sender, RoutedEventArgs e)
     {
         var draft = Draft;
-        if (_sending || SourceText.Problem(draft) is not null)
+        var key = KeyEdit;
+        if (_sending || SourceText.Problem(draft) is not null || SecretText.KeyProblem(key.Key) is not null)
         {
             return;
         }
@@ -206,7 +240,7 @@ public partial class SourceEditWindow : Window
         Update();
         try
         {
-            _refused = await _submit(draft);
+            _refused = await _submit(draft, key);
         }
         finally
         {

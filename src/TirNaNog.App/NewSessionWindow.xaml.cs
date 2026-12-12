@@ -43,14 +43,18 @@ public partial class NewSessionWindow : Window
         InitializeComponent();
         WindowTone.Attach(this);
         _place = place;
+        // Ein Profil am geschlossenen Schlüsselspeicher lässt sich wählen: „Starten" fragt dann nach dem
+        // Passwort (Vertrag 0009, „Oberfläche").
         var choices = profiles
             .Select(p => new ProfileChoice(
                 p.Id,
                 p.Name,
-                p.Startable ? ProfileText.BillingNote(p.Billing) : p.Reason ?? "nicht startbar",
-                p.Startable)
+                p.Startable ? ProfileText.BillingNote(p.Billing)
+                    : SecretText.WaitsForUnlock(p) ? SecretText.StartAsks
+                    : p.Reason ?? "nicht startbar",
+                SecretText.CanStart(p))
             {
-                Chip = p.Startable ? ProfileText.BillingChip(p.Billing) : null,
+                Chip = SecretText.CanStart(p) ? ProfileText.BillingChip(p.Billing) : null,
                 ChipText = (System.Windows.Media.Brush)FindResource($"Chip.{ProfileText.BillingKey(p.Billing)}.Text"),
                 ChipBorder = (System.Windows.Media.Brush)FindResource($"Chip.{ProfileText.BillingKey(p.Billing)}.Border"),
             })

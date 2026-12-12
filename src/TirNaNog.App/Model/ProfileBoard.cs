@@ -217,6 +217,12 @@ public static class ProfileText
     /// <summary>Die Zeile unter dem Namen in der Liste: woraus das Profil besteht, oder warum es nicht startet.</summary>
     public static string ListLine(Profile profile, Harness? harness, ModelSource? source)
     {
+        if (SecretText.WaitsForUnlock(profile))
+        {
+            // Kein „nicht startbar": der Start fragt nach dem Passwort und geht dann (Vertrag 0009, „Oberfläche").
+            return SecretText.StartAsks;
+        }
+
         if (!profile.Startable)
         {
             return $"nicht startbar: {profile.Reason ?? "ohne Grund"}";
@@ -431,9 +437,11 @@ public static class ProfileText
         var removeBlock = profile.BuiltIn ? "Eingebaute Profile lassen sich nicht ändern oder löschen, nur kopieren."
             : running is not null ? $"Mit dem Profil läuft noch die Sitzung „{running.Title}“. Erst beenden, dann löschen."
             : null;
+        // Am geschlossenen Schlüsselspeicher bleibt „Sitzung starten" offen: der Start fragt nach dem Passwort.
+        var canStart = SecretText.CanStart(profile);
         return new ProfileActions(
-            CanStart: profile.Startable,
-            StartBlock: profile.Startable ? null : profile.Reason ?? "Das Profil ist nicht startbar.",
+            CanStart: canStart,
+            StartBlock: canStart ? null : profile.Reason ?? "Das Profil ist nicht startbar.",
             CanEdit: !profile.BuiltIn,
             CanRemove: removeBlock is null,
             RemoveBlock: removeBlock);

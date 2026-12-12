@@ -32,6 +32,7 @@ public partial class SourcesPane : UserControl
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
     private SourceBoard _sources = new();
     private HubClient? _client;
+    private SecretStoreStatus? _secrets;
     private string? _selected;
     private int _sinceReload;
     private int _loadRound;
@@ -56,12 +57,25 @@ public partial class SourcesPane : UserControl
     {
         _client = client;
         AddButton.IsEnabled = client is not null;
+        if (client is null)
+        {
+            // Ohne Dienst weiß niemand, ob der Speicher offen ist.
+            _secrets = null;
+        }
+
         if (IsVisible)
         {
             _ = ReloadAsync();
         }
 
         Render();
+    }
+
+    /// <summary>secrets.changed: der Stand des Schlüsselspeichers, nie ein Schlüssel oder ein Passwort.</summary>
+    public void ShowSecrets(SecretStoreStatus status)
+    {
+        _secrets = status;
+        RenderStore();
     }
 
     /// <summary>Bringt die Ansicht auf den Stand der Quellen.</summary>
@@ -109,9 +123,11 @@ public partial class SourcesPane : UserControl
         try
         {
             var sources = await client.ListSourcesAsync(CancellationToken.None);
+            var secrets = await client.SecretsStatusAsync(CancellationToken.None);
             if (round == _loadRound && ReferenceEquals(client, _client))
             {
                 _sources.Replace(sources);
+                _secrets = secrets;
                 Render();
             }
         }
@@ -125,8 +141,31 @@ public partial class SourcesPane : UserControl
         }
     }
 
+    /// <summary>
+    /// Die Zeile des Schlüsselspeichers über der Liste (Vertrag 0009, „Oberfläche"): zu mahnt sie in der Farbe
+    /// der Rückfragen, offen steht sie ruhig da; ohne Speicher gibt es sie nicht.
+    /// </summary>
+    private void RenderStore()
+    {
+        if (_client is null || SecretText.Band(_secrets) is not { } band)
+        {
+            StoreBand.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        StoreBand.Visibility = Visibility.Visible;
+        StoreBand.Background = (Brush)FindResource(band.Locked ? "Gate.Ask.Back" : "RaisedBrush");
+        StoreBand.BorderBrush = (Brush)FindResource(band.Locked ? "Gate.Ask.Border" : "BorderBrush");
+        StoreTitle.Foreground = (Brush)FindResource(band.Locked ? "Gate.Ask.Text" : "TextBrush");
+        StoreTitle.Text = band.Title;
+        StoreDetail.Text = band.Detail;
+        UnlockButton.Visibility = band.Locked ? Visibility.Visible : Visibility.Collapsed;
+        LockButton.Visibility = ChangePasswordButton.Visibility = band.Locked ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void Render()
     {
+        RenderStore();
         var ordered = _sources.Ordered();
         _selected = _sources.Selection(_selected);
         _syncing = true;
@@ -367,8 +406,18 @@ public partial class SourcesPane : UserControl
             return;
         }
 
-        var dialog = new SourceEditWindow(null, draft => Submit(() => client.AddSourceAsync(
-            SourceText.Create(draft), CancellationToken.None)))
+        // Lehnt der Dienst erst den Schlüssel ab, steht die Quelle schon: der nächste Versuch ändert sie, statt
+        // sie ein zweites Mal einzutragen.
+        ModelSource? added = null;
+        SourceEditWindow? dialog = null;
+        dialog = new SourceEditWindow(null, (draft, key) => Submit(
+            client,
+            dialog!,
+            () => added is null
+                ? client.AddSourceAsync(SourceText.Create(draft), CancellationToken.None)
+                : client.UpdateSourceAsync(SourceText.Changes(added, draft), CancellationToken.None),
+            key,
+            source => added = source))
         {
             Owner = Window.GetWindow(this),
         };
@@ -382,21 +431,47 @@ public partial class SourcesPane : UserControl
             return;
         }
 
-        var dialog = new SourceEditWindow(source, draft => Submit(() => client.UpdateSourceAsync(SourceText.Changes(source, draft), CancellationToken.None)))
+        SourceEditWindow? dialog = null;
+        dialog = new SourceEditWindow(source, (draft, key) => Submit(
+            client,
+            dialog!,
+            () => client.UpdateSourceAsync(SourceText.Changes(source, draft), CancellationToken.None),
+            key))
         {
             Owner = Window.GetWindow(this),
         };
         dialog.ShowDialog();
     }
 
-    /// <summary>Schickt eine Eingabe aus dem Dialog; liefert den Grund, wenn der Dienst sie ablehnt, damit der Dialog offen bleibt.</summary>
-    private async Task<string?> Submit(Func<Task<ModelSource>> call)
+    /// <summary>
+    /// Schickt eine Eingabe aus dem Dialog; liefert den Grund, wenn der Dienst sie ablehnt, damit der Dialog
+    /// offen bleibt. Soll ein Schlüssel gespeichert werden, kommt zuerst der Speicher (anlegen oder
+    /// aufschließen), dann die Quelle, dann der Schlüssel: bricht der Nutzer beim Passwort ab, ist noch nichts
+    /// geändert. Der Schlüssel geht von hier zum Dienst und wird nirgends festgehalten.
+    /// </summary>
+    /// <param name="sent">Bekommt die Quelle, sobald der Dienst sie angenommen hat.</param>
+    private async Task<string?> Submit(
+        HubClient client, Window dialog, Func<Task<ModelSource>> call, SourceKeyEdit key, Action<ModelSource>? sent = null)
     {
         try
         {
+            if (key.Key is not null && !await SecretDialogs.EnsureOpenAsync(dialog, client))
+            {
+                return SecretText.StoreNeeded;
+            }
+
             var source = await call();
+            sent?.Invoke(source);
             _selected = source.Id;
             Took(source);
+            if (key.Key is { } value)
+            {
+                Took(await client.SetSourceKeyAsync(source.Id, value, CancellationToken.None));
+            }
+            else if (key.Clear)
+            {
+                Took(await client.ClearSourceKeyAsync(source.Id, CancellationToken.None));
+            }
 
             // Eine neue oder geänderte Quelle soll nicht bis zum nächsten Takt „noch nicht gefragt" heißen.
             _ = AskAsync(source.Id);
@@ -412,6 +487,39 @@ public partial class SourcesPane : UserControl
         }
     }
 
+    // ---- Schlüsselspeicher ------------------------------------------------------------------------
+
+    private void OnUnlock(object sender, RoutedEventArgs e)
+    {
+        if (_client is { } client && Window.GetWindow(this) is { } owner && SecretDialogs.Unlock(owner, client))
+        {
+            // Der Stand kommt auch als Mitteilung; wer gerade aufgeschlossen hat, soll nicht darauf warten.
+            _ = ReloadAsync();
+        }
+    }
+
+    private async void OnLock(object sender, RoutedEventArgs e)
+    {
+        if (_client is not { } client)
+        {
+            return;
+        }
+
+        await Guarded(async () =>
+        {
+            _secrets = await client.LockSecretsAsync(CancellationToken.None);
+            RenderStore();
+        });
+    }
+
+    private void OnChangePassword(object sender, RoutedEventArgs e)
+    {
+        if (_client is { } client && Window.GetWindow(this) is { } owner)
+        {
+            SecretDialogs.Change(owner, client);
+        }
+    }
+
     private async void OnRemove(object sender, RoutedEventArgs e)
     {
         if (_client is not { } client || Selected is not { } source)
@@ -419,9 +527,11 @@ public partial class SourcesPane : UserControl
             return;
         }
 
+        // Mit der Quelle geht ihr gespeicherter Schlüssel (Vertrag 0009, Regel 8); das steht vorher da.
+        var keyToo = SecretText.HasStoredKey(source) ? " Ihr gespeicherter Schlüssel wird mit gelöscht." : string.Empty;
         var answer = MessageBox.Show(
             Window.GetWindow(this)!,
-            $"Die Quelle {source.Name} aus der Liste nehmen?\n\nEs geht nur der Eintrag. Der Hub beendet nichts und löscht nichts; läuft die Quelle, läuft sie weiter.",
+            $"Die Quelle {source.Name} aus der Liste nehmen?\n\nEs geht nur der Eintrag.{keyToo} Der Hub beendet nichts und löscht sonst nichts; läuft die Quelle, läuft sie weiter.",
             "Quelle entfernen",
             MessageBoxButton.OKCancel,
             MessageBoxImage.Question,

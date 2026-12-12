@@ -259,6 +259,14 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   verdeckt am Terminal ab oder liest sie als Zeile von der Standardeingabe; als Argument weist er sie mit
   Exit 2 ab. `tirnanog source ls` hat die neue Spalte `SCHLÜSSEL`. Vertrag 0009 bekommt dazu die Nachträge
   N16 bis N19 (zur Abnahme). Die Oberfläche kennt den Speicher noch nicht (Schritt 6).
+- Plan 0004, Schritt 6: der Schlüsselspeicher in der Oberfläche. Der Dialog einer Quelle der Art
+  „Kompatibel" hat das verdeckte Feld „Schlüssel" mit Stand, „Schlüssel entfernen" und dem eingeklappten
+  Weg über eine Umgebungsvariable; die Karte der Quelle zeigt denselben Stand. Über der Liste in „Quellen"
+  steht der Schlüsselspeicher mit „Aufschließen …" oder „Zuschließen" und „Passwort ändern …". Neu sind die
+  Dialoge „Passwort für den Schlüsselspeicher", „Aufschließen" und „Passwort ändern". Ein Profil am
+  geschlossenen Speicher lässt sich starten: nach „Starten" fragt die Oberfläche nach dem Passwort.
+  Vertrag 0009 bekommt dazu die Nachträge N20 bis N27 (zur Abnahme). `dist\` ist noch die alte Fassung
+  (Schritt 7).
 - Plan 0005 „Bauumgebung in Docker" als Vormerkung für später: je Projekt ein Container, in dem die
   Agenten bauen und testen. Noch ohne Vertrag; der Plan nennt die sechs Fragen, die davor zu klären sind.
 

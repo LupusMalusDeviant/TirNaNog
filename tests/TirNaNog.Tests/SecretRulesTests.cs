@@ -190,6 +190,16 @@ public sealed class SecretRulesTests
         SourceRules.KeyVariableProblem(SecretRules.SourceKeyVariable).ShouldNotBeNullOrWhiteSpace();
     }
 
+    [Fact]
+    public void Only_a_reason_that_starts_with_the_locked_store_waits_for_the_password()
+    {
+        SecretRules.WaitsForUnlock(SecretRules.LockedProblem).ShouldBeTrue();
+        SecretRules.WaitsForUnlock(SecretRules.LockedProblem + " Schließe ihn auf: dort liegt der Schlüssel der Quelle Mammut.").ShouldBeTrue();
+        SecretRules.WaitsForUnlock(SecretRules.UnreadableProblem).ShouldBeFalse();
+        SecretRules.WaitsForUnlock("Die Quelle Mammut läuft nicht.").ShouldBeFalse();
+        SecretRules.WaitsForUnlock(null).ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData(SourceKeyOrigin.None, "none")]
     [InlineData(SourceKeyOrigin.Variable, "variable")]

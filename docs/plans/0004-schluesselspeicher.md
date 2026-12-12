@@ -58,7 +58,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
    `password`, `unlock`, `lock`, `reset`, die Spalte `SCHLÜSSEL` in `source ls`. Eingabe ohne Anzeige im
    Terminal, eine Zeile von der Standardeingabe ohne Terminal, Schlüssel und Passwort als Argument mit
    Exit 2 abgewiesen. Am Probedienst prüfen.
-6. [Claude-prüfbar] Oberfläche: das Feld „Schlüssel" im Dialog der Quelle mit Stand, Satz, „Schlüssel
+6. [erledigt] [Claude-prüfbar] Oberfläche: das Feld „Schlüssel" im Dialog der Quelle mit Stand, Satz, „Schlüssel
    entfernen" und dem eingeklappten Weg über die Variable; der Stand auf der Karte; die Dialoge „Passwort
    für den Schlüsselspeicher" und „Aufschließen"; Hinweis und Zeile in „Quellen"; der Start eines Profils
    am geschlossenen Speicher fragt nach dem Passwort und startet danach. Aufbau wie die übrigen Dialoge
@@ -104,3 +104,12 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
    einfügen. Erwartet: die Frage steht da, von der Eingabe ist nichts zu sehen, Rücktaste löscht, Esc bricht
    ab. Die verdeckte Eingabe am wirklichen Terminal hat kein Test geprüft (Schritt 5 prüft sie mit einer
    Attrappe und die Standardeingabe am Probedienst).
+8. Die Dialoge „Quelle bearbeiten", „Passwort für den Schlüsselspeicher" und „Aufschließen" nur mit der
+   Tastatur bedienen (Tab, Eingabe, Esc) und, wenn zur Hand, mit einem Vorleseprogramm. Erwartet: die
+   Reihenfolge folgt den Feldern von oben nach unten, Eingabe drückt den hervorgehobenen Knopf, Esc bricht
+   ab, und von einem verdeckten Feld wird nur der Name gelesen. Schritt 6 hat das nur über UI Automation
+   geprüft, nicht mit wirklichen Tasten.
+9. In „Quellen" „Passwort ändern …" mit dem bisherigen und einem neuen Passwort durchführen, dann
+   zuschließen und mit dem neuen aufschließen. Erwartet: das alte Passwort öffnet nicht mehr, die Schlüssel
+   sind noch da. Am Fenster hat Schritt 6 nur den Dialog gezeigt; das Ändern selbst prüfen die Tests am
+   Dienst.

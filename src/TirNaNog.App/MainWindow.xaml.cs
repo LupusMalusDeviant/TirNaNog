@@ -360,6 +360,10 @@ public partial class MainWindow : Window
                 case Methods.SourceRemoved when parameters.Deserialize(ProtocolJson.Default.SourceRemovedNotice) is { } dropped:
                     _sources.Remove(dropped.SourceId);
                     break;
+                case Methods.SecretsChanged when parameters.Deserialize(ProtocolJson.Default.SecretStoreStatus) is { } secrets:
+                    // Nur der Stand des Schlüsselspeichers (Vertrag 0009); Quellen und Profile melden sich selbst.
+                    SourcesView.ShowSecrets(secrets);
+                    break;
                 case Methods.ProfileChanged when parameters.Deserialize(ProtocolJson.Default.Profile) is { } profile:
                     _profiles.Apply(profile);
                     break;
@@ -580,7 +584,7 @@ public partial class MainWindow : Window
         var dialog = new NewSessionWindow(
             _profiles.All(), project.Path, new ProjectPlace(project, target.WorktreePath, label, target.NewWorktree))
         { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.ProfileId is not { } profileId)
+        if (dialog.ShowDialog() != true || dialog.ProfileId is not { } profileId || !UnlockFor(client, profileId))
         {
             return;
         }
@@ -824,6 +828,16 @@ public partial class MainWindow : Window
     private async void OnNewSession(object sender, RoutedEventArgs e) => await NewSessionAsync(null);
 
     /// <summary>
+    /// Hängt das gewählte Profil am geschlossenen Schlüsselspeicher, fragt das Fenster hier nach dem Passwort
+    /// (Vertrag 0009, „Oberfläche"); danach startet die Sitzung. false: der Nutzer hat abgebrochen, es startet
+    /// nichts. Jedes andere Profil geht ohne Frage durch.
+    /// </summary>
+    private bool UnlockFor(HubClient client, string profileId) =>
+        _profiles.Find(profileId) is not { } profile
+        || !SecretText.WaitsForUnlock(profile)
+        || SecretDialogs.Unlock(this, client, $"Das Profil {profile.Name} läuft über eine Quelle mit gespeichertem Schlüssel.");
+
+    /// <summary>
     /// Öffnet den Dialog „Neue Sitzung"; aus der Ansicht „Profile" mit dem dort gewählten Profil vorbelegt.
     /// Gestartet wird erst, wenn der Nutzer im Dialog „Starten" drückt.
     /// </summary>
@@ -848,6 +862,11 @@ public partial class MainWindow : Window
         }
 
         _lastFolder = dialog.Folder;
+        if (!UnlockFor(client, chosen))
+        {
+            return;
+        }
+
         var pane = _active;
         await Guarded(async () =>
         {

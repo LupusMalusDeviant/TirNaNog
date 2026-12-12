@@ -203,15 +203,22 @@ public partial class ProfilesPane : UserControl
         EditButton.IsEnabled = connected && actions.CanEdit;
         CopyButton.IsEnabled = connected;
         RemoveButton.IsEnabled = connected && actions.CanRemove;
-        StartButton.ToolTip = actions.StartBlock ?? "Öffnet den Dialog „Neue Sitzung“ mit diesem Profil; dort wählst du den Ordner.";
+        StartButton.ToolTip = actions.StartBlock
+            ?? (SecretText.WaitsForUnlock(selected)
+                ? SecretText.StartAsksSentence
+                : "Öffnet den Dialog „Neue Sitzung“ mit diesem Profil; dort wählst du den Ordner.");
         EditButton.ToolTip = actions.CanEdit
             ? "Was du änderst, gilt ab dem nächsten Start; laufende Sitzungen bleiben, wie sie sind."
             : "Eingebaute Profile lassen sich nicht ändern, nur kopieren.";
         RemoveButton.ToolTip = actions.RemoveBlock ?? "Löscht nur das Profil. Beendete Sitzungen bleiben stehen, lassen sich aber nicht mehr fortsetzen.";
 
-        ReasonText.Text = selected.Startable ? string.Empty : $"Nicht startbar: {selected.Reason ?? "ohne Grund"}";
-        ReasonText.Visibility = selected.Startable ? Visibility.Collapsed : Visibility.Visible;
-        WhyText.Text = ProfileText.Why(selected, source);
+        // Am geschlossenen Schlüsselspeicher ist das Profil nicht gesperrt: der Start fragt nach dem Passwort.
+        var blocked = !SecretText.CanStart(selected);
+        ReasonText.Text = blocked ? $"Nicht startbar: {selected.Reason ?? "ohne Grund"}" : string.Empty;
+        ReasonText.Visibility = blocked ? Visibility.Visible : Visibility.Collapsed;
+        WhyText.Text = SecretText.WaitsForUnlock(selected)
+            ? SecretText.StartAsksSentence + " " + ProfileText.Why(selected, source)
+            : ProfileText.Why(selected, source);
 
         RunsOverList.ItemsSource = ProfileText.RunsOver(selected, harness, source);
         StartList.ItemsSource = ProfileText.Start(selected);
@@ -230,7 +237,7 @@ public partial class ProfilesPane : UserControl
             ProfileText.ListChip(profile.Billing),
             (Brush)FindResource($"Chip.{key}.Text"),
             (Brush)FindResource($"Chip.{key}.Border"),
-            Dim: !profile.Startable);
+            Dim: !SecretText.CanStart(profile));
     }
 
     private void ShowChips(Profile profile, Harness? harness, ModelSource? source)
@@ -329,7 +336,7 @@ public partial class ProfilesPane : UserControl
 
     private void OnNewSession(object sender, RoutedEventArgs e)
     {
-        if (Selected is { Startable: true } profile)
+        if (Selected is { } profile && SecretText.CanStart(profile))
         {
             SessionRequested?.Invoke(this, profile.Id);
         }

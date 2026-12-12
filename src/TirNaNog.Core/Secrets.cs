@@ -67,6 +67,14 @@ public static class SecretRules
     public const string LockedProblem = "Der Schlüsselspeicher ist zu.";
 
     /// <summary>
+    /// true: ein Profil startet nur deshalb nicht, weil der Speicher zu ist. Sein Grund beginnt dann mit
+    /// <see cref="LockedProblem"/>; die Oberfläche fragt in dem Fall nach dem Passwort, statt den Start zu
+    /// sperren (Vertrag 0009, „Oberfläche").
+    /// </summary>
+    public static bool WaitsForUnlock(string? reason) =>
+        reason is not null && reason.StartsWith(LockedProblem, StringComparison.Ordinal);
+
+    /// <summary>
     /// Was an einer Quelle steht, die eine Variable nennt, die beim Start des Dienstes nicht gesetzt war
     /// (Vertrag 0008, Regel 23; in der Befehlszeile „fehlt").
     /// </summary>

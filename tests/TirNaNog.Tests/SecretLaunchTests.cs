@@ -318,10 +318,14 @@ public sealed class SecretLaunchTests
         var locked = (await client.ListProfilesAsync(Cancel)).Single(p => p.Id == profile.Id);
         locked.Startable.ShouldBeFalse();
         locked.Reason.ShouldBe(reason);
+
+        // Daran erkennt die Oberfläche, dass der Start nur das Passwort braucht.
+        SecretRules.WaitsForUnlock(locked.Reason).ShouldBeTrue();
         await NoticeAsync(hub, Methods.ProfileChanged, ProtocolJson.Default.Profile, p => p.Id == profile.Id && p.Reason == reason);
         var refused = await FailsAsync(() => client.CreateSessionAsync(parameters, Cancel));
         refused.Code.ShouldBe(ErrorCodes.ProfileNotStartable);
         refused.Message.ShouldBe(reason);
+        SecretRules.WaitsForUnlock(refused.Message).ShouldBeTrue();
         hub.Ptys.Started.ShouldBeEmpty();
 
         // Regel 10: alles andere läuft, auch ein Profil ohne Quelle.
