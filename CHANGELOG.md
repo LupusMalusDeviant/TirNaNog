@@ -164,6 +164,12 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   man das Modell für eine solche Quelle von Hand ein. Profile und Sitzungen zeigen „Netz" und „eigene
   Anmeldung" in der Warnfarbe; im Kontext der Sitzung steht es hinter dem Profil. Vertrag 0008 bekommt
   dazu die Nachträge N73 bis N84 (zur Abnahme).
+- Plan 0003, Schritte 18 und 19: ein mitgelieferter Katalog mit sechs CLIs – GitHub Copilot CLI, Kimi Code,
+  Qwen Code, Grok Build, Crush und goose. Sie stehen in „CLIs" unter „Katalog" und lassen sich von dort
+  über `npm` oder `winget` installieren, aktualisieren und entfernen. Copilot, Kimi und Qwen lassen sich an
+  eine Quelle binden, die OpenAI Chat Completions spricht; Grok, Crush und goose richtet man dafür selbst
+  ein. Die Beschreibungen liegen unter `src/TirNaNog/clis` und kommen beim Bauen neben das Programm.
+  Vertrag 0008 bekommt dazu die Nachträge N85 bis N91 (zur Abnahme).
 - Claude Code an einer Modell-Quelle bekommt das Modell auch für den „auto mode"
   (`CLAUDE_CODE_AUTO_MODE_MODEL`, Vertrag 0008, N59).
 - Korrektur zu Schritt 8: eine beendete Verwaltungssitzung behält, was in ihrem Terminal stand (Vertrag
@@ -226,6 +232,7 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Geändert
 
+- Die Beschreibung einer CLI nennt bis zu 64 Schlüsselvariablen statt 16 (Vertrag 0008, N86).
 - `session.create`: `projectId` muss ein bekanntes Projekt nennen (sonst `-32007`); bisher freier Text. Mit
   `projectId` darf `cwd` leer sein, die Sitzung startet dann im Ordner des Projekts.
 - Eine Sitzung, die der Nutzer beendet, ist `exited` mit dem Hinweis „vom Nutzer beendet", gleich mit

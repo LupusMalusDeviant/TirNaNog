@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "qwen",
+  "name": "Qwen Code",
+  "homepage": "https://github.com/QwenLM/qwen-code",
+  "program": "qwen",
+  "version": { "arguments": ["--version"] },
+  "launch": { "arguments": [] },
+  "resume": { "arguments": ["--continue"] },
+  "model": { "arguments": ["--model", "{model}"] },
+  "source": {
+    "api": "openai-chat",
+    "arguments": ["--auth-type", "openai", "--model", "{model}", "--openai-base-url", "{base}"],
+    "environment": {
+      "OPENAI_API_KEY": "{key}"
+    }
+  },
+  "keyVariables": [
+    "DASHSCOPE_API_KEY",
+    "QWENCLOUD_API_KEY",
+    "QWENCLOUD_TOKEN_PLAN_API_KEY",
+    "BAILIAN_CODING_PLAN_API_KEY",
+    "BAILIAN_TOKEN_PLAN_API_KEY",
+    "OPENROUTER_API_KEY",
+    "REQUESTY_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "IDEALAB_API_KEY",
+    "OCI_GENAI_API_KEY",
+    "VLLM_API_KEY",
+    "OLLAMA_API_KEY",
+    "LMSTUDIO_API_KEY"
+  ],
+  "skills": ["~/.agents/skills"],
+  "install": [
+    { "way": "npm", "package": "@qwen-code/qwen-code" }
+  ],
+  "update": null,
+  "uninstall": null
+}

@@ -81,13 +81,18 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 17. [erledigt] [Claude-prüfbar] Die Ansicht „CLIs" bauen und in „Quellen" die Art „kompatibel"; die Kennzeichnungen
     „eigene Anmeldung" und „Netz" an Profil und Sitzung. Am Fenster gegen einen Probedienst prüfen
     (Bild und UI Automation), Farben nur in `Theme.xaml`.
-18. [braucht Nutzer/Unreal/Hardware] Entscheiden, welche CLIs in den mitgelieferten Katalog kommen.
+18. [erledigt] [braucht Nutzer/Unreal/Hardware] Entscheiden, welche CLIs in den mitgelieferten Katalog kommen.
     Vorschlag für den Anfang, jede noch zu belegen: Gemini CLI, Qwen Code, Crush, GitHub Copilot CLI, Goose
     und die in ADR 0004 genannten Kimi und GLM.
-19. [Claude-prüfbar] Den Katalog füllen: je gewählter CLI eine Beschreibung, belegt an Hilfetext oder
+    Entschieden am 2026-12-12: GitHub Copilot CLI, Kimi Code, Qwen Code, Grok Build, Crush und goose.
+    Gemini CLI ist abgekündigt (Nachfolger ist AGY), für GLM gibt es keine eigene CLI.
+19. [erledigt] [Claude-prüfbar] Den Katalog füllen: je gewählter CLI eine Beschreibung, belegt an Hilfetext oder
     Dokumentation ihrer Fassung (Start, Fortsetzen, Modell, Bindung, Skills, Paket), ohne sie mit einem
     Modell zu starten. Was nicht zu belegen ist, bleibt in der Beschreibung leer. Jede Datei besteht die
     Prüfung aus Schritt 1.
+    Erledigt am 2026-12-12: sechs Dateien unter `src/TirNaNog/clis`, belegt an Dokumentation und Quelltext
+    der Fassungen (keine war installiert, kein Hilfetext gelesen). Bindung an Quellen haben Copilot, Kimi
+    und Qwen; bei Grok, Crush und goose bleibt sie leer. Vertrag 0008, N85 bis N91.
 20. [braucht Nutzer/Unreal/Hardware] Abnahme des Plans nach dem Kriterium oben.
 
 ## Risiken
@@ -121,9 +126,14 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 1. **Nachträge N1 bis N5** in Vertrag 0008 abnehmen (Schritt 6). Erledigt am 2026-12-11, ebenso N58 bis
    N63 aus dem Befund zur Bindung (Schritt 13). Zur Abnahme stehen dort jetzt N6 bis N57 aus dem Bau der
-   Schritte 1 bis 4 und 7 bis 10, N64 bis N72 aus dem Bau von Schritt 14 und N73 bis N84 aus dem Bau von
-   Schritt 17.
-2. **Katalog:** sagen, welche CLIs hinein sollen (Schritt 18).
+   Schritte 1 bis 4 und 7 bis 10, N64 bis N72 aus dem Bau von Schritt 14, N73 bis N84 aus dem Bau von
+   Schritt 17 und N85 bis N91 aus dem Bau von Schritt 19.
+2. **Katalog:** sagen, welche CLIs hinein sollen (Schritt 18). Erledigt am 2026-12-12: sechs gewählt, der
+   Katalog ist gefüllt (Schritt 19). Zu entscheiden bleibt aus N89, ob goose über `OPENAI_BASE_URL` an
+   Quellen gebunden werden soll, obwohl das nur im Quelltext steht. Zu wissen aus N87 und N91: Qwen Code
+   liest Schlüssel auch aus `.env`-Dateien im Projektordner, und goose fragt in seiner Vorgabe nicht, bevor
+   es Werkzeuge ausführt – beides stellt man in der CLI selbst ein. Beim ersten Installieren (Punkt 4) je
+   CLI ansehen: zeigt der Hub die Fassung, und laufen Start und Fortsetzen im Terminal des Hubs (N90)?
 3. **Ansicht „CLIs":** aus zwei Varianten wählen (Schritt 16). Erledigt am 2026-12-12: Variante A, gebaut
    mit Schritt 17. Am eigenen Fenster ansehen, was Claude nicht prüfen konnte: „+ CLI" mit einer eigenen
    Beschreibung (der Dateidialog), „Diesen Weg nennen" an einer CLI mit zwei Wegen, und einmal mit dem

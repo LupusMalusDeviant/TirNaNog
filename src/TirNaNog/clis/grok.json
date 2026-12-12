@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "grok",
+  "name": "Grok Build",
+  "homepage": "https://docs.grok.com/build/overview",
+  "program": "grok",
+  "version": { "arguments": ["--version"] },
+  "launch": { "arguments": [] },
+  "resume": { "arguments": ["--continue"] },
+  "model": { "arguments": ["--model", "{model}"] },
+  "source": null,
+  "keyVariables": [
+    "XAI_API_KEY",
+    "GROK_CODE_XAI_API_KEY",
+    "GROK_DEPLOYMENT_KEY",
+    "GROK_AGENT_SECRET"
+  ],
+  "skills": ["~/.agents/skills"],
+  "install": [
+    { "way": "npm", "package": "@xai-official/grok" },
+    { "way": "winget", "package": "xAI.GrokBuild" }
+  ],
+  "update": null,
+  "uninstall": null
+}

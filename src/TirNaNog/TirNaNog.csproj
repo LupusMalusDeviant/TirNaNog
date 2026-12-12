@@ -20,6 +20,8 @@
     <InternalsVisibleTo Include="TirNaNog.Tests" />
     <!-- Kurzform tnn neben dem Programm (Vertrag 0001). -->
     <None Include="tnn.cmd" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Der mitgelieferte Katalog der CLIs (Vertrag 0008, Regel 2): je CLI eine Datei clis\<id>.json neben dem Programm. -->
+    <None Include="clis\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -407,6 +407,15 @@ public sealed class HarnessDescriptionTests
         Problem(With($"\"keyVariables\": [{entry}]")).ShouldStartWith("keyVariables:");
     }
 
+    [Fact]
+    public void A_description_names_up_to_64_key_variables()
+    {
+        static string Names(int count) => string.Join(", ", Enumerable.Range(1, count).Select(i => $"\"ANBIETER_{i}_API_KEY\""));
+
+        Valid(With($"\"keyVariables\": [{Names(64)}]")).KeyVariables.Count.ShouldBe(64);
+        Problem(With($"\"keyVariables\": [{Names(65)}]")).ShouldStartWith("keyVariables:");
+    }
+
     [Theory]
     [InlineData("~/.agents/skills", true)]
     [InlineData("~\\\\.beispiel\\\\skills", true)]

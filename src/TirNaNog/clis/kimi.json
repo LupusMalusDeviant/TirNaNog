@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "kimi",
+  "name": "Kimi Code",
+  "homepage": "https://github.com/MoonshotAI/kimi-code",
+  "program": "kimi",
+  "version": { "arguments": ["--version"] },
+  "launch": { "arguments": [] },
+  "resume": { "arguments": ["--continue"] },
+  "model": { "arguments": ["--model", "{model}"] },
+  "source": {
+    "api": "openai-chat",
+    "arguments": [],
+    "environment": {
+      "KIMI_MODEL_PROVIDER_TYPE": "openai",
+      "KIMI_MODEL_BASE_URL": "{base}",
+      "KIMI_MODEL_NAME": "{model}",
+      "KIMI_MODEL_API_KEY": "{key}"
+    }
+  },
+  "keyVariables": [
+    "KIMI_MODEL_API_KEY",
+    "KIMI_REGISTRY_API_KEY",
+    "KIMI_WEB_SEARCH_API_KEY",
+    "KIMI_WEB_FETCH_API_KEY",
+    "KIMI_CODE_PASSWORD",
+    "KIMI_CODE_CUSTOM_HEADERS",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_SESSION_TOKEN"
+  ],
+  "skills": ["~/.agents/skills"],
+  "install": [
+    { "way": "npm", "package": "@moonshot-ai/kimi-code" },
+    { "way": "winget", "package": "MoonshotAI.KimiCodeCLI" }
+  ],
+  "update": null,
+  "uninstall": null
+}

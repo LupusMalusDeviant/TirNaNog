@@ -3,8 +3,8 @@
 Status: **Abgenommen** · 2026-12-11 · V1 bis V7 entschieden, jeweils a) · die Nachträge N1 bis N5 aus dem
 Befund zu Teil B und N58 bis N63 aus dem Befund zu Teil C abgenommen am 2026-12-11 · V8 (die Anzeige)
 entschieden am 2026-12-12: Variante A · offen: die Nachträge N6 bis N57 aus dem Bau der Schritte 1 bis 4
-und 7 bis 10, N64 bis N72 aus dem Bau von Schritt 14 und N73 bis N84 aus dem Bau von Schritt 17 (zur
-Abnahme, unten)
+und 7 bis 10, N64 bis N72 aus dem Bau von Schritt 14, N73 bis N84 aus dem Bau von Schritt 17 und N85 bis
+N91 aus dem Bau von Schritt 19 (zur Abnahme, unten)
 
 Der Nutzer will jede Coding-CLI frei führen können: weitere CLIs über den Hub installieren, deaktivieren,
 aktualisieren und löschen, und sie mit beliebigen Modell-Quellen verbinden (genannt: Ollama, Open WebUI,
@@ -580,7 +580,7 @@ Beim Bau der Prüfung im Kern (2026-12-11) war an diesen Stellen mehr festzulege
 - **N12 Formen genauer.** `program` als voller Pfad: Laufwerk mit Trenner, Netzpfad oder Pfad ab der
   Wurzel, höchstens 260 Zeichen, ohne Anführungszeichen jeder Art (doppelt, einfach, rückwärts) und ohne
   `< > | * ? & ; $`; ein Name hat höchstens 64 Zeichen. `homepage`: `https` ohne Benutzerangabe. `skills`: Ordner, die mit `~/`
-  oder `~\` beginnen, oder volle Pfade, höchstens 8. `keyVariables`: höchstens 16 Namen. `install`: je
+  oder `~\` beginnen, oder volle Pfade, höchstens 8. `keyVariables`: höchstens 16 Namen (seit N86: 64). `install`: je
   Eintrag `way` in Kleinbuchstaben und `package` ohne Leerraum, höchstens 8; ob der Weg bekannt ist und
   der Paketname taugt, prüft erst die Verwaltung (Teil B), und ein unbekannter Weg macht die Beschreibung
   nicht ungültig.
@@ -1307,3 +1307,108 @@ Oberfläche gibt es nicht" (Schritt 4), „alte und neue Fassung zeigen" und „
   Schritt 3 geprüft), „Diesen Weg nennen" am Fenster (keine der Probe-CLIs hatte einen zweiten Weg;
   `harness.setWay` ist in Schritt 8 geprüft), ein echtes Vorleseprogramm, die Fassung aus `dist\`, eine
   Sitzung über eine Quelle im Netz (Schritt 15) und jede echte Verwaltung (Schritt 11).
+
+## Nachträge aus dem Bau von Schritt 19 (der mitgelieferte Katalog) – N85 bis N91, zur Abnahme
+
+Der Nutzer hat am 2026-12-12 sechs CLIs gewählt (Schritt 18): GitHub Copilot CLI, Kimi Code, Qwen Code,
+Grok Build, Crush und goose. Nicht im Katalog: Gemini CLI (von Google zugunsten der Antigravity CLI
+abgekündigt; die ist als AGY eingebaut), GLM (keine eigene CLI gefunden; käme als Quelle der Art
+`compatible`), Python-Werkzeuge (V3).
+
+### Was je CLI belegt ist
+
+Gelesen am 2026-12-12 aus der Dokumentation des Herstellers und seinem Repository am Stand der genannten
+Fassung. **Keine der sechs war installiert, kein Hilfetext wurde gelesen und keine wurde gestartet.** Wo
+nur der Quelltext der Fassung etwas zeigt und nicht die Dokumentation, steht „Quelltext" dabei.
+
+| CLI (`id`) | Fassung | Start | Fortsetzen | Modell | Bindung an eine Quelle | Wege |
+|---|---|---|---|---|---|---|
+| GitHub Copilot CLI (`copilot`) | 1.0.125 | `copilot` | `--continue` | `--model=<modell>` | OpenAI Chat Completions über `COPILOT_PROVIDER_TYPE=openai`, `COPILOT_PROVIDER_BASE_URL`, `COPILOT_MODEL`, `COPILOT_PROVIDER_API_KEY` | `npm` `@github/copilot`, `winget` `GitHub.Copilot` |
+| Kimi Code (`kimi`) | 2.10.0 | `kimi` | `--continue` | `--model <alias>` | OpenAI Chat Completions über `KIMI_MODEL_PROVIDER_TYPE=openai`, `KIMI_MODEL_BASE_URL`, `KIMI_MODEL_NAME`, `KIMI_MODEL_API_KEY` | `npm` `@moonshot-ai/kimi-code`, `winget` `MoonshotAI.KimiCodeCLI` |
+| Qwen Code (`qwen`) | 0.29.10 | `qwen` | `--continue` | `--model <modell>` | OpenAI Chat Completions über `--auth-type openai --model <modell> --openai-base-url <adresse>` und `OPENAI_API_KEY` | `npm` `@qwen-code/qwen-code` |
+| Grok Build (`grok`) | 1.0.106 | `grok` | `--continue` | `--model <modell>` | leer, siehe N89 | `npm` `@xai-official/grok`, `winget` `xAI.GrokBuild` |
+| Crush (`crush`) | 1.0.0 | `crush` | `--continue` | leer: für die interaktive Sitzung gibt es keinen Schalter | leer, siehe N89 | `npm` `@charmland/crush`, `winget` `charmbracelet.crush` |
+| goose (`goose`) | 1.63.0 | `goose session` | `goose session --resume` | `--model <modell>` (Quelltext) | leer, siehe N89 | `winget` `AgenticAIFoundation.gooseCLI` |
+
+Bei allen sechs: Fassung über `--version` (bei Crush nur im Quelltext belegt), Skills aus `~/.agents/skills`
+(das Ziel des Abgleichs, Vertrag 0006), `update` und `uninstall` leer (N88). Dass die Pakete unter diesen
+Namen bestehen, ist an `npm view` und `winget search` gelesen; die Kennungen `MoonshotAI.KimiCodeCLI` und
+`AgenticAIFoundation.gooseCLI` nennt die Dokumentation der Hersteller nicht, sie stehen nur in der
+winget-Quelle (mit derselben Fassung und dem Befehl `kimi` bzw. `goose`).
+
+Fundstellen: Copilot – `docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference`
+und `…/concepts/copilot-surfaces/copilot-cli`; Kimi – `moonshotai.github.io/kimi-code/en/reference/kimi-command.html`
+und `…/configuration/env-vars.html`; Qwen – `github.com/QwenLM/qwen-code` am Tag `v0.29.10`, `docs/users/`;
+Grok – `docs.grok.com/build/cli/reference` und `github.com/xai-org/grok-build`; Crush –
+`crush.charm.land/reference/cli-reference` und `github.com/charmbracelet/crush` am Tag `v1.0.0`; goose –
+`goose-docs.ai/docs/guides/goose-cli-commands` und `github.com/aaif-goose/goose` am Tag `v1.63.0`.
+
+### Nachträge
+
+- **N85 Wo der Katalog liegt.** Die Beschreibungen liegen im Projekt der Befehlszeile unter
+  `src/TirNaNog/clis/<id>.json` und kommen beim Bauen und beim Veröffentlichen neben das Programm, in den
+  Ordner `clis`, den der Dienst nach Regel 2 liest. `scripts/publish.ps1` ändert sich nicht.
+- **N86 `keyVariables`: höchstens 64 Namen** statt 16 (N12). CLIs, die viele Anbieter kennen, lesen je
+  Anbieter eine Variable: die Beschreibung von Crush nennt 37, die von goose 43, jeweils über die vier
+  des Abo-Schutzes hinaus. Fehlte eine in der Liste, bliebe sie in der Umgebung
+  der Sitzung, und die CLI rechnete darüber ab.
+- **N87 Was in `keyVariables` steht und was nicht.** Darin stehen die Variablen, aus denen die CLI laut
+  ihrer Dokumentation den Schlüssel eines Modell-Anbieters liest, dazu Variablen, die Zugangsdaten als
+  Kopfzeilen tragen können. Nicht darin: Anmelde-Token, mit denen die CLI über das Abo läuft und die eine
+  Sitzung auch sonst braucht (bei Copilot `GH_TOKEN`, `GITHUB_TOKEN`, `COPILOT_GITHUB_TOKEN`), und
+  Schlüssel für Websuche oder Telemetrie. **Grenze des Schutzes:** was eine CLI selbst abgelegt hat, liest
+  sie weiter. Qwen Code lädt Schlüssel zusätzlich aus `.env`-Dateien (im Projektordner, `~/.qwen/.env`,
+  `~/.env`) und aus seiner `settings.json`; goose und Copilot lesen gespeicherte Schlüssel aus ihrem
+  Schlüsselbund. Das entfernt der Hub nicht.
+- **N88 Kein eigener Befehl zum Aktualisieren im Katalog.** Nach N2 hätte der eigene Befehl Vorrang vor dem
+  Weg. Belegt ist aber: `grok update` ändert bei einer Installation über `winget` nichts, `qwen update`
+  aktualisiert nur eine Installation ohne Paketverwalter. Bei `copilot update`, `kimi upgrade` und
+  `goose update` ist nicht belegt, dass sie zu einer Installation über `npm` oder `winget` passen. Der Hub
+  aktualisiert darum über den Weg, auf dem installiert ist. Einen eigenen Befehl zum Entfernen hat keine.
+- **N89 Bindung nur, wo sie ganz belegt ist.** Copilot, Kimi und Qwen sprechen über die genannten
+  Variablen und Schalter OpenAI Chat Completions. Ohne `source` bleiben:
+  - *Crush:* ein eigener Anbieter geht nur über seine Konfigurationsdatei (`crushrc`).
+  - *Grok Build:* `GROK_MODELS_BASE_URL` ist nur als „OpenAI-kompatibel" beschrieben; welche Sprache dann
+    gesprochen wird und ob ein gespeichertes Anmelde-Token Vorrang vor dem Schlüssel hat, ist nicht belegt.
+  - *goose:* der dokumentierte Weg trennt Adresse und Pfad (`OPENAI_HOST`, `OPENAI_BASE_PATH`); einen
+    Platzhalter für den Pfad allein gibt es nicht. `OPENAI_BASE_URL` nähme `{base}` und führte laut
+    Quelltext bei jedem Grundpfad an die richtige Adresse, steht aber in keiner Dokumentation; bei einem
+    Grundpfad `/v1` gingen Modelle der Familien `o…`, `gpt-5…` und `gpt-6…` an die Responses-API.
+  Wer eine dieser drei an eine Quelle binden will, richtet das in der CLI selbst ein. Eine Bindung über
+  Anthropic Messages hat keine Beschreibung: eine Beschreibung nennt eine Sprache.
+- **N90 Erste Prüfung an der wirklichen CLI ist Schritt 11.** Die Beschreibungen sind an Dokumentation und
+  Quelltext belegt, nicht an einem laufenden Programm. Ob `--version` eine Zeile mit der Fassung ausgibt
+  (Crush schreibt im Terminal ein Bild davor) und ob Start und Fortsetzen im Pseudo-Terminal des Dienstes
+  so laufen, zeigt sich beim ersten Installieren durch den Nutzer.
+- **N91 Was die CLIs von sich aus tun und der Hub nicht ändert.**
+  - *goose* fragt in seiner Vorgabe nicht, bevor es Werkzeuge ausführt (`GOOSE_MODE` ist ohne Einstellung
+    `auto`); Rückfragen gibt es erst mit `approve` oder `smart_approve`, gesetzt in goose selbst. Einen
+    Schalter dafür hat `goose session` nicht, und eine Beschreibung setzt keine Umgebung außerhalb der
+    Bindung. *Qwen Code* steht in Ordnern, denen es vertraut, laut Dokumentation ebenfalls auf `auto`.
+  - *Fortsetzen:* `copilot --continue` fällt, wenn es zu Repository und Ordner keine Sitzung gibt, auf die
+    insgesamt jüngste zurück; `goose session --resume` nimmt die zuletzt benutzte Sitzung überhaupt, nicht
+    die des Ordners (Regel 4: welche fortgesetzt wird, bestimmt die CLI).
+  - *Kimi Code:* `--model` erwartet einen Namen aus seiner eigenen Konfiguration, keinen rohen Modellnamen;
+    es braucht Git for Windows und laut Paket Node ab 24.15. *Qwen Code* braucht Node ab 22.
+  - *Copilot:* eine vorhandene `~/.copilot/providers.json` kann die Bindung über Variablen überstimmen;
+    die Dokumentation widerspricht sich an dieser Stelle.
+
+### Nachweis zu Schritt 19
+
+- **Tests:** `CliCatalogTests` (27 Fälle): der Katalog enthält genau die sechs gewählten; jede Datei
+  besteht die Prüfung aus Regel 3 und heißt wie ihre Kennung; jeder Weg ist einer, den der Hub ausführen
+  kann, mit gültigem Paketnamen; kein Schalter, der Rückfragen abschaltet; ein Schlüssel nur als `{key}`
+  und nur in einer Variable, die ohne Quelle aus der Umgebung fällt; der Katalog liegt neben dem gebauten
+  Programm; ein Dienst mit diesem Katalog führt alle sechs mit Herkunft „Katalog", ohne Grund, nicht
+  installiert und ohne Profil. `HarnessDescriptionTests`: ein Fall mehr (64 Namen gültig, 65 nicht).
+  `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1`: **2190 Tests, 2190 bestanden,
+  0 fehlgeschlagen, 0 übersprungen, „verify: gruen".**
+- **Am Probedienst** (eigener Datenordner, eigene Pipe, der Katalog neben dem gebauten Programm):
+  `tirnanog cli ls` führt die sechs mit „Katalog", „nicht installiert". `tirnanog cli install <cli>` zeigte
+  je CLI den Plan – `npm install --global <paket>` für Copilot, Crush, Grok, Kimi und Qwen,
+  `winget install --id AgenticAIFoundation.gooseCLI --exact --source winget` für goose, mit `--way winget`
+  für Crush `winget install --id charmbracelet.crush --exact --source winget` – und endete jedes Mal mit
+  „Nichts ausgeführt." `tirnanog profile ls` führt kein Profil der sechs. **Installiert wurde nichts.**
+- **Veröffentlichen:** die Liste der Dateien, die `dotnet publish` für die Befehlszeile mitnimmt, enthält
+  `clis\copilot.json` bis `clis\qwen.json` (berechnet, nicht gebaut). **Nicht geprüft:** der Ordner in
+  `dist\` – die Fassung dort ist älter als der Katalog – und jede der sechs CLIs selbst.

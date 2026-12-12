@@ -70,7 +70,11 @@ public static class HarnessDescriptionRules
 
     public const int MaxPathLength = 260;
 
-    public const int MaxKeyVariables = 16;
+    /// <summary>
+    /// So viele Schlüsselvariablen nennt eine Beschreibung höchstens. CLIs, die viele Anbieter kennen, lesen
+    /// je Anbieter eine; fehlte eine in der Liste, bliebe sie in der Umgebung der Sitzung (Vertrag 0008, N86).
+    /// </summary>
+    public const int MaxKeyVariables = 64;
 
     public const int MaxSkillFolders = 8;
 
