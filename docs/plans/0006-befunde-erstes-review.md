@@ -107,7 +107,11 @@ Programms, etwa `0.1.0+4c969d3…`), gilt diese Zuordnung:
 | `df7eec8` | `d5a2ba9` | Vertrag 0008 (Nachweis zu Schritt 19 und 11) |
 | `4c969d3` | `674a88f` | Vertrag 0009 (Nachweis zu Schritt 7), Text des Commits `7f9d944` |
 
-Das Programm in `dist\` ist aus `4c969d3` gebaut und nennt diese Kennung weiter, bis es neu gebaut wird.
+Das Programm in `dist\` nannte die Kennung `4c969d3` weiter, bis es am 2026-12-12 aus `7f89ef2` neu gebaut
+wurde (`scripts\publish.ps1`, beide Programme signiert und „Valid", `tirnanog --version` nennt
+`0.1.0+7f89ef2…`). Die Befehlszeile aus `dist\` wies an einem Probedienst mit eigenem Datenordner ab, was
+die Korrekturen abweisen sollen (N28, N45, N93, N94), ohne den erfundenen Wert zu nennen; die Oberfläche
+ist gebaut und signiert, aber nicht am Fenster geprüft.
 `2ee09f6` in Vertrag 0004 ist ein Beispielwert in einer Antwort des Protokolls, kein Verweis.
 
 ### Der erste Lauf der CI (2026-12-12)
