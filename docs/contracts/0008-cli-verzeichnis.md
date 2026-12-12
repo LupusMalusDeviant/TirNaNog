@@ -1410,5 +1410,10 @@ Grok – `docs.grok.com/build/cli/reference` und `github.com/xai-org/grok-build`
   für Crush `winget install --id charmbracelet.crush --exact --source winget` – und endete jedes Mal mit
   „Nichts ausgeführt." `tirnanog profile ls` führt kein Profil der sechs. **Installiert wurde nichts.**
 - **Veröffentlichen:** die Liste der Dateien, die `dotnet publish` für die Befehlszeile mitnimmt, enthält
-  `clis\copilot.json` bis `clis\qwen.json` (berechnet, nicht gebaut). **Nicht geprüft:** der Ordner in
-  `dist\` – die Fassung dort ist älter als der Katalog – und jede der sechs CLIs selbst.
+  `clis\copilot.json` bis `clis\qwen.json` (berechnet, nicht gebaut).
+- **Ausgelieferte Fassung**, nachgetragen am 2026-12-12 nach dem Commit des Katalogs: `scripts\publish.ps1`
+  hat `dist\` neu gebaut und signiert. `tirnanog.exe` (Native AOT, Fassung `0.1.0+df7eec8…`) und
+  `TirNaNog.App.exe` tragen eine gültige Signatur von `CN=Lupus Malus Deviant` mit Zeitstempel; in
+  `dist\clis` liegen die sechs Dateien. An einem Probedienst aus `dist\` (eigener Datenordner, eigene Pipe)
+  führt `tirnanog cli ls` die sechs mit „Katalog", „nicht installiert".
+- **Nicht geprüft:** jede der sechs CLIs selbst (N90).
