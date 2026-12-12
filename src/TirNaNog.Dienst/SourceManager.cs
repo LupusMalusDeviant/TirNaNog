@@ -182,25 +182,15 @@ public sealed class SourceManager : IDisposable
             RequireFreeEndpoint(source, except: null);
             var id = ProjectRules.Unique(SourceRules.Slug(name, kind.Id), _sources.Keys);
             entry = new Entry(source with { Id = id });
-            _sources[id] = entry;
-        }
 
-        try
-        {
             // Eine neue Quelle beginnt ohne gespeicherten Schlüssel (Vertrag 0009, N29). Liegt unter ihrer
             // Kennung noch einer – von einer Quelle, die es nicht mehr gibt oder die der Dienst nicht mehr
             // lesen kann –, gehört er nicht ihr. Lässt er sich nicht löschen, entsteht die Quelle nicht.
-            ForgetKey?.Invoke(entry.Stored.Id);
+            // Alles unter der Sperre, und zu sehen ist die Quelle erst danach: sonst fände ein Start, der
+            // gerade läuft, die neue Adresse und noch den alten Schlüssel.
+            ForgetKey?.Invoke(id);
             _store.SaveSource(entry.Stored);
-        }
-        catch
-        {
-            lock (_lock)
-            {
-                _sources.Remove(entry.Stored.Id);
-            }
-
-            throw;
+            _sources[id] = entry;
         }
 
         return Publish(entry);
@@ -290,32 +280,27 @@ public sealed class SourceManager : IDisposable
 
         lock (_lock)
         {
+            // Noch einmal unter der Sperre: ein anderer Aufruf kann die Quelle inzwischen entfernt und unter
+            // ihrer Kennung eine neue angelegt haben; die bekäme sonst das Ende dieses Entfernens ab.
+            if (!ReferenceEquals(Require(sourceId), entry))
+            {
+                throw new RpcException(ErrorCodes.SourceInvalid, $"Die Quelle {sourceId} hat sich gerade geändert. Sieh noch einmal nach.");
+            }
+
             if (entry.Process is not null)
             {
                 // Sonst bliebe ein Prozess zurück, den niemand mehr als den des Hubs erkennt.
                 throw Control("Der Hub hat diese Quelle gestartet: erst stoppen, dann entfernen.");
             }
 
-            _sources.Remove(sourceId);
-        }
-
-        try
-        {
             // Erst der Schlüssel, dann die Quelle (Vertrag 0009, N29). Bricht der Dienst dazwischen ab, bleibt
             // eine Quelle ohne Schlüssel: das sieht der Nutzer. Andersherum bliebe ein Schlüssel, den niemand
-            // mehr sieht und den die nächste Quelle mit dieser Kennung bekäme.
+            // mehr sieht und den die nächste Quelle mit dieser Kennung bekäme. Die Kennung wird erst frei, wenn
+            // beides geschehen ist: scheitert eines, ist nichts entfernt, und bis dahin entsteht unter ihr
+            // keine neue Quelle.
             ForgetKey?.Invoke(sourceId);
             _store.DeleteSource(sourceId);
-        }
-        catch
-        {
-            // Nichts ist entfernt, solange die Ablage es nicht ist.
-            lock (_lock)
-            {
-                _sources.TryAdd(sourceId, entry);
-            }
-
-            throw;
+            _sources.Remove(sourceId);
         }
 
         _log.Write($"Quelle {sourceId} entfernt.");
@@ -334,6 +319,20 @@ public sealed class SourceManager : IDisposable
             return entry.Stored.Kind == SourceRules.CompatibleKind
                 ? Snapshot(entry)
                 : throw Invalid("sourceId", "Einen gespeicherten Schlüssel kann nur eine Quelle der Art „kompatibel“ haben.");
+        }
+    }
+
+    /// <summary>
+    /// Wie <see cref="RequireKeyed"/>, und führt <paramref name="change"/> aus, solange die Quelle sicher die
+    /// geprüfte ist: bis es fertig ist, wird sie nicht entfernt, und unter ihrer Kennung entsteht keine andere
+    /// (Vertrag 0009, N29 d). Für das Speichern und Löschen ihres Schlüssels.
+    /// </summary>
+    public T WhileKeyed<T>(string sourceId, Func<ModelSource, T> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        lock (_lock)
+        {
+            return change(RequireKeyed(sourceId));
         }
     }
 

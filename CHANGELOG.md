@@ -338,6 +338,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Speicher, und eine spätere Quelle gleichen Namens – auch mit anderer Adresse – bekam ihn. Jetzt geht erst
   der Schlüssel, dann die Quelle, und eine neue Quelle beginnt ohne gespeicherten Schlüssel (Befund 8 des
   Reviews; Plan 0006, Schritt 4; Vertrag 0009, Nachtrag N29 vom 2026-12-12).
+- Anlegen und Entfernen einer Quelle und das Setzen und Löschen ihres Schlüssels laufen nacheinander: eine
+  neue Quelle ist erst zu sehen, wenn der Schlüssel unter ihrer Kennung gelöscht ist, und ein Entfernen
+  trifft keine Quelle mehr, die inzwischen unter derselben Kennung entstanden ist (Vertrag 0009, N29 d).
+- Ein Aufruf, der im Dienst an der Ablage scheitert, bekommt jetzt eine Fehlerantwort (`-32603`) statt
+  keiner; bisher wartete der Aufrufer, bis seine Verbindung endete (Vertrag 0009, N29 e).
 - Aus dem ersten Lauf der CI (Plan 0006): 35 Tests des MCP-Abgleichs scheiterten unter Linux, weil der
   nachgestellte Rechner der Tests den Programmnamen aus einem Windows-Pfad nicht erkannte; das Programm
   selbst war nicht betroffen. Vier Fehlalarme von gitleaks stehen in `.gitleaksignore`.

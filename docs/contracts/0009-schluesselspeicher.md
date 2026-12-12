@@ -572,6 +572,18 @@ Was jetzt gilt:
   einmal eine Quelle „Ollama" im Netz gab), zeigt die Quelle ihn nicht – das galt schon –, und der Start
   einer Sitzung liest ihn nicht. Bisher ging er auch dann an keine Sitzung, das Profil startete aber nicht
   („Der Schlüssel der Quelle hat sich gerade geändert"), und der Nutzer konnte ihn nicht löschen.
+- **N29 d – was eine Kennung betrifft, läuft nacheinander** (ergänzt am 2026-12-13 nach dem Review vor dem
+  Push). `source.add`, `source.remove`, `source.key.set` und `source.key.clear` laufen unter derselben Sperre
+  des Dienstes. Eine neue Quelle ist für niemanden da, bevor der Schlüssel unter ihrer Kennung gelöscht und
+  sie in der Ablage ist – sonst fände ein Start, der gerade läuft, die neue Adresse und noch den alten
+  Schlüssel. Ein Entfernen gibt die Kennung erst frei, wenn Schlüssel und Quelle weg sind – sonst löschte es
+  am Ende die Zeile einer Quelle, die inzwischen unter derselben Kennung entstanden ist. Es prüft unter der
+  Sperre noch einmal, dass es die gemeinte Quelle trifft, und antwortet sonst mit `-32011`. Ein Schlüssel
+  wird nur gespeichert, solange die Quelle sicher die geprüfte ist.
+- **N29 e – ein Aufruf, der an der Ablage scheitert, bekommt eine Antwort** (ergänzt am 2026-12-13). Bisher
+  blieb jeder Fehler, der keiner des Protokolls ist, ohne Antwort, und der Aufrufer wartete, bis seine
+  Verbindung endete. Jetzt antwortet der Dienst mit `-32603`; die Meldung und sein Protokoll nennen die
+  Methode und die Art des Fehlers, nicht dessen Text. Das gilt für jede Methode (Vertrag 0002, „Fehler").
 - Beide Schritte in **einem** Zug der Ablage gibt es weiterhin nicht: Quellen und Schlüssel liegen in
   derselben Datei, gehören aber zwei Modulen mit je eigener Verbindung. Die Reihenfolge macht den Abbruch
   ungefährlich, nicht unmöglich.
@@ -583,6 +595,14 @@ Was bleibt:
   falsch – der Schlüssel einer Quelle, deren Zeile der Dienst gerade nicht lesen kann, ginge dabei verloren.
 - **Die einmal von selbst angelegte Quelle für Ollama** (Vertrag 0004, Regel 11) entsteht, bevor der
   Speicher angeschlossen ist, und räumt deshalb nicht auf. Für sie gilt N29 c.
+- **Ein Fehler der Ablage zwischen beiden Schritten kostet den Schlüssel** (aus dem Review vor dem Push,
+  offen in Plan 0006). Scheitert bei `source.remove` das Löschen der Quelle, nachdem ihr Schlüssel schon
+  gelöscht ist, bleibt die Quelle ohne Schlüssel – derselbe Stand wie nach einem Abbruch. Scheitert bei
+  `source.add` das Ablegen der Quelle, ist ein Schlüssel unter ihrer Kennung trotzdem gelöscht; gehörte er
+  einer Quelle, deren Zeile der Dienst gerade nicht lesen kann, ist er verloren. Und `source.remove` löscht
+  in der Ablage zwei Zeilen nacheinander (Quelle, gemerkter Prozess); scheitert die zweite, steht die Quelle
+  bis zum nächsten Start noch in der Liste, in der Ablage aber nicht mehr. Abhilfe wäre ein gemeinsamer Zug
+  der Ablage über beide Module; ob das gebaut wird, entscheidet der Nutzer.
 
 Nachweis:
 
@@ -594,8 +614,14 @@ Nachweis:
   Kennung `ollama`, danach die von selbst angelegte Quelle für Ollama – sie zeigt keinen Schlüssel, ihr
   Profil startet, und der Wert steht in keiner Variable und keinem Argument der Sitzung (vor der Änderung
   scheiterte der Start).
-- Gegenprobe: jede der drei Änderungen zu N29 a und b einzeln zurückgenommen – 3, 2 und 1 dieser Tests
-  scheitern.
+- Zu N29 d und e, am Stand davor alle rot: während `source.add` den Schlüssel löscht, nennt die Liste die
+  neue Quelle noch nicht; eine Quelle, die angelegt wird, während eine derselben Kennung entfernt wird,
+  steht danach in Liste und Ablage; ein Entfernen trifft keine Quelle, die die Kennung inzwischen bekommen
+  hat; solange ein Schlüssel geändert wird, wird die Quelle nicht entfernt; und über die wirkliche Pipe: ein
+  `source.add`, das an der Ablage scheitert, wird mit `-32603` beantwortet, ohne den Text des Fehlers, und
+  die Quelle steht nicht in der Liste.
+- Gegenprobe: jede der fünf Änderungen zu N29 d und e einzeln zurückgenommen – 3, 2, 1, 1 und 1 der elf
+  Tests scheitern.
 - Native AOT: die Befehlszeile aus dem Arbeitsstand, mit `scripts\publish.ps1 -Out` in einen Scratch-Ordner
   gebaut (signiert, „Valid"), als Dienst mit eigenem Datenordner und eigener Pipe; Passwort und Schlüssel
   erfunden, zur Laufzeit erzeugt und nie ausgegeben. Der gewöhnliche Weg: das Protokoll nennt „Schlüssel der
@@ -605,8 +631,10 @@ Nachweis:
   `mammut` ohne Schlüssel, und nach dem Aufschließen zählt der Speicher 0. Keine Ausgabe und keine Zeile
   des Protokolls nennt einen der Werte.
 - Nicht geprüft: ein wirklicher Absturz des Dienstes zwischen beiden Schritten (nachgestellt ist der Zustand
-  danach) und ein wirklicher Fehler der Ablage (nachgestellt ist ein Löschen, das scheitert). N29 c ist nur
-  in den Tests belegt, nicht an der AOT-Fassung.
+  danach) und ein wirklicher Fehler der Ablage (nachgestellt sind ein Löschen, das scheitert, und eine
+  fehlende Tabelle). N29 c, d und e sind nur in den Tests belegt, nicht an der AOT-Fassung; die Probe lief
+  vor diesen Änderungen. Zwei Aufrufe, die wirklich zur selben Zeit eintreffen, sind nicht nachgestellt –
+  die Tests legen den zweiten Aufruf gezielt in die Lücke.
 
 ## Entscheidungen
 

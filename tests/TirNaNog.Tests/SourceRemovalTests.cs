@@ -243,4 +243,174 @@ public sealed class SourceRemovalTests
             Drop(folder);
         }
     }
+
+    [Fact]
+    public void A_new_source_is_there_for_nobody_until_the_key_under_its_id_is_gone()
+    {
+        // Sonst fände ein Start, der gerade jetzt läuft, die neue Adresse und unter ihrer Kennung noch den
+        // alten Schlüssel.
+        var folder = Folder();
+        try
+        {
+            using var store = new SqliteSourceStore(folder);
+            using var sources = Manager(folder, store);
+            IReadOnlyList<string>? visible = null;
+            sources.ForgetKey = _ => visible = [.. sources.List().Select(s => s.Id)];
+
+            var id = sources.Add(Compatible()).Id;
+
+            visible.ShouldNotBeNull();
+            visible.ShouldBeEmpty();
+            sources.List().Select(s => s.Id).ShouldBe([id]);
+        }
+        finally
+        {
+            Drop(folder);
+        }
+    }
+
+    [Fact]
+    public async Task A_source_added_while_one_of_the_same_id_is_being_removed_stays_in_the_store()
+    {
+        // Das Entfernen gibt die Kennung erst frei, wenn es ganz fertig ist. Sonst löschte es am Ende die Zeile
+        // der neuen Quelle: nach dem nächsten Start fehlte sie, und ihr Schlüssel bliebe zurück.
+        var folder = Folder();
+        try
+        {
+            using var store = new SqliteSourceStore(folder);
+            using var sources = Manager(folder, store);
+            using var added = new ManualResetEventSlim();
+            var id = sources.Add(Compatible()).Id;
+            Task<ModelSource>? second = null;
+            sources.ForgetKey = _ =>
+            {
+                if (second is not null)
+                {
+                    return;
+                }
+
+                second = Task.Run(
+                    () =>
+                    {
+                        try
+                        {
+                            return sources.Add(Compatible(Zweite));
+                        }
+                        finally
+                        {
+                            added.Set();
+                        }
+                    },
+                    Cancel);
+                added.Wait(TimeSpan.FromMilliseconds(500), Cancel);
+            };
+
+            sources.Remove(id);
+            var source = await second.ShouldNotBeNull();
+
+            source.Id.ShouldBe(id);
+            sources.List().Select(s => s.Endpoint).ShouldBe([Zweite]);
+            store.LoadSources().Select(s => s.Endpoint).ShouldBe([Zweite]);
+        }
+        finally
+        {
+            Drop(folder);
+        }
+    }
+
+    [Fact]
+    public void A_removal_does_not_hit_a_source_that_took_the_id_in_the_meantime()
+    {
+        // Zwischen dem Nachsehen und dem Entfernen kann ein anderer Aufruf die Quelle entfernt und unter ihrer
+        // Kennung eine neue angelegt haben. Die ist nicht gemeint.
+        var folder = Folder();
+        try
+        {
+            using var store = new SqliteSourceStore(folder);
+            using var sources = Manager(folder, store);
+            var id = sources.Add(Compatible()).Id;
+            var meanwhile = true;
+            sources.UsedByProfile = _ =>
+            {
+                if (meanwhile)
+                {
+                    meanwhile = false;
+                    sources.Remove(id);
+                    sources.Add(Compatible(Zweite)).Id.ShouldBe(id);
+                }
+
+                return false;
+            };
+
+            Should.Throw<RpcException>(() => sources.Remove(id)).Code.ShouldBe(ErrorCodes.SourceInvalid);
+
+            sources.List().Select(s => s.Endpoint).ShouldBe([Zweite]);
+            store.LoadSources().Select(s => s.Endpoint).ShouldBe([Zweite]);
+        }
+        finally
+        {
+            Drop(folder);
+        }
+    }
+
+    [Fact]
+    public async Task A_source_is_not_removed_while_its_key_is_being_changed()
+    {
+        // Sonst ginge ein Schlüssel, der für diese Quelle eingegeben wurde, an eine, die inzwischen unter
+        // ihrer Kennung entstanden ist.
+        var folder = Folder();
+        try
+        {
+            using var store = new SqliteSourceStore(folder);
+            using var sources = Manager(folder, store);
+            using var removed = new ManualResetEventSlim();
+            var id = sources.Add(Compatible()).Id;
+            Task? removal = null;
+
+            var during = sources.WhileKeyed(id, _ =>
+            {
+                removal = Task.Run(
+                    () =>
+                    {
+                        sources.Remove(id);
+                        removed.Set();
+                    },
+                    Cancel);
+                removed.Wait(TimeSpan.FromMilliseconds(500), Cancel);
+                return sources.List().Select(s => s.Id).ToArray();
+            });
+            await removal.ShouldNotBeNull();
+
+            during.ShouldBe([id]);
+            sources.List().ShouldBeEmpty();
+        }
+        finally
+        {
+            Drop(folder);
+        }
+    }
+
+    [Fact]
+    public async Task A_call_that_fails_in_the_store_is_answered_with_an_error()
+    {
+        // Ohne Antwort wartete der Aufrufer, bis seine Verbindung endet, und wüsste nicht, dass nichts geschah.
+        var folder = Folder();
+        try
+        {
+            await using var hub = new HubFixture(folder);
+            var client = await hub.ConnectAsync();
+            Sql(folder, "DROP TABLE sources");
+
+            var error = await Should.ThrowAsync<RpcException>(
+                () => client.AddSourceAsync(Compatible(), Cancel).WaitAsync(TimeSpan.FromSeconds(10), Cancel));
+
+            error.Code.ShouldBe(ErrorCodes.InternalError);
+            error.Message.ShouldNotContain("sources");
+            (await client.ListSourcesAsync(Cancel)).ShouldBeEmpty();
+        }
+        finally
+        {
+            Drop(folder);
+        }
+    }
 }

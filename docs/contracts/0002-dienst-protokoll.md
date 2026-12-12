@@ -148,7 +148,7 @@ erreichbarer Dienst nie eine CLI stört.
 
 | Code | Bedeutung |
 |---|---|
-| `-32600` bis `-32603`, `-32700` | wie in JSON-RPC 2.0 festgelegt |
+| `-32600` bis `-32603`, `-32700` | wie in JSON-RPC 2.0 festgelegt; `-32603` auch, wenn ein Aufruf im Dienst an etwas scheitert, das kein Fehler des Protokolls ist, etwa an der Ablage – die Meldung nennt Methode und Art des Fehlers, nicht dessen Text (Vertrag 0009, N29 e, zur Abnahme) |
 | `-32001` | Protokollfassung passt nicht (`data`: `{ client, server }`) |
 | `-32002` | Sitzung unbekannt |
 | `-32003` | Profil unbekannt oder nicht startbar (`data.reason`) |

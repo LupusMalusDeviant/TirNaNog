@@ -235,7 +235,7 @@ public sealed class HubServer : IAsyncDisposable
     private async Task ServeAsync(NamedPipeServerStream pipe, CancellationToken cancellationToken)
     {
         var client = new Client();
-        client.Connection = new RpcConnection(pipe, (method, parameters, ct) => HandleAsync(client, method, parameters, ct));
+        client.Connection = new RpcConnection(pipe, (method, parameters, ct) => AnswerAsync(client, method, parameters, ct));
         _clients[client] = 0;
         var outbound = client.PumpAsync(cancellationToken);
         try
@@ -260,6 +260,26 @@ public sealed class HubServer : IAsyncDisposable
             {
                 client.Outbound.Writer.TryWrite((method, payload));
             }
+        }
+    }
+
+    /// <summary>
+    /// Jeder Aufruf bekommt eine Antwort. Scheitert er an etwas, das kein Fehler des Protokolls ist – etwa an
+    /// der Ablage –, wartete der Aufrufer sonst, bis seine Verbindung endet. Die Meldung des Fehlers geht
+    /// weder an ihn noch ins Protokoll des Dienstes, nur seine Art: sie kann nennen, was dort nicht hingehört.
+    /// </summary>
+    private async Task<JsonElement> AnswerAsync(Client client, string method, JsonElement? parameters, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await HandleAsync(client, method, parameters, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not (RpcException or OperationCanceledException))
+        {
+            _log.Write($"Aufruf {method} gescheitert: {e.GetType().Name}.");
+            throw new RpcException(
+                ErrorCodes.InternalError,
+                $"Der Dienst konnte {method} nicht ausführen (innerer Fehler: {e.GetType().Name}). Sieh den Stand noch einmal an.");
         }
     }
 

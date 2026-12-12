@@ -62,7 +62,9 @@ public sealed class SecretManager : IDisposable
         var before = _store.Status();
         try
         {
-            _store.SetKey(sourceId, key);
+            // Der Schlüssel geht an die Quelle, die eben geprüft wurde – nicht an eine, die inzwischen unter
+            // ihrer Kennung entstanden ist (N29 d).
+            _sources.WhileKeyed(sourceId, _ => _store.SetKey(sourceId, key));
         }
         catch (SecretStoreException e)
         {
@@ -77,9 +79,9 @@ public sealed class SecretManager : IDisposable
     /// <summary>Löscht den gespeicherten Schlüssel einer Quelle; ohne einen ändert sich nichts.</summary>
     public ModelSource ClearKey(string sourceId)
     {
-        var source = _sources.RequireKeyed(sourceId);
         var before = _store.Status();
-        if (!_store.ClearKey(sourceId))
+        var (source, cleared) = _sources.WhileKeyed(sourceId, found => (found, _store.ClearKey(sourceId)));
+        if (!cleared)
         {
             return source;
         }

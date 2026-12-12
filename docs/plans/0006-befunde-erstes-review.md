@@ -91,6 +91,11 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
    behoben: ein zurückgebliebener Schlüssel unter der Kennung einer Quelle anderer Art (Ollama) ging zwar
    an keine Sitzung, ihr Profil startete aber nicht. Regeln, Probe und Tests stehen im Nachtrag N29 vom
    2026-12-12 in Vertrag 0009.
+   *Review vor dem Push (2026-12-13), vier Befunde mittlerer Schwere:* behoben sind drei. Eine neue Quelle
+   war schon zu sehen, bevor der alte Schlüssel gelöscht war; ein Entfernen konnte die Zeile einer Quelle
+   löschen, die inzwischen unter derselben Kennung entstanden war; ein Fehler der Ablage blieb ohne Antwort
+   an den Aufrufer (N29 d und e). Der vierte – ein Fehler der Ablage zwischen beiden Schritten kostet den
+   Schlüssel – ist Punkt 13.
 5. [Claude-prüfbar] **Befund 12 – die Aufzeichnung der Signale schreibt ganze Hook-Daten** (mittel).
    `src/TirNaNog.Dienst/SessionManager.cs`, `src/TirNaNog/Commands/Signal.cs`. Bei eingeschalteter
    Aufzeichnung könnten Zugangsdaten aus Werkzeug-Ausgaben in `signale.jsonl` landen. Nur aufzeichnen,
@@ -177,6 +182,28 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     `docs/runbooks/bauen-und-starten.md` nennen den Ordner `X:\CodingAdventures2\TirNaNog`, ein Test den
     Pfad `C:\Users\Anwender\…`. Nichts davon nennt eine Person; ob es trotzdem durch erfundene Pfade
     ersetzt werden soll, entscheidet der Nutzer.
+
+### Offen aus dem Review von Schritt 4
+
+13. [braucht Nutzer/Unreal/Hardware] **Ein Fehler der Ablage zwischen Schlüssel und Quelle kostet den
+    Schlüssel** (mittel, aus dem Review vom 2026-12-13). Scheitert bei `source.remove` das Löschen der
+    Quelle, nachdem ihr Schlüssel gelöscht ist, bleibt die Quelle ohne Schlüssel; scheitert bei `source.add`
+    das Ablegen, ist ein Schlüssel unter der Kennung trotzdem weg; und `source.remove` löscht in der Ablage
+    zwei Zeilen nacheinander. Der Reviewer schlägt einen gemeinsamen Zug der Ablage über beide Module vor.
+    Vertrag 0009, N29 hält bisher fest, dass es den nicht gibt und die Reihenfolge den Abbruch ungefährlich
+    macht („Was bleibt"). Ob der gemeinsame Zug gebaut wird, entscheidet der Nutzer.
+
+### Aus dem Prüflauf vom 2026-12-13
+
+14. [Claude-prüfbar] **Der Dienst endet, wenn ein Client verbindet und wieder geht, bevor der Dienst auf ihn
+    wartet** (niedrig; ein Test scheitert dadurch gelegentlich). `src/TirNaNog.Dienst/HubServer.cs`,
+    `RunAsync`. `WaitForConnectionAsync` wirft dann eine `IOException` („Die Pipe wird gerade geschlossen"),
+    die Annahmeschleife fängt nur den Abbruch, und der Dienst endet. Das Fenster ist kurz: vor dem ersten
+    Warten nach dem Start und nach jeder angenommenen Verbindung, bis der nächste Zuhörer wartet. Gesehen
+    einmal in 2449 Tests an `LocalPipeTests.The_control_pipe_belongs_to_the_user_and_admits_nobody_else`,
+    der die Pipe öffnet und sofort schließt; in 40 einzelnen Läufen danach nicht. Behebung: eine solche
+    Verbindung verwerfen, einen neuen Zuhörer anlegen und weiter annehmen; mit einem Test, der die Lücke
+    gezielt trifft.
 
 ## Risiken
 
