@@ -21,6 +21,13 @@ internal sealed record CliHost
     /// <summary>Nur dann wird die Standardeingabe gelesen; an einer Tastatur würde das Lesen hängen.</summary>
     public bool InputRedirected { get; init; }
 
+    /// <summary>
+    /// Fragt am Terminal nach einem Schlüssel oder Passwort, ohne die Eingabe anzuzeigen (Vertrag 0009):
+    /// bekommt die Frage, liefert die Eingabe oder null, wenn der Nutzer abbricht. Fehlt das, gibt es kein
+    /// Terminal; dann liest der Befehl eine Zeile von der Standardeingabe.
+    /// </summary>
+    public Func<string, string?>? ReadHidden { get; init; }
+
     public Func<string, string?> GetVariable { get; init; } = _ => null;
 
     /// <summary>Die Uhr für Altersangaben („5 min"); im Test die des Dienstes aus der Vorrichtung.</summary>
@@ -45,6 +52,7 @@ internal sealed record CliHost
             Cwd = Environment.CurrentDirectory,
             Input = input,
             InputRedirected = inputRedirected,
+            ReadHidden = inputRedirected ? null : HiddenInput.Read,
             GetVariable = Environment.GetEnvironmentVariable,
             StartService = Environment.ProcessPath is { } self ? () => HubLauncher.StartDetached(self) : null,
         };

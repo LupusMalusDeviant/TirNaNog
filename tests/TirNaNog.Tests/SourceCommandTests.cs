@@ -69,9 +69,10 @@ public sealed class SourceCommandTests
         code.ShouldBe(ExitCode.Ok);
         var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         lines.Length.ShouldBe(3);
-        lines[0].ShouldBe("QUELLE  ART     ZUSTAND  MODELLE  ADRESSE");
-        lines[1].ShouldBe("ollama  ollama  running  2        http://127.0.0.1:11434");
-        lines[2].ShouldBe("strata  strata  stopped  0        http://127.0.0.1:8787  (antwortet nicht; Port 8787 hält node)");
+        // Die Spalte SCHLÜSSEL kam mit Vertrag 0009; Quellen dieser Arten haben nie einen Schlüssel.
+        lines[0].ShouldBe("QUELLE  ART     ZUSTAND  MODELLE  SCHLÜSSEL  ADRESSE");
+        lines[1].ShouldBe("ollama  ollama  running  2        -          http://127.0.0.1:11434");
+        lines[2].ShouldBe("strata  strata  stopped  0        -          http://127.0.0.1:8787  (antwortet nicht; Port 8787 hält node)");
     }
 
     [Fact]

@@ -120,8 +120,15 @@ public sealed class SecretServiceTests
         foreach (var source in new[] { named, bare, ollama })
         {
             source.KeySetAt.ShouldBeNull();
-            source.KeyProblem.ShouldBeNull();
         }
+
+        bare.KeyProblem.ShouldBeNull();
+        ollama.KeyProblem.ShouldBeNull();
+
+        // N16: eine genannte Variable, die der Dienst nicht sieht, sagt die Quelle selbst.
+        named.KeyProblem.ShouldBe(SecretRules.VariableMissing(KeyName));
+        hub.Host.Variables[KeyName] = Value();
+        (await client.ListSourcesAsync(Cancel)).Single(s => s.Id == named.Id).KeyProblem.ShouldBeNull();
     }
 
     [Fact]
@@ -423,6 +430,7 @@ public sealed class SecretServiceTests
     public async Task Emptying_needs_the_confirmation_and_then_takes_keys_and_password()
     {
         await using var hub = Service();
+        hub.Host.Variables[KeyName] = Value();
         var client = await hub.ConnectAsync();
         var source = await client.AddSourceAsync(Compatible(keyVariable: KeyName), Cancel);
         var word = Word();

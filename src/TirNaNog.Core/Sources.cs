@@ -79,7 +79,10 @@ public sealed record ModelSource(
     /// <summary>Wann der Schlüssel zuletzt gespeichert wurde; null, wenn keiner gespeichert ist.</summary>
     public DateTimeOffset? KeySetAt { get; init; }
 
-    /// <summary>Ein Satz, wenn der Speicher zu oder der gespeicherte Wert nicht lesbar ist; sonst null. Nie ein Wert.</summary>
+    /// <summary>
+    /// Ein Satz, wenn der Schlüssel gerade nicht zu haben ist: der Speicher ist zu, der gespeicherte Wert ist
+    /// nicht lesbar, oder die genannte Variable war beim Start des Dienstes nicht gesetzt. Sonst null. Nie ein Wert.
+    /// </summary>
     public string? KeyProblem { get; init; }
 }
 

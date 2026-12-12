@@ -145,6 +145,7 @@ public sealed class Hub : IAsyncDisposable
                 profileStore, sessions.Harnesses, sources.List, () => sessions.List(includeEnded: false), variable);
             sessions.Profiles = profiles;
             sessions.ReadVariable = variable;
+            sources.ReadVariable = variable;
             sessions.ReadStoredKey = secrets.ReadForStart;
             sources.UsedByProfile = profiles.UsesSource;
             usageStore = new SqliteUsageStore(options.DataDir);

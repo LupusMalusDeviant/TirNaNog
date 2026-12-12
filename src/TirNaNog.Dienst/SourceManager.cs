@@ -91,6 +91,12 @@ public sealed class SourceManager : IDisposable
     /// </summary>
     public Func<string, (StoredKeyState State, DateTimeOffset? SetAt)>? StoredKey { get; set; }
 
+    /// <summary>
+    /// Liest eine Variable, wie der Dienst sie sieht: damit eine Quelle sagen kann, dass ihre Schlüsselvariable
+    /// nicht gesetzt ist. Nur ob sie gesetzt ist, zählt hier; der Wert bleibt, wo er ist.
+    /// </summary>
+    public Func<string, string?>? ReadVariable { get; set; }
+
     /// <summary>Gerufen, wenn eine Quelle entfernt ist: ihr gespeicherter Schlüssel geht mit (Vertrag 0009, Regel 9).</summary>
     public Action<string>? ForgetKey { get; set; }
 
@@ -776,14 +782,19 @@ public sealed class SourceManager : IDisposable
         // Vertrag 0009, Regel 6: ein gespeicherter Schlüssel geht der Variable vor. Den Wert sieht diese Klasse nie.
         var (state, setAt) = StoredKey?.Invoke(snapshot.Id) ?? (StoredKeyState.Missing, null);
         var stored = state != StoredKeyState.Missing;
+        var origin = SecretRules.Origin(stored, snapshot.KeyVariable);
         return snapshot with
         {
-            Key = SecretRules.Origin(stored, snapshot.KeyVariable),
+            Key = origin,
             KeySetAt = stored ? setAt : null,
             KeyProblem = state switch
             {
                 StoredKeyState.Locked => SecretRules.LockedProblem,
                 StoredKeyState.Unreadable => SecretRules.UnreadableProblem,
+                _ when origin == SourceKeyOrigin.Variable
+                    && snapshot.KeyVariable is { } variable
+                    && ReadVariable is { } read
+                    && string.IsNullOrEmpty(read(variable)) => SecretRules.VariableMissing(variable),
                 _ => null,
             },
         };

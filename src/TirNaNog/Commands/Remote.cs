@@ -20,20 +20,34 @@ internal static class Remote
         TextWriter error,
         Action<JsonElement> show)
     {
+        if (Try(command, method, parameters, json ? output : null, error) is not { } result)
+        {
+            return ExitCode.Failed;
+        }
+
+        if (json)
+        {
+            output.WriteLine(result.GetRawText());
+        }
+        else
+        {
+            show(result);
+        }
+
+        return ExitCode.Ok;
+    }
+
+    /// <summary>
+    /// Ruft den Dienst und liefert die Antwort, ohne sie zu zeigen: für Befehle aus mehreren Aufrufen. Bei
+    /// einem Fehler steht er in <paramref name="error"/> und das Ergebnis ist null.
+    /// </summary>
+    /// <param name="envelope">Wohin ein Fehler des Dienstes zusätzlich als rohe Antwort geht (<c>--json</c>); null: nirgends.</param>
+    public static JsonElement? Try(string command, string method, JsonElement? parameters, TextWriter? envelope, TextWriter error)
+    {
         var host = Cli.Host;
         try
         {
-            var result = CallAsync(host, method, parameters).GetAwaiter().GetResult();
-            if (json)
-            {
-                output.WriteLine(result.GetRawText());
-            }
-            else
-            {
-                show(result);
-            }
-
-            return ExitCode.Ok;
+            return CallAsync(host, method, parameters).GetAwaiter().GetResult();
         }
         catch (RpcException e) when (e.Code == ErrorCodes.ProtocolMismatch)
         {
@@ -41,7 +55,7 @@ internal static class Remote
         }
         catch (RpcException e)
         {
-            if (json)
+            if (envelope is { } output)
             {
                 output.WriteLine(JsonSerializer.Serialize(
                     new RpcEnvelope { Error = new RpcError(e.Code, e.Message) { Data = e.Data } },
@@ -67,7 +81,7 @@ internal static class Remote
             error.WriteLine($"{command}: Die Verbindung zum Dienst ist abgebrochen.");
         }
 
-        return ExitCode.Failed;
+        return null;
     }
 
     private static async Task<JsonElement> CallAsync(CliHost host, string method, JsonElement? parameters)

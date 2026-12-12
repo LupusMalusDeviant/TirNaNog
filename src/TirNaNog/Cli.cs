@@ -29,7 +29,10 @@ internal static class Cli
         ("stop <sitzung> [--kill]", "beendet die Sitzung: erst Strg+C, mit --kill sofort"),
         ("signal --event <name>", "meldet ein Ereignis der CLI an den Dienst (für Hooks)"),
         ("project ls | add <ordner> [--name <text>] | rm <projekt>", "zeigt die Projekte, merkt einen Ordner als Projekt oder nimmt eines aus der Liste"),
-        ("source ls | start <quelle> | stop <quelle>", "zeigt die Modell-Quellen, startet eine oder stoppt eine, die der Hub gestartet hat"),
+        ("source ls | start <quelle> | stop <quelle> | key <quelle> [--clear]",
+            "zeigt die Modell-Quellen, startet eine oder stoppt eine, die der Hub gestartet hat; key speichert den "
+            + "Schlüssel einer Quelle im Schlüsselspeicher (fragt verdeckt danach oder liest eine Zeile von der "
+            + "Standardeingabe), --clear löscht ihn"),
         ("profile ls", "zeigt die Profile: CLI, worüber sie läuft, Quelle, Modell und ob sie startbar ist"),
         ("usage [--refresh]", "zeigt je CLI, wie viel vom Abo verbraucht ist; --refresh liest vorher neu"),
         ("statusline", "Statuszeile für Claude Code in einer Sitzung des Hubs: meldet das Kontingent, schreibt eine Zeile"),
@@ -50,6 +53,10 @@ internal static class Cli
             "install, update und remove zeigen die Befehlszeile, fragen nach und lassen sie als sichtbare Sitzung im Hub "
             + "laufen; check fragt den Paketverwalter nach der neuesten Fassung; way nennt dem Hub, ob eine CLI über npm "
             + "oder winget installiert ist, --clear nimmt die Angabe zurück"),
+        ("secrets [password | unlock | lock | reset [--yes]]",
+            "zeigt den Stand des Schlüsselspeichers für die Schlüssel der Quellen; password setzt sein Passwort oder ändert "
+            + "es, unlock schließt auf, lock schließt zu, reset leert ihn nach Rückfrage. Das Passwort fragt der Befehl "
+            + "verdeckt ab oder liest es als Zeile von der Standardeingabe, nie als Argument"),
         // <<< brokkr:usage
         ("--version", "Version"),
         ("--help", "diese Hilfe"),
@@ -127,6 +134,8 @@ internal static class Cli
             // Der Befehl heißt cli; die Klasse nicht, weil Cli schon diese hier ist.
             case ["cli", ..]:
                 return Clis.Run([.. args.Skip(1)], output, error);
+            case ["secrets", ..]:
+                return Secrets.Run([.. args.Skip(1)], output, error);
             // <<< brokkr:commands
             default:
                 error.WriteLine($"Unbekannter Aufruf: {string.Join(' ', args)}");

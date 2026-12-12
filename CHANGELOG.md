@@ -253,6 +253,12 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Speicher zu oder der Wert nicht lesbar, ist das Profil nicht startbar und sagt, warum. Vertrag 0009
   bekommt dazu die Nachträge N12 bis N15 (zur Abnahme). Befehlszeile und Oberfläche kennen den Speicher
   noch nicht (Schritte 5 und 6).
+- Plan 0004, Schritt 5: der Schlüsselspeicher an der Befehlszeile. `tirnanog secrets` zeigt den Stand,
+  `secrets password`, `unlock`, `lock` und `reset [--yes]` bedienen ihn; `tirnanog source key <quelle>`
+  speichert den Schlüssel einer Quelle, `--clear` löscht ihn. Schlüssel und Passwort fragt der Befehl
+  verdeckt am Terminal ab oder liest sie als Zeile von der Standardeingabe; als Argument weist er sie mit
+  Exit 2 ab. `tirnanog source ls` hat die neue Spalte `SCHLÜSSEL`. Vertrag 0009 bekommt dazu die Nachträge
+  N16 bis N19 (zur Abnahme). Die Oberfläche kennt den Speicher noch nicht (Schritt 6).
 - Plan 0005 „Bauumgebung in Docker" als Vormerkung für später: je Projekt ein Container, in dem die
   Agenten bauen und testen. Noch ohne Vertrag; der Plan nennt die sechs Fragen, die davor zu klären sind.
 

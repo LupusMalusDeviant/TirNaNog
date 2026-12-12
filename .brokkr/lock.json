@@ -127,6 +127,7 @@
     "src/TirNaNog/Commands/New.cs": "sha256:40a1fd1ff57f824d129827fd88bd69fad47256fcf5a8a5d52504713310f72462",
     "src/TirNaNog/Commands/Profile.cs": "sha256:ff7cfc9263407208185125449790be93bfdea5b2177baf5797330e75ab91dc3b",
     "src/TirNaNog/Commands/Project.cs": "sha256:bc4de322311c1df18247b93e55820305fb6a0bb6a4cb529b0e7e423c1b73798d",
+    "src/TirNaNog/Commands/Secrets.cs": "sha256:50e8a2a43fafe40ae7b3a0921b520e3450ab156c638cfaf1646313a9be819fea",
     "src/TirNaNog/Commands/Send.cs": "sha256:0679e3104d0eee66702b44691a8c6f27f05f165fc96529b7e56e95113acd49d7",
     "src/TirNaNog/Commands/Serve.cs": "sha256:277a6011bef00c92bda9313e03a5bf45ed12bc9bdfdbae8305844fe50411e3ec",
     "src/TirNaNog/Commands/Signal.cs": "sha256:87d1ce3730454f5f94beb05ce82ab19025a6f560d2ac545d5fd1abfe1548025e",
@@ -188,6 +189,7 @@
     "tests/TirNaNog.Tests/SecretRulesTests.cs": "sha256:f8ac710b12b108bb51dd88d290831927b727b83cbcac3bb885a1c09b6c146f3f",
     "tests/TirNaNog.Tests/SecretServiceTests.cs": "sha256:19f5383072af05a558c9c4ff87fadcdf41b13e21573251a14d45063323134a46",
     "tests/TirNaNog.Tests/SecretStoreTests.cs": "sha256:e9b05b42f9baf9e581d8af0e7f855fe261733a052c39fda0116555d153ec905f",
+    "tests/TirNaNog.Tests/SecretsCommandTests.cs": "sha256:0ff65551bc6e5a99ac529dd4b279fa3612f972696718b328eac7fb350906d2f1",
     "tests/TirNaNog.Tests/SendCommandTests.cs": "sha256:bd5f242687d81d19b3beac1ce7718fed68259a9f47f92f98859981bff017bec3",
     "tests/TirNaNog.Tests/ServeCommandTests.cs": "sha256:b2e325bf29e60046aa6f49c77c479486cc3a49d2e48a38876c8e3ab6a1da601f",
     "tests/TirNaNog.Tests/SessionTrackerTests.cs": "sha256:57ea0ec8e928cbd972676a014ea8d73f92b72ada6ba6c0ded0052cb7a1935bba",
@@ -662,6 +664,11 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "SecretLaunch"
+    },
+    {
+      "id": "dotnet-cli-command",
+      "version": "1.0.1",
+      "name": "Secrets"
     }
   ],
   "resolvedCatalog": [

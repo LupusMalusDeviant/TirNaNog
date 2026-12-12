@@ -2,8 +2,8 @@
 
 Status: **Angenommen** · 2026-12-12 · V1: b), überall ein Passwort · V2 bis V6: jeweils a) ·
 Entscheidung: `docs/adr/0008-schluessel-der-quellen-im-hub.md` · Bau: `docs/plans/0004-schluesselspeicher.md` ·
-offen: die Nachträge N1 bis N6 aus dem Bau von Schritt 2, N7 bis N11 aus dem Bau von Schritt 3 und N12 bis
-N15 aus dem Bau von Schritt 4 (zur Abnahme, unten)
+offen: die Nachträge N1 bis N6 aus dem Bau von Schritt 2, N7 bis N11 aus dem Bau von Schritt 3, N12 bis
+N15 aus dem Bau von Schritt 4 und N16 bis N19 aus dem Bau von Schritt 5 (zur Abnahme, unten)
 
 ## Zweck
 
@@ -376,6 +376,47 @@ eingetragen ist; nur Codex und OpenCode melden, dass die CLI die Variable selbst
 zur Verwaltungssitzung erwartet `TIRNANOG_SOURCE_KEY` jetzt unter den gestrichenen Variablen. Mit einer
 wirklichen CLI und einem wirklichen Schlüssel ist nichts davon gelaufen; das bleibt beim Nutzer (Prüfliste
 in Plan 0004).
+
+## Nachträge aus dem Bau von Schritt 5 (die Befehlszeile) – N16 bis N19, zur Abnahme
+
+- **N16 `keyProblem` sagt auch, wenn die Variable fehlt.** Nennt eine Quelle eine Variable, die beim Start
+  des Dienstes nicht gesetzt war, steht dort „Die Variable *NAME* ist nicht gesetzt." Nur so kann
+  `source ls` `fehlt` zeigen: maßgeblich ist die Umgebung des Dienstes, nicht die der Befehlszeile. Den
+  Wert der Variable liest dabei niemand aus; geprüft wird nur, ob sie gesetzt ist.
+- **N17 Ohne Terminal: je Frage eine Zeile, in der Reihenfolge der Fragen.** `secrets password` liest beim
+  Anlegen eine Zeile (das neue Passwort, ohne Wiederholung), beim Ändern zwei (erst das bisherige, dann das
+  neue). `source key` liest genau eine Zeile, den Schlüssel; was danach kommt, bleibt liegen. Ist der
+  Speicher zu, schließt `source key` ohne Terminal **nicht** auf – die eine Zeile wäre sonst das Passwort –,
+  sondern nennt `tirnanog secrets unlock`.
+- **N18 `source key` prüft, bevor es fragt.** Gibt es keinen Speicher, die Quelle nicht oder ist sie nicht
+  von der Art `compatible`, sagt der Befehl das und fragt nach nichts. Einen Speicher legt er nicht selbst
+  an; er nennt `tirnanog secrets password`.
+- **N19 Kleinigkeiten an `secrets`.** `secrets reset` kennt `--yes` und leert dann ohne Rückfrage; ohne
+  Terminal und mit `--json` ist `--yes` Pflicht (wie bei `mcp apply`). `secrets unlock` an einem offenen
+  Speicher fragt nicht. Am Terminal bricht Esc die Eingabe ab; die Fragen gehen auf die Fehlerausgabe,
+  damit die Standardausgabe sauber bleibt. `source key <quelle> --clear` nennt die Variable, die danach
+  wieder gilt.
+
+### Nachweis zu Schritt 5
+
+`SecretsCommandTests`, 27 Fälle, der Dienst mit Attrappen, das Terminal eine Attrappe, die Fragen festhält:
+Schlüssel und Passwort als Argument enden mit Exit 2 und stehen nicht in der Meldung; `secrets` zeigt den
+Stand und den nächsten Befehl; ein neues Passwort wird am Terminal zweimal gefragt, zwei verschiedene
+Eingaben und ein zu kurzes ändern nichts; ohne Terminal kommt das Passwort als Zeile, beim Ändern erst das
+alte; `secrets unlock` mit falschem und richtigem Passwort; `secrets reset` nur nach einem Ja oder mit
+`--yes`; `source key` am Terminal, am geschlossenen Speicher (fragt erst das Passwort), ohne Terminal (eine
+Zeile – und die gestartete Sitzung hat genau diesen Wert) und mit `--clear`; `source ls` zeigt
+`gespeichert`, `Speicher zu`, `nicht lesbar`, `Variable <NAME>`, `fehlt` und `-`. Kein Fall findet ein
+Passwort oder einen Schlüssel in der Ausgabe.
+
+Am Probedienst (eigener Datenordner, eigene Pipe, erfundene Werte über die Standardeingabe, Dienst danach
+beendet): `secrets`, `secrets password`, `source key`, `secrets lock`, `secrets unlock` mit falschem und
+richtigem Passwort, `source key --clear`, `secrets reset` mit und ohne `--yes` liefen wie beschrieben;
+`source ls` zeigte nacheinander `-`, `gespeichert` und `Speicher zu`; Schlüssel und Passwort als Argument
+endeten mit Exit 2. Passwort, falsches Passwort und Schlüssel standen in keiner Datei des Datenordners
+(je 0 Treffer), die Kennung der Quelle als Gegenprobe in zweien. Das war die Fassung aus dem Bauordner,
+nicht die AOT-Fassung aus `dist\` (Schritt 7). Die verdeckte Eingabe an einem wirklichen Terminal hat
+niemand geprüft; sie steht in der Prüfliste des Plans.
 
 ## Entscheidungen
 

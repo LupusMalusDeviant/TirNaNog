@@ -66,6 +66,12 @@ public static class SecretRules
     /// <summary>Was an einer Quelle steht, deren Schlüssel gespeichert, der Speicher aber zu ist (Regel 10).</summary>
     public const string LockedProblem = "Der Schlüsselspeicher ist zu.";
 
+    /// <summary>
+    /// Was an einer Quelle steht, die eine Variable nennt, die beim Start des Dienstes nicht gesetzt war
+    /// (Vertrag 0008, Regel 23; in der Befehlszeile „fehlt").
+    /// </summary>
+    public static string VariableMissing(string variable) => $"Die Variable {variable} ist nicht gesetzt.";
+
     /// <summary>Was an einer Quelle steht, deren gespeicherter Wert sich nicht mehr lesen lässt (Regel 10).</summary>
     public const string UnreadableProblem = "Der gespeicherte Schlüssel ist nicht lesbar; trage ihn neu ein.";
 

@@ -54,7 +54,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 ### Stufe C – Bedienung
 
-5. [Claude-prüfbar] Befehlszeile: `tirnanog source key <quelle>` und `--clear`, `tirnanog secrets` mit
+5. [erledigt] [Claude-prüfbar] Befehlszeile: `tirnanog source key <quelle>` und `--clear`, `tirnanog secrets` mit
    `password`, `unlock`, `lock`, `reset`, die Spalte `SCHLÜSSEL` in `source ls`. Eingabe ohne Anzeige im
    Terminal, eine Zeile von der Standardeingabe ohne Terminal, Schlüssel und Passwort als Argument mit
    Exit 2 abgewiesen. Am Probedienst prüfen.
@@ -100,3 +100,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 4. Das Profil starten. Erwartet: der Dialog „Aufschließen", nach dem Passwort startet die Sitzung.
 5. Ein Abo-Profil starten, während der Speicher zu ist. Erwartet: es startet wie immer.
 6. `tirnanog source ls` und `tirnanog secrets` ansehen. Erwartet: Stand und Zahl, nie ein Wert.
+7. In einem Terminal `tirnanog secrets unlock` und `tirnanog source key <quelle>` aufrufen und tippen oder
+   einfügen. Erwartet: die Frage steht da, von der Eingabe ist nichts zu sehen, Rücktaste löscht, Esc bricht
+   ab. Die verdeckte Eingabe am wirklichen Terminal hat kein Test geprüft (Schritt 5 prüft sie mit einer
+   Attrappe und die Standardeingabe am Probedienst).
