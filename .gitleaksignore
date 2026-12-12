@@ -1,0 +1,5 @@
+# Fehlalarme der Regel generic-api-key, geprüft am 2026-12-12 (Plan 0006).
+# Ein erfundener Wert in einem Test ("wert-den-niemand-sehen-darf-…"):
+c6c2e0948744116ee7461e9c5c60d302cdb306d7:tests/TirNaNog.Tests/NetworkSourceTests.cs:generic-api-key:24
+# Bezeichner in der verkleinerten Bibliothek xterm.js (FourKeyMap, SequencerByKey), drei Funde in Zeile 1:
+d5a6f090ff6507d17c4aaebc31d6e60e25b658c6:src/TirNaNog.App/web/xterm/xterm.js:generic-api-key:1

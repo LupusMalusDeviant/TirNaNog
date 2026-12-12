@@ -110,6 +110,22 @@ Programms, etwa `0.1.0+4c969d3…`), gilt diese Zuordnung:
 Das Programm in `dist\` ist aus `4c969d3` gebaut und nennt diese Kennung weiter, bis es neu gebaut wird.
 `2ee09f6` in Vertrag 0004 ist ein Beispielwert in einer Antwort des Protokolls, kein Verweis.
 
+### Der erste Lauf der CI (2026-12-12)
+
+Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot, keiner wegen des Programms.
+
+- **`ci`, Linux: 35 Tests rot** (`McpSyncTests` 21, `McpCommandTests` 14), Windows grün. Ursache ist die
+  Vorrichtung: `tests/TirNaNog.Tests/Support/McpMachine.cs` zog den Programmnamen mit
+  `Path.GetFileNameWithoutExtension` aus einem Windows-Pfad (`C:\fake\claude.exe`). Unter Linux trennt
+  `Path.*` nur am Schrägstrich, der nachgestellte Rechner erkannte die CLI nicht und antwortete nicht.
+  Behoben: der Name wird an beiden Trennzeichen abgeschnitten. Nachweis: `sh scripts/verify.sh` in einem
+  Container mit dem .NET-SDK 10 unter Linux, 2378 Tests, 2359 bestanden, 0 fehlgeschlagen, 19 übersprungen
+  (nur unter Windows sinnvoll).
+- **`security`, gitleaks: 4 Funde**, alle Fehlalarme der Regel `generic-api-key`: ein erfundener Wert in
+  `NetworkSourceTests.cs` und drei Bezeichner in der verkleinerten `xterm.js`. Mit Entscheidung des Nutzers
+  nennt `.gitleaksignore` genau diese zwei Fingerabdrücke; alles andere meldet gitleaks weiter. Nachweis:
+  dasselbe Abbild wie in der CI meldet damit „no leaks found" über 48 Commits.
+
 ### Offen aus Befund 1
 
 12. [braucht Nutzer/Unreal/Hardware] Die Beispiele in den Verträgen 0002 und 0004 und in

@@ -314,6 +314,9 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Aus dem ersten Lauf der CI (Plan 0006): 35 Tests des MCP-Abgleichs scheiterten unter Linux, weil der
+  nachgestellte Rechner der Tests den Programmnamen aus einem Windows-Pfad nicht erkannte; das Programm
+  selbst war nicht betroffen. Vier Fehlalarme von gitleaks stehen in `.gitleaksignore`.
 - Aus dem Review vor dem ersten Push (die übrigen Befunde stehen in Plan 0006):
   - `ANTHROPIC_AUTH_TOKEN` gehört jetzt zu den Schlüsselvariablen des Abo-Schutzes. Stand die Variable in
     der Umgebung des Dienstes, lief ein Abo-Profil von Claude Code still über die API-Abrechnung (Vertrag

@@ -56,7 +56,9 @@ internal sealed class McpMachine
 
     private void Answer(string path, string arguments)
     {
-        var program = Path.GetFileNameWithoutExtension(path);
+        // Die Pfade des nachgestellten Rechners sind Windows-Pfade, auch wenn der Test unter Linux läuft; dort
+        // trennt Path.* nur am Schrägstrich und gäbe den ganzen Pfad als Namen zurück.
+        var program = Path.GetFileNameWithoutExtension(path[(path.LastIndexOfAny(['\\', '/']) + 1)..]);
         if (!Entries.TryGetValue(program, out var entries) || !arguments.StartsWith("mcp ", StringComparison.Ordinal))
         {
             return;
