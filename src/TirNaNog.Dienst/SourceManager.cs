@@ -85,6 +85,15 @@ public sealed class SourceManager : IDisposable
     /// <summary>Nennt ein Profil diese Quelle? Dann lässt sie sich nicht entfernen (Planschritt 19).</summary>
     public Func<string, bool>? UsedByProfile { get; set; }
 
+    /// <summary>
+    /// Was der Schlüsselspeicher zum Schlüssel einer Quelle sagt und seit wann er dort liegt (Vertrag 0009);
+    /// nie der Wert. Ohne das hat keine Quelle einen gespeicherten Schlüssel.
+    /// </summary>
+    public Func<string, (StoredKeyState State, DateTimeOffset? SetAt)>? StoredKey { get; set; }
+
+    /// <summary>Gerufen, wenn eine Quelle entfernt ist: ihr gespeicherter Schlüssel geht mit (Vertrag 0009, Regel 9).</summary>
+    public Action<string>? ForgetKey { get; set; }
+
     /// <summary>Die Datei, in die eine Quelle schreibt (Regel 15).</summary>
     public string LogFile(string sourceId) => Path.Combine(_logDir, $"quelle-{sourceId}.log");
 
@@ -264,8 +273,43 @@ public sealed class SourceManager : IDisposable
         }
 
         _store.DeleteSource(sourceId);
+        ForgetKey?.Invoke(sourceId);
         _log.Write($"Quelle {sourceId} entfernt.");
         OnSourceRemoved?.Invoke(sourceId);
+    }
+
+    /// <summary>
+    /// Die Quelle, wenn sie einen gespeicherten Schlüssel haben kann: nur die Art <c>compatible</c>
+    /// (Vertrag 0009, „Methoden"). Sonst der Fehler -32011 mit <c>field: "sourceId"</c>.
+    /// </summary>
+    public ModelSource RequireKeyed(string sourceId)
+    {
+        var entry = Require(sourceId);
+        lock (_lock)
+        {
+            return entry.Stored.Kind == SourceRules.CompatibleKind
+                ? Snapshot(entry)
+                : throw Invalid("sourceId", "Einen gespeicherten Schlüssel kann nur eine Quelle der Art „kompatibel“ haben.");
+        }
+    }
+
+    /// <summary>Sagt den Stand einer Quelle weiter, etwa nachdem sich ihr gespeicherter Schlüssel geändert hat.</summary>
+    public ModelSource Announce(string sourceId) => Publish(Require(sourceId));
+
+    /// <summary>
+    /// Sagt jede Quelle weiter, an der sich seit <paramref name="before"/> etwas am Schlüssel geändert hat:
+    /// nach dem Auf- und Zuschließen und nach dem Leeren des Schlüsselspeichers.
+    /// </summary>
+    public void AnnounceKeys(IReadOnlyList<ModelSource> before)
+    {
+        foreach (var now in List())
+        {
+            var was = before.FirstOrDefault(s => s.Id == now.Id);
+            if (was is null || was.Key != now.Key || was.KeySetAt != now.KeySetAt || was.KeyProblem != now.KeyProblem)
+            {
+                OnSourceChanged?.Invoke(now);
+            }
+        }
     }
 
     /// <summary>Fragt eine Quelle oder alle sofort neu (<c>source.refresh</c>).</summary>
@@ -713,15 +757,37 @@ public sealed class SourceManager : IDisposable
         return snapshot;
     }
 
-    private static ModelSource Snapshot(Entry entry) => entry.Stored with
+    private ModelSource Snapshot(Entry entry)
     {
-        State = entry.State,
-        StateDetail = entry.Stored.Scope == SourceScopes.Network ? SourceRules.NetworkDetail : entry.Detail,
-        Version = entry.Version,
-        Managed = entry.Process is not null,
-        Models = entry.Models,
-        CheckedAt = entry.CheckedAt,
-    };
+        var snapshot = entry.Stored with
+        {
+            State = entry.State,
+            StateDetail = entry.Stored.Scope == SourceScopes.Network ? SourceRules.NetworkDetail : entry.Detail,
+            Version = entry.Version,
+            Managed = entry.Process is not null,
+            Models = entry.Models,
+            CheckedAt = entry.CheckedAt,
+        };
+        if (snapshot.Kind != SourceRules.CompatibleKind)
+        {
+            return snapshot;
+        }
+
+        // Vertrag 0009, Regel 6: ein gespeicherter Schlüssel geht der Variable vor. Den Wert sieht diese Klasse nie.
+        var (state, setAt) = StoredKey?.Invoke(snapshot.Id) ?? (StoredKeyState.Missing, null);
+        var stored = state != StoredKeyState.Missing;
+        return snapshot with
+        {
+            Key = SecretRules.Origin(stored, snapshot.KeyVariable),
+            KeySetAt = stored ? setAt : null,
+            KeyProblem = state switch
+            {
+                StoredKeyState.Locked => SecretRules.LockedProblem,
+                StoredKeyState.Unreadable => SecretRules.UnreadableProblem,
+                _ => null,
+            },
+        };
+    }
 
     /// <summary>Gleich für einen Client? Der Zeitpunkt der letzten Abfrage zählt nicht (Mitteilung source.changed).</summary>
     private static bool Same(ModelSource a, ModelSource b) =>
@@ -730,6 +796,9 @@ public sealed class SourceManager : IDisposable
         && a.BasePath == b.BasePath
         && a.Scope == b.Scope
         && a.KeyVariable == b.KeyVariable
+        && a.Key == b.Key
+        && a.KeySetAt == b.KeySetAt
+        && a.KeyProblem == b.KeyProblem
         && a.ToolCalls == b.ToolCalls
         && a.Apis.SequenceEqual(b.Apis)
         && a.Program == b.Program

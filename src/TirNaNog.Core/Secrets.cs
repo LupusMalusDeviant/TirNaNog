@@ -63,6 +63,12 @@ public static class SecretRules
     /// <summary>Länger wartet der Dienst vor einem weiteren Versuch nie.</summary>
     public static readonly TimeSpan MaxDelay = TimeSpan.FromMinutes(1);
 
+    /// <summary>Was an einer Quelle steht, deren Schlüssel gespeichert, der Speicher aber zu ist (Regel 10).</summary>
+    public const string LockedProblem = "Der Schlüsselspeicher ist zu.";
+
+    /// <summary>Was an einer Quelle steht, deren gespeicherter Wert sich nicht mehr lesen lässt (Regel 10).</summary>
+    public const string UnreadableProblem = "Der gespeicherte Schlüssel ist nicht lesbar; trage ihn neu ein.";
+
     /// <summary>
     /// Bringt einen eingegebenen Schlüssel in Form: Leerraum an beiden Enden fällt weg (ein eingefügter
     /// Zeilenumbruch), danach 1 bis <see cref="MaxKeyLength"/> Zeichen ohne Steuerzeichen. Liefert null und

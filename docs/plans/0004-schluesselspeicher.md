@@ -40,7 +40,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 ### Stufe B – Am Dienst
 
-3. [Claude-prüfbar] `Protocol`, `Dienst`: `source.setKey`, `source.clearKey`, `secrets.status`,
+3. [erledigt] [Claude-prüfbar] `Protocol`, `Dienst`: `source.setKey`, `source.clearKey`, `secrets.status`,
    `secrets.setPassword`, `secrets.unlock`, `secrets.lock`, `secrets.reset`; die Felder `key`, `keySetAt`,
    `keyProblem` an der Quelle; `secrets.changed` und `source.changed`; `source.remove` löscht den Schlüssel
    mit. Tests am ganzen Dienst: Schlüssel und Passwort stehen in keiner Antwort, keiner Mitteilung, keinem

@@ -73,6 +73,11 @@ public sealed class SqliteSourceStore : IDisposable
             Managed = false,
             Models = [],
             CheckedAt = null,
+
+            // Woher der Schlüssel käme, rechnet der Dienst aus dem Schlüsselspeicher (Vertrag 0009).
+            Key = SourceKeyOrigin.None,
+            KeySetAt = null,
+            KeyProblem = null,
         };
         lock (_lock)
         {

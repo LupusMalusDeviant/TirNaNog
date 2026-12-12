@@ -295,17 +295,38 @@ public sealed class SecretStore : IDisposable
     /// Liest den Schlüssel einer Quelle. Nur für den Start einer Sitzung, die an diese Quelle gebunden ist
     /// (Regel 4); <paramref name="value"/> ist nur bei <see cref="StoredKeyState.Readable"/> gesetzt.
     /// </summary>
-    public StoredKeyState TryRead(string sourceId, out string? value)
+    public StoredKeyState TryRead(string sourceId, out string? value) => Read(sourceId, out value, out _);
+
+    /// <summary>
+    /// Was der Speicher zum Schlüssel einer Quelle sagt und seit wann er dort liegt, ohne den Wert
+    /// herauszugeben: für die Anzeige an der Quelle.
+    /// </summary>
+    public (StoredKeyState State, DateTimeOffset? SetAt) Probe(string sourceId)
+    {
+        var state = Read(sourceId, out _, out var setAt);
+        return (state, setAt);
+    }
+
+    private StoredKeyState Read(string sourceId, out string? value, out DateTimeOffset? setAt)
     {
         value = null;
+        setAt = null;
         lock (_gate)
         {
-            byte[]? sealedValue;
+            byte[]? sealedValue = null;
             using (var command = _connection.CreateCommand())
             {
-                command.CommandText = "SELECT value FROM source_keys WHERE source_id = $id";
+                command.CommandText = "SELECT value, set_at FROM source_keys WHERE source_id = $id";
                 command.Parameters.AddWithValue("$id", sourceId);
-                sealedValue = command.ExecuteScalar() as byte[];
+                using var reader = command.ExecuteReader();
+                if (reader.Read())
+                {
+                    sealedValue = reader.GetFieldValue<byte[]>(0);
+                    setAt = DateTimeOffset.TryParse(
+                        reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at)
+                        ? at
+                        : null;
+                }
             }
 
             if (sealedValue is null)

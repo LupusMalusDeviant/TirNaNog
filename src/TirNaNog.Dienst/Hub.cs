@@ -29,6 +29,7 @@ public sealed class Hub : IAsyncDisposable
         SessionManager sessions,
         ProjectManager projects,
         SourceManager sources,
+        SecretManager secrets,
         ProfileManager profiles,
         UsageManager usage,
         SkillSync skills,
@@ -36,6 +37,7 @@ public sealed class Hub : IAsyncDisposable
         HubServer server)
     {
         Maintenance = maintenance;
+        Secrets = secrets;
         _store = store;
         _projectStore = projectStore;
         _sourceStore = sourceStore;
@@ -65,6 +67,9 @@ public sealed class Hub : IAsyncDisposable
     public ProjectManager Projects { get; }
 
     public SourceManager Sources { get; }
+
+    /// <summary>Der Schlüsselspeicher für die Schlüssel der Quellen (Vertrag 0009).</summary>
+    public SecretManager Secrets { get; }
 
     public ProfileManager Profiles { get; }
 
@@ -105,6 +110,7 @@ public sealed class Hub : IAsyncDisposable
         SqliteSyncStore? syncStore = null;
         SqliteHarnessStore? harnessStore = null;
         SourceManager? sources = null;
+        SecretManager? secrets = null;
         try
         {
             var log = new HubLog(options.DataDir);
@@ -127,6 +133,9 @@ public sealed class Hub : IAsyncDisposable
                 options,
                 time,
                 log);
+
+            // Vertrag 0009: der Schlüsselspeicher liegt in derselben Ablage und ist nach jedem Start zu.
+            secrets = new SecretManager(new SecretStore(options.DataDir, time), sources, log);
             profileStore = new SqliteProfileStore(options.DataDir);
             // Dieselbe Sicht auf die Umgebung wie die Adapter beim Abo-Schutz; ohne sie die des Dienstes.
             Func<string, string?> variable = sourceServices?.Host is { } machine
@@ -156,15 +165,17 @@ public sealed class Hub : IAsyncDisposable
                 sessions,
                 projects,
                 sources,
+                secrets,
                 profiles,
                 usage,
                 skills,
                 mcp,
                 new HubServer(
-                    options, sessions, projects, sources, profiles, usage, skills, mcp, harnesses, maintenance, log, version, time, listener));
+                    options, sessions, projects, sources, secrets, profiles, usage, skills, mcp, harnesses, maintenance, log, version, time, listener));
         }
         catch
         {
+            secrets?.Dispose();
             sources?.Dispose();
             harnessStore?.Dispose();
             syncStore?.Dispose();
@@ -220,6 +231,7 @@ public sealed class Hub : IAsyncDisposable
     {
         await Server.DisposeAsync().ConfigureAwait(false);
         await Sessions.DisposeAsync().ConfigureAwait(false);
+        Secrets.Dispose();
         Sources.Dispose();
         _harnessStore.Dispose();
         _syncStore.Dispose();

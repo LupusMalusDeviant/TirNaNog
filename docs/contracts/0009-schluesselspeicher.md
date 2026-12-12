@@ -2,7 +2,8 @@
 
 Status: **Angenommen** · 2026-12-12 · V1: b), überall ein Passwort · V2 bis V6: jeweils a) ·
 Entscheidung: `docs/adr/0008-schluessel-der-quellen-im-hub.md` · Bau: `docs/plans/0004-schluesselspeicher.md` ·
-offen: die Nachträge N1 bis N6 aus dem Bau von Schritt 2 (zur Abnahme, unten)
+offen: die Nachträge N1 bis N6 aus dem Bau von Schritt 2 und N7 bis N11 aus dem Bau von Schritt 3 (zur
+Abnahme, unten)
 
 ## Zweck
 
@@ -288,6 +289,55 @@ Speicher; ein Wert, der unter eine andere Quelle geschoben wurde, und ein verän
 lesbar; im Datenordner steht weder der Schlüssel noch das Passwort im Klartext (gesucht als UTF-8 und
 UTF-16, mit Gegenprobe an der Kennung der Quelle); ein kopierter Datenordner öffnet sich mit demselben
 Passwort. Am Dienst hängt der Speicher noch nicht; das ist Schritt 3.
+
+## Nachträge aus dem Bau von Schritt 3 (die Methoden am Dienst) – N7 bis N11, zur Abnahme
+
+- **N7 Der Fehler des Speichers hat eine eigene Nummer.** Der Vertrag nannte für die Ablehnungen des
+  Speichers keine. Sie kommen als `-32019` mit `data.kind`, damit Befehlszeile und Oberfläche ohne den
+  Wortlaut entscheiden können, was als Nächstes zu tun ist:
+
+  | `kind` | Wann |
+  |---|---|
+  | `none` | es gibt noch keinen Speicher: erst ein Passwort setzen |
+  | `locked` | der Speicher ist zu: erst aufschließen |
+  | `wrongPassword` | das Passwort stimmt nicht (auch das bisherige beim Ändern) |
+  | `wait` | nach zu vielen falschen Passwörtern ist der nächste Versuch noch nicht dran (N1) |
+  | `invalidPassword` | das neue Passwort hat nicht die verlangte Form |
+  | `currentRequired` | zum Ändern fehlt das bisherige Passwort |
+  | `unconfirmed` | `secrets.reset` ohne `confirm: true` |
+  | `unavailable` | auf diesem System fehlt das Verfahren, oder die Ablage ist beschädigt (N4) |
+
+  Ein Schlüssel in falscher Form und eine Quelle anderer Art bleiben bei `-32011` mit `field`, wie abgenommen.
+- **N8 `source.remove` meldet weiter `source.removed`.** Der Vertrag schrieb `source.changed`; eine entfernte
+  Quelle hat aber keinen Stand mehr, den man mitteilen könnte. Ging ein gespeicherter Schlüssel mit, kommt
+  dazu `secrets.changed` mit der neuen Zahl.
+- **N9 Mitgeteilt wird nur, was sich geändert hat.** `secrets.changed` kommt, wenn sich Stand oder Zahl der
+  Schlüssel ändern – nicht beim Zuschließen eines schon geschlossenen Speichers, nicht beim Ersetzen eines
+  Schlüssels (die Zahl bleibt; dafür kommt `source.changed` mit dem neuen `keySetAt`) und nicht beim Ändern
+  des Passworts. `source.clearKey` ohne gespeicherten Schlüssel ändert nichts und teilt nichts mit.
+- **N10 Fehlende Parameter nennen nur ihren Namen.** Fehlt `key`, `password` oder ist einer davon kein Text,
+  antwortet der Dienst mit `-32602` und dem Namen des Parameters. Der Dienst liest diese drei von Hand aus
+  der Anfrage, nicht über den allgemeinen Leser: dessen Fehlermeldungen können Teile der Anfrage zitieren.
+- **N11 Was im Protokoll des Dienstes steht.** Dass ein Schlüssel für eine Quelle gespeichert oder gelöscht
+  wurde (mit der Kennung der Quelle) und dass der Speicher ein Passwort bekam, auf- oder zugeschlossen oder
+  geleert wurde. Nie ein Wert, nie eine Länge, kein abgelehnter Versuch.
+
+### Nachweis zu Schritt 3
+
+`SecretServiceTests`, 16 Fälle über die echte Pipe mit dem echten Client, jeder mit eigenem Datenordner:
+ohne Speicher keine gespeicherten Schlüssel, und `source.setKey` sagt, was zuerst zu tun ist; ein Passwort
+legt den Speicher an und lässt ihn offen; ein gespeicherter Schlüssel steht an der Quelle (`key: store`,
+`keySetAt`) und geht der Variable vor; löschen fällt auf die Variable zurück; zuschließen kennzeichnet genau
+die Quellen mit gespeichertem Schlüssel; ein geschlossener Speicher nimmt keinen Schlüssel, lässt aber
+löschen; `source.remove` löscht den Schlüssel auch bei geschlossenem Speicher; nach einem neuen Start des
+Dienstes ist der Speicher zu, bis das Passwort ihn öffnet; fünf falsche Passwörter kosten eine Wartezeit
+(gestellte Uhr); Passwort ändern nur mit dem bisherigen, die Schlüssel bleiben; Passwort und Schlüssel in
+falscher Form werden abgelehnt, ohne dass die Meldung sie nennt; nur `compatible` nimmt einen Schlüssel;
+leeren nur mit Bestätigung. Ein Fall spricht roh mit dem Dienst, führt alle sieben Methoden samt
+Ablehnungen aus und sucht danach drei Passwörter und drei Schlüssel in jeder Antwort, jedem Fehler, jeder
+Mitteilung, im Protokoll des Dienstes und in allen Dateien des Datenordners (UTF-8 und UTF-16) – ohne
+Treffer, mit Gegenprobe an der Kennung der Quelle an allen vier Orten. Den Start einer Sitzung berührt
+dieser Schritt nicht: dass der Schlüssel in die Umgebung der CLI kommt, ist Schritt 4.
 
 ## Entscheidungen
 

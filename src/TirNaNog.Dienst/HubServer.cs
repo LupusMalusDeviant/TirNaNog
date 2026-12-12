@@ -37,6 +37,7 @@ public sealed class HubServer : IAsyncDisposable
     private readonly SessionManager _sessions;
     private readonly ProjectManager _projects;
     private readonly SourceManager _sources;
+    private readonly SecretManager _secrets;
     private readonly ProfileManager _profiles;
     private readonly UsageManager _usage;
     private readonly SkillSync _skills;
@@ -56,6 +57,7 @@ public sealed class HubServer : IAsyncDisposable
         SessionManager sessions,
         ProjectManager projects,
         SourceManager sources,
+        SecretManager secrets,
         ProfileManager profiles,
         UsageManager usage,
         SkillSync skills,
@@ -72,6 +74,7 @@ public sealed class HubServer : IAsyncDisposable
         _sessions = sessions;
         _projects = projects;
         _sources = sources;
+        _secrets = secrets;
         _profiles = profiles;
         _usage = usage;
         _skills = skills;
@@ -103,6 +106,9 @@ public sealed class HubServer : IAsyncDisposable
         _profiles.OnProfileRemoved = id => Broadcast(
             Methods.ProfileRemoved,
             RpcConnection.ToElement(new ProfileRemovedNotice(id), ProtocolJson.Default.ProfileRemovedNotice));
+        // Vertrag 0009: die Mitteilung trägt den Stand des Schlüsselspeichers, nie einen Schlüssel oder ein Passwort.
+        _secrets.OnSecretsChanged = status =>
+            Broadcast(Methods.SecretsChanged, RpcConnection.ToElement(status, ProtocolJson.Default.SecretStoreStatus));
         _sources.OnSourceRemoved = id => Broadcast(
             Methods.SourceRemoved,
             RpcConnection.ToElement(new SourceRemovedNotice(id), ProtocolJson.Default.SourceRemovedNotice));
@@ -519,6 +525,40 @@ public sealed class HubServer : IAsyncDisposable
             case Methods.SourceStop:
                 return Result(_sources.Stop(SourceId(parameters)), ProtocolJson.Default.ModelSource);
 
+            // Vertrag 0009. Schlüssel und Passwort liest der Dienst hier von Hand aus den Parametern
+            // (SecretText) und schreibt sie in kein Protokoll.
+            case Methods.SourceSetKey:
+                {
+                    var sourceId = SecretText(parameters, "sourceId");
+                    Require(sourceId, "sourceId");
+                    return Result(_secrets.SetKey(sourceId, SecretText(parameters, "key")), ProtocolJson.Default.ModelSource);
+                }
+
+            case Methods.SourceClearKey:
+                return Result(_secrets.ClearKey(SourceId(parameters)), ProtocolJson.Default.ModelSource);
+
+            case Methods.SecretsStatus:
+                return Result(_secrets.Status(), ProtocolJson.Default.SecretStoreStatus);
+
+            case Methods.SecretsSetPassword:
+                return Result(
+                    _secrets.SetPassword(SecretText(parameters, "password"), OptionalSecretText(parameters, "current")),
+                    ProtocolJson.Default.SecretStoreStatus);
+
+            case Methods.SecretsUnlock:
+                return Result(_secrets.Unlock(SecretText(parameters, "password")), ProtocolJson.Default.SecretStoreStatus);
+
+            case Methods.SecretsLock:
+                return Result(_secrets.Lock(), ProtocolJson.Default.SecretStoreStatus);
+
+            case Methods.SecretsReset:
+                {
+                    var confirm = parameters is { ValueKind: JsonValueKind.Object } reset
+                        && reset.TryGetProperty("confirm", out var flag)
+                        && flag.ValueKind == JsonValueKind.True;
+                    return Result(_secrets.Reset(confirm), ProtocolJson.Default.SecretStoreStatus);
+                }
+
             case Methods.UsageList:
                 // Auch der erste Aufruf nach dem Start sieht, was in den Dateien der CLIs steht.
                 await _usage.StartAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -722,6 +762,20 @@ public sealed class HubServer : IAsyncDisposable
         Require(id, "sourceId");
         return id;
     }
+
+    /// <summary>
+    /// Ein Text mit einem Geheimnis aus den Parametern (Vertrag 0009). Von Hand gelesen statt über den
+    /// Deserialisierer: so kann keine Fehlermeldung etwas vom Inhalt tragen.
+    /// </summary>
+    private static string SecretText(JsonElement? parameters, string name) =>
+        OptionalSecretText(parameters, name) ?? throw new RpcException(ErrorCodes.InvalidParams, $"Parameter fehlt: {name}");
+
+    private static string? OptionalSecretText(JsonElement? parameters, string name) =>
+        parameters is { ValueKind: JsonValueKind.Object } element
+        && element.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 
     private static void Require(string? value, string name)
     {

@@ -69,6 +69,18 @@ public sealed record ModelSource(
     /// (Vertrag 0008, Regel 23).
     /// </summary>
     public string? KeyVariable { get; init; }
+
+    /// <summary>
+    /// Woher der Schlüssel beim Start käme (Vertrag 0009): aus dem Schlüsselspeicher, aus der Variable oder
+    /// gar nicht. Rechnet der Dienst aus; in der Ablage der Quelle steht es nicht. Nur bei <c>compatible</c>.
+    /// </summary>
+    public SourceKeyOrigin Key { get; init; } = SourceKeyOrigin.None;
+
+    /// <summary>Wann der Schlüssel zuletzt gespeichert wurde; null, wenn keiner gespeichert ist.</summary>
+    public DateTimeOffset? KeySetAt { get; init; }
+
+    /// <summary>Ein Satz, wenn der Speicher zu oder der gespeicherte Wert nicht lesbar ist; sonst null. Nie ein Wert.</summary>
+    public string? KeyProblem { get; init; }
 }
 
 /// <summary>Wo eine Quelle liegt (Vertrag 0008, Regel 20). Die Namen sind Teil des Protokolls.</summary>

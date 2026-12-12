@@ -257,6 +257,44 @@ public sealed class HubClient : IAsyncDisposable
             Methods.SourceRemove, new SourceIdParams(sourceId), ProtocolJson.Default.SourceIdParams,
             ProtocolJson.Default.Empty, cancellationToken);
 
+    /// <summary>Speichert den Schlüssel einer Quelle im Schlüsselspeicher (Vertrag 0009); zurück kommt die Quelle, nie der Wert.</summary>
+    public Task<ModelSource> SetSourceKeyAsync(string sourceId, string key, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SourceSetKey, new SourceSetKeyParams(sourceId, key), ProtocolJson.Default.SourceSetKeyParams,
+            ProtocolJson.Default.ModelSource, cancellationToken);
+
+    public Task<ModelSource> ClearSourceKeyAsync(string sourceId, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SourceClearKey, new SourceIdParams(sourceId), ProtocolJson.Default.SourceIdParams,
+            ProtocolJson.Default.ModelSource, cancellationToken);
+
+    public Task<SecretStoreStatus> SecretsStatusAsync(CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SecretsStatus, new Empty(), ProtocolJson.Default.Empty,
+            ProtocolJson.Default.SecretStoreStatus, cancellationToken);
+
+    /// <summary>Legt den Schlüsselspeicher an oder ändert sein Passwort; zum Ändern gehört das bisherige.</summary>
+    public Task<SecretStoreStatus> SetSecretsPasswordAsync(string password, string? current, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SecretsSetPassword, new SecretsSetPasswordParams(password, current), ProtocolJson.Default.SecretsSetPasswordParams,
+            ProtocolJson.Default.SecretStoreStatus, cancellationToken);
+
+    public Task<SecretStoreStatus> UnlockSecretsAsync(string password, CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SecretsUnlock, new SecretsUnlockParams(password), ProtocolJson.Default.SecretsUnlockParams,
+            ProtocolJson.Default.SecretStoreStatus, cancellationToken);
+
+    public Task<SecretStoreStatus> LockSecretsAsync(CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SecretsLock, new Empty(), ProtocolJson.Default.Empty,
+            ProtocolJson.Default.SecretStoreStatus, cancellationToken);
+
+    /// <summary>Leert den Schlüsselspeicher: alle Schlüssel und das Passwort.</summary>
+    public Task<SecretStoreStatus> ResetSecretsAsync(CancellationToken cancellationToken) =>
+        _connection.CallAsync(
+            Methods.SecretsReset, new SecretsResetParams(Confirm: true), ProtocolJson.Default.SecretsResetParams,
+            ProtocolJson.Default.SecretStoreStatus, cancellationToken);
+
     /// <summary>Fragt eine Quelle sofort neu; ohne Kennung alle.</summary>
     public Task<IReadOnlyList<ModelSource>> RefreshSourcesAsync(string? sourceId, CancellationToken cancellationToken) =>
         _connection.CallAsync(

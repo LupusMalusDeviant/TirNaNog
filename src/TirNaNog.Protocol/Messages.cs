@@ -49,6 +49,15 @@ public static class Methods
     public const string SourceStart = "source.start";
     public const string SourceStop = "source.stop";
 
+    // Vertrag 0009
+    public const string SourceSetKey = "source.setKey";
+    public const string SourceClearKey = "source.clearKey";
+    public const string SecretsStatus = "secrets.status";
+    public const string SecretsSetPassword = "secrets.setPassword";
+    public const string SecretsUnlock = "secrets.unlock";
+    public const string SecretsLock = "secrets.lock";
+    public const string SecretsReset = "secrets.reset";
+
     // Vertrag 0005
     public const string UsageList = "usage.list";
     public const string UsageRefresh = "usage.refresh";
@@ -84,6 +93,9 @@ public static class Methods
     public const string ProjectRemoved = "project.removed";
     public const string SourceChanged = "source.changed";
     public const string SourceRemoved = "source.removed";
+
+    /// <summary>Der Stand des Schlüsselspeichers hat sich geändert (Vertrag 0009); trägt den Stand, nie einen Wert.</summary>
+    public const string SecretsChanged = "secrets.changed";
     public const string ProfileChanged = "profile.changed";
     public const string ProfileRemoved = "profile.removed";
     public const string UsageChanged = "usage.changed";
@@ -143,6 +155,40 @@ public static class ErrorCodes
     /// (data.reason). Der Client lässt sich den Plan neu zeigen.
     /// </summary>
     public const int MaintenancePlanStale = -32018;
+
+    // Vertrag 0009
+    /// <summary>
+    /// Der Schlüsselspeicher lehnt ab (data.kind, siehe <see cref="SecretErrorKinds"/>). Die Meldung nennt nie
+    /// einen Schlüssel und nie ein Passwort.
+    /// </summary>
+    public const int SecretStore = -32019;
+}
+
+/// <summary>Warum der Schlüsselspeicher ablehnt: <c>data.kind</c> am Fehler -32019 (Vertrag 0009, N7).</summary>
+public static class SecretErrorKinds
+{
+    /// <summary>Es gibt noch keinen Speicher: erst ein Passwort setzen.</summary>
+    public const string None = "none";
+
+    /// <summary>Der Speicher ist zu: erst aufschließen.</summary>
+    public const string Locked = "locked";
+
+    public const string WrongPassword = "wrongPassword";
+
+    /// <summary>Nach zu vielen falschen Passwörtern ist der nächste Versuch noch nicht dran.</summary>
+    public const string Wait = "wait";
+
+    /// <summary>Das neue Passwort hat nicht die verlangte Form.</summary>
+    public const string InvalidPassword = "invalidPassword";
+
+    /// <summary>Zum Ändern des Passworts fehlt das bisherige.</summary>
+    public const string CurrentRequired = "currentRequired";
+
+    /// <summary>Zum Leeren fehlt die Bestätigung.</summary>
+    public const string Unconfirmed = "unconfirmed";
+
+    /// <summary>Auf diesem System gibt es den Speicher nicht, oder seine Ablage ist beschädigt.</summary>
+    public const string Unavailable = "unavailable";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<StopMode>))]
@@ -249,6 +295,22 @@ public sealed record SourceUpdateParams(
     bool? ToolCalls = null);
 
 public sealed record SourceRemovedNotice(string SourceId);
+
+/// <summary>Der Schlüssel einer Quelle für den Schlüsselspeicher (Vertrag 0009). Der Dienst protokolliert ihn nie.</summary>
+public sealed record SourceSetKeyParams(string SourceId, string Key);
+
+/// <summary>Setzt das Passwort des Schlüsselspeichers oder ändert es.</summary>
+/// <param name="Current">Das bisherige Passwort; Pflicht, sobald es einen Speicher gibt.</param>
+public sealed record SecretsSetPasswordParams(string Password, string? Current = null);
+
+public sealed record SecretsUnlockParams(string Password);
+
+/// <param name="Confirm">Muss true sein: Leeren löscht alle gespeicherten Schlüssel und das Passwort.</param>
+public sealed record SecretsResetParams(bool Confirm);
+
+/// <summary><c>data</c> am Fehler -32019.</summary>
+/// <param name="Kind">Einer der Namen aus <see cref="SecretErrorKinds"/>.</param>
+public sealed record SecretErrorData(string Kind);
 
 /// <summary>Fehlerdaten zu -32011: das Feld, das nicht taugt.</summary>
 public sealed record FieldData(string Field);
@@ -433,6 +495,12 @@ public sealed record RpcError(int Code, string Message)
 [JsonSerializable(typeof(SourceAddParams))]
 [JsonSerializable(typeof(SourceUpdateParams))]
 [JsonSerializable(typeof(SourceRemovedNotice))]
+[JsonSerializable(typeof(SourceSetKeyParams))]
+[JsonSerializable(typeof(SecretsSetPasswordParams))]
+[JsonSerializable(typeof(SecretsUnlockParams))]
+[JsonSerializable(typeof(SecretsResetParams))]
+[JsonSerializable(typeof(SecretErrorData))]
+[JsonSerializable(typeof(SecretStoreStatus))]
 [JsonSerializable(typeof(FieldData))]
 [JsonSerializable(typeof(Profile))]
 [JsonSerializable(typeof(ProfileIdParams))]

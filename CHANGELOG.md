@@ -240,6 +240,13 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   mit AES-256-GCM verschlüsselt unter einem Hauptschlüssel, der nur verpackt unter dem Passwort des Nutzers
   abgelegt ist (PBKDF2, 600 000 Runden); nach jedem Start ist der Speicher zu. Am Dienst hängt er noch
   nicht. Vertrag 0009 bekommt dazu die Nachträge N1 bis N6 (zur Abnahme).
+- Plan 0004, Schritt 3: der Schlüsselspeicher am Dienst. Neue Methoden `source.setKey`, `source.clearKey`,
+  `secrets.status`, `secrets.setPassword`, `secrets.unlock`, `secrets.lock` und `secrets.reset`, die
+  Mitteilung `secrets.changed` und an jeder Quelle die Felder `key`, `keySetAt` und `keyProblem`.
+  `source.remove` löscht den gespeicherten Schlüssel mit. Keine Antwort, Mitteilung oder Protokollzeile
+  trägt einen Schlüssel oder ein Passwort. Eine Sitzung bekommt den gespeicherten Schlüssel noch nicht
+  (Schritt 4); Befehlszeile und Oberfläche kennen den Speicher noch nicht (Schritte 5 und 6). Vertrag 0009
+  bekommt dazu die Nachträge N7 bis N11 (zur Abnahme), darunter den neuen Fehler `-32019`.
 - Plan 0005 „Bauumgebung in Docker" als Vormerkung für später: je Projekt ein Container, in dem die
   Agenten bauen und testen. Noch ohne Vertrag; der Plan nennt die sechs Fragen, die davor zu klären sind.
 
