@@ -229,6 +229,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 - Programmsymbol der Oberfläche: zwei Terminals nebeneinander auf blauer Kachel (gewählte Variante 1). Es
   steht an der Exe, in der Taskleiste und in der Titelleiste jedes Fensters. Vorlage ist
   `src/TirNaNog.App/tirnanog.svg`; `scripts/icon.ps1` erzeugt daraus `tirnanog.ico` mit 16 bis 256 Pixel.
+- Vertrag 0009 „Schlüsselspeicher", abgenommen am 2026-12-12 (V1 b), V2 bis V6 jeweils a): der Schlüssel
+  einer Quelle lässt sich künftig im Hub eintragen, verschlüsselt hinter einem Passwort und auf jedem
+  System gleich. ADR 0008 begründet die Ausnahme vom Grundsatz „der Hub speichert keine Zugangsdaten";
+  die Verträge 0001, 0004 und 0008 verweisen darauf. Plan 0004 nennt die Schritte. Gebaut ist noch nichts.
 
 ### Geändert
 

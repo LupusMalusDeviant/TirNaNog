@@ -306,6 +306,9 @@ Regeln:
       `ANTHROPIC_AUTH_TOKEN`), setzt der Dienst diese Variable für genau diese Sitzung auf den Wert. Der
       Wert steht nur im Speicher und in der Umgebung des gestarteten Prozesses: nie in Ablage, Protokoll,
       Mitteilung, Aufzeichnung oder Startdatei.
+
+    Seit Vertrag 0009 (abgenommen am 2026-12-12) kann der Nutzer den Schlüssel stattdessen im Hub
+    eintragen. Ein gespeicherter Schlüssel geht der Variable vor; die Variable bleibt als zweiter Weg.
 24. **Starten und Stoppen** gibt es für Quellen im Netz nicht; `program` ist dort immer `null`.
 25. **Welche CLI mit welcher Quelle** entscheidet wie bisher die Sprache: die CLI muss eine der `apis` der
     Quelle sprechen. Für die genannten Dienste hieße das nach dem Befund: Mammouth (`openai-chat`) geht mit
@@ -498,6 +501,7 @@ Variable und setzt den Wert höchstens für eine Sitzung im Speicher um. Offen b
    b) Nur Namen. CLIs, die den Wert unter eigenem Namen brauchen, gehen mit geschützten Quellen nicht.
    c) Der Hub kennt gar keinen Schlüssel; du trägst ihn in der CLI selbst ein. Dann schreibt die CLI ihn in
    ihre Einstellungen, und sie kann ihn auch in einer Abo-Sitzung benutzen.
+   **Ergänzt am 2026-12-12 durch Vertrag 0009:** a) bleibt; dazu kommt der Schlüsselspeicher des Hubs.
 8. **V8 Anzeige:** zwei Varianten der Ansicht „CLIs" zum Ansehen (1280 Pixel und die kleinste
    Fenstergröße von 940 Pixel, Kontrast geprüft) folgen nach der Abnahme dieses Vertrags, vor dem Bau der Ansicht.
    **Entschieden am 2026-12-12: Variante A, „Liste und Seite".** Links die CLIs in den Gruppen

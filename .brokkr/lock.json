@@ -86,6 +86,7 @@
     "docs/adr/0005-mcp-und-skills.md": "sha256:3ba07fb256cb06e5615ce7512dad2ff4a3cee2883f8a5606e75fc50fc390b730",
     "docs/adr/0006-status-signale.md": "sha256:cdb1e7f6e07b018869956a330e0ff5ec6168c2c664d401e5536cce11d6a6dc76",
     "docs/adr/0007-hausregeln-gestaffelt.md": "sha256:8e9102180bdca8244db063eafb77c33faab6e9732a868825420b3d5e39193e1d",
+    "docs/adr/0008-schluessel-der-quellen-im-hub.md": "sha256:423dc9ef97ba9e102015f71807ff427a2a52f04a8ee4fb7aa79a34c49449d840",
     "docs/adr/README.md": "sha256:d154eb8cbc2d84493abd92a69bdd84cca7697a2ac10e74a7443485f53696b1d9",
     "docs/blueprints/README.md": "sha256:9cbbe9335f4ac3feccc9b0a1a961f90ee1b8fa1f6b891d641664109a9892429c",
     "docs/contracts/0000-vorlage.md": "sha256:8e98b2f97e66967f3dcb23620ed84201b305e8798f190d4cdfc81ac785e3842e",
@@ -97,11 +98,13 @@
     "docs/contracts/0006-abgleich.md": "sha256:fb81b31ff39fceb8d196e36af6359186fd534970591c00fae266920a4ee91a88",
     "docs/contracts/0007-gates.md": "sha256:007cf421f92b0b2de666e54da232c00cad946d7b48b892730dde10e43524d83a",
     "docs/contracts/0008-cli-verzeichnis.md": "sha256:384312c016740f596f1be0dbe341f7e402cce85a32a921869efe7845de349df3",
+    "docs/contracts/0009-schluesselspeicher.md": "sha256:86a609c6a5ef42321afffbd5529dd926b1d898c1289fb13020a70659fb49c95a",
     "docs/contracts/README.md": "sha256:2b257506d747fa44e958ba78bb852eeed2ccb05a1a529c462847500bcef672e8",
     "docs/plans/0000-vorlage.md": "sha256:23ec61b443327f2539876a15d89c30d133f517013119d534944190b9df4d4a47",
     "docs/plans/0001-aufbau.md": "sha256:d349c6a17acf416ac635fb886abd206c3e28ce3e490c3a5eea90ec540a624c58",
     "docs/plans/0002-schaltpult.md": "sha256:62c70c6472a34a4d1e491ab1ad453ad2686bdc5f860fc8b7f3d7f8cfe162434e",
     "docs/plans/0003-cli-verzeichnis.md": "sha256:fece16944a1d1e9a269edc1fa86244edb40dbaed6528d13f9182507f0af1915e",
+    "docs/plans/0004-schluesselspeicher.md": "sha256:ac3eeeca7c1ed9d3d7de30e5aa464f23871ced2a2a0abdeceb7a6d3ae672d9b8",
     "docs/plans/README.md": "sha256:54c4c6e20a7a67e584a499e2eef3c68191902da53df453e69b7003a847e5954a",
     "docs/prd/README.md": "sha256:3b6ddfcf5dac51330acdc7e57ffddd5bb7d7219c82388587d414b35250189500",
     "docs/reviews/REVIEW_LOG.md": "sha256:426f3b758cbbd175da18818aff15f68d3f9050d25b9de1d6477f92d718511237",
@@ -614,6 +617,21 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "CliCatalog"
+    },
+    {
+      "id": "contract",
+      "version": "1.0.0",
+      "name": "schluesselspeicher"
+    },
+    {
+      "id": "adr",
+      "version": "1.0.0",
+      "name": "schluessel-der-quellen-im-hub"
+    },
+    {
+      "id": "plan",
+      "version": "1.0.1",
+      "name": "schluesselspeicher"
     }
   ],
   "resolvedCatalog": [

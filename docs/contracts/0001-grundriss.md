@@ -112,7 +112,9 @@ Eigener Datenordner: `%LOCALAPPDATA%\TirNaNog\` (Datenbank, Protokolle, Sitzungs
   Token-Namen nie in Protokolle. Eine Ausnahme vom „nicht anfassen", abgenommen am 2026-12-09 (Vertrag 0003,
   E2): das lokale Passwort eines CLI-eigenen Dienstes auf diesem Rechner (heute nur der Hintergrunddienst
   von OpenCode) liest der Dienst, um dessen Ereignisse zu hören – nur lesend, nur im Speicher, nie in
-  Protokoll, Datenbank oder Mitteilung.
+  Protokoll, Datenbank oder Mitteilung. Eine Ausnahme vom „nicht speichern", abgenommen am 2026-12-12
+  (Vertrag 0009, ADR 0008): den Schlüssel einer Quelle, den der Nutzer selbst einträgt, legt der Dienst
+  verschlüsselt hinter einem Passwort ab und gibt ihn nur der Sitzung, die an diese Quelle gebunden ist.
 
 ## Offene Punkte
 

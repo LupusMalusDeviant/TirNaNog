@@ -1,0 +1,288 @@
+# Vertrag 0009 – Schlüsselspeicher: die Schlüssel der Quellen im Hub
+
+Status: **Angenommen** · 2026-12-12 · V1: b), überall ein Passwort · V2 bis V6: jeweils a) ·
+Entscheidung: `docs/adr/0008-schluessel-der-quellen-im-hub.md` · Bau: `docs/plans/0004-schluesselspeicher.md`
+
+## Zweck
+
+Eine Quelle im Netz (Vertrag 0008, Teil C) braucht einen Schlüssel. Heute setzt der Nutzer ihn als
+Umgebungsvariable des Systems, nennt dem Hub nur ihren Namen und startet den Dienst neu, damit der sie
+sieht (Vertrag 0008, Regel 23). Der Nutzer will das im Hub erledigen: den Schlüssel einmal eintragen, und
+der Hub gibt ihn den Sitzungen, die ihn brauchen.
+
+Dieser Vertrag legt fest, wo der Schlüssel liegt, wer ihn schreibt, wer ihn liest und wohin er nie gelangt.
+Aufrufer sind Oberfläche und Befehlszeile; gelesen wird nur vom Dienst.
+
+**Vorgabe des Nutzers:** der Speicher hängt an keinem Betriebssystem. Er arbeitet unter Windows, Linux und
+macOS gleich.
+
+**Nicht Teil dieses Vertrags:** die Anmeldung der CLIs selbst (sie bleibt in der CLI, der Hub liest keine
+Anmeldedatei), Zertifikate für entfernte Rechner und Sitzungen zwischen CLIs (eigene Verträge).
+
+## Was sich an abgenommenen Regeln ändert
+
+| Wo | Heute | Mit diesem Vertrag |
+|---|---|---|
+| Vertrag 0001, „Geheimnisse" | „der Hub speichert keine Zugangsdaten" | Ausnahme: den Schlüssel einer Quelle, den der Nutzer selbst einträgt, verschlüsselt nach Regel 1 |
+| Vertrag 0004, „Keine Zugangsdaten in Profilen oder Quellen" | gilt für beide | gilt weiter für Profile; eine Quelle der Art `compatible` kann einen gespeicherten Schlüssel haben |
+| Vertrag 0008, Regel 23 und V7 | der Hub kennt nur den Namen einer Variable | die Variable bleibt als zweiter Weg (V3); ein gespeicherter Schlüssel geht vor |
+
+**Unverändert:** der Abo-Schutz (Vertrag 0004, Regel 21; Vertrag 0008, Regel 5) – eine Sitzung ohne Quelle
+bekommt keinen Schlüssel, und die Schlüsselvariablen fallen aus ihrer Umgebung. Der Hub ruft weiterhin
+keinen Anbieter und kein Modell auf; er benutzt den Schlüssel selbst nie.
+
+## Regeln
+
+1. **Ablage** (V1 b).
+   - **Der Speicher.** Die Schlüssel liegen verschlüsselt im Datenordner des Hubs, in der Ablage des
+     Dienstes (Tabelle `source_keys`: Kennung der Quelle, verschlüsselter Wert, Zeitpunkt). Verschlüsselt
+     wird mit AES-256-GCM unter einem zufälligen Hauptschlüssel, den der Dienst beim Anlegen des Speichers
+     erzeugt. Die Kennung der Quelle geht als Zusatzwert in die Verschlüsselung ein: ein Wert, der unter
+     Quelle A abgelegt ist, lässt sich unter Quelle B nicht lesen, und ein veränderter Wert gar nicht.
+   - **Das Schloss.** Der Hauptschlüssel liegt nie offen in der Ablage, sondern verpackt unter einem
+     Passwort, das nur der Nutzer kennt: daraus entsteht ein Schlüssel über PBKDF2 mit HMAC-SHA-256,
+     mindestens 600 000 Runden und einem zufälligen Salz je Speicher. Das Passwort selbst speichert der Hub
+     nicht, auch nicht verkürzt.
+   - **Auf jedem System gleich.** Der Hub benutzt dafür nur die Verfahren der Laufzeit, nichts vom
+     Betriebssystem: kein Datenschutz von Windows, kein Schlüsselbund, kein Schlüsselring. Eigene
+     Kryptografie hat er nicht.
+2. **Auf und zu.** Nach jedem Start des Dienstes ist der Speicher zu. Der Nutzer schließt ihn mit dem
+   Passwort auf; dann bleibt er offen, bis der Dienst endet oder der Nutzer ihn zuschließt. Von selbst
+   schließt er sich nicht.
+3. **Schreiben ja, lesen nein.** Es gibt eine Methode, die einen Schlüssel setzt, und eine, die ihn löscht.
+   Keine Methode, kein Befehl und keine Ansicht gibt ihn zurück – auch nicht teilweise, auch nicht seine
+   Länge.
+4. **Wer liest.** Nur der Dienst, nur beim Start einer Sitzung, nur den Schlüssel der Quelle, an die das
+   Profil dieser Sitzung gebunden ist.
+5. **Wo der Wert steht.** In der Ablage (verschlüsselt), im Speicher des Dienstes während des Starts und in
+   der Umgebung des gestarteten Prozesses. Sonst nirgends: nicht in einer anderen Tabelle, in keinem
+   Protokoll, keiner Mitteilung, keiner Antwort mit `--json`, keiner Aufzeichnung, keiner Startdatei, auf
+   keiner Befehlszeile, in keinem Plan und in keiner Fehlermeldung. Für das Passwort gilt dasselbe, und es
+   steht auch in keiner Ablage.
+6. **Vorrang** (V3). Hat die Quelle einen gespeicherten Schlüssel, gilt er. Sonst gilt, wenn genannt, die
+   Variable aus Regel 23 wie bisher. Sonst hat die Quelle keinen Schlüssel.
+7. **Start einer Sitzung** (ersetzt für gespeicherte Schlüssel den Text von Regel 23):
+   - Braucht die CLI den Wert unter eigenem Namen (Claude Code: `ANTHROPIC_AUTH_TOKEN`; beschriebene CLIs:
+     wo `{key}` steht), entschlüsselt der Dienst und setzt diese Variable für genau diese Sitzung.
+   - Nimmt die CLI den **Namen** einer Variable (Codex: `env_key`; OpenCode: `{env:…}`), nennt der Adapter
+     ihr den festen Namen `TIRNANOG_SOURCE_KEY` (V4), und der Dienst setzt diese Variable für genau diese
+     Sitzung auf den Wert.
+   - `TIRNANOG_SOURCE_KEY` fällt aus jeder Sitzung, die nicht so gebunden ist, auch wenn der Nutzer sie
+     selbst gesetzt hätte.
+   - Ist der Speicher zu oder der Wert nicht lesbar, ist das Profil nicht startbar, mit Grund (Regel 10).
+8. **Was die Sitzung damit sieht.** Der Schlüssel steht in der Umgebung der CLI und erbt sich an alles, was
+   sie startet: Shell-Befehle, Werkzeuge, Hooks. Das ist bei der Variable aus Regel 23 heute genauso. Die
+   Oberfläche sagt es am Feld (Text unten).
+9. **Löschen.** `source.remove` löscht den Schlüssel der Quelle mit; das geht auch bei geschlossenem
+   Speicher. Ein Export des Speichers existiert nicht.
+10. **Zu, vergessen, beschädigt.**
+    - *Zu:* Quellen mit gespeichertem Schlüssel sagen „Schlüsselspeicher ist zu", ihre Profile sind nicht
+      startbar, mit diesem Grund. Einen Schlüssel speichern geht erst nach dem Aufschließen. Alles andere
+      im Hub läuft, auch Abo-Profile und Quellen ohne Schlüssel.
+    - *Passwort vergessen:* einen Weg zurück gibt es nicht; der Hub kennt kein Passwort und hat keinen
+      zweiten Schlüssel. `secrets.reset` leert den Speicher, die Schlüssel trägt der Nutzer neu ein. Sonst
+      geht nichts verloren.
+    - *Beschädigt:* ein einzelner Wert, der sich nicht lesen lässt, zeigt an seiner Quelle „Schlüssel nicht
+      lesbar – neu eintragen"; die anderen bleiben.
+11. **Der Datenordner wandert mit.** Auf einen anderen Rechner oder ein anderes System kopiert, ist der
+    Speicher dort mit demselben Passwort lesbar.
+
+## Schnittstelle
+
+### Typen
+
+`ModelSource` (Vertrag 0008) bekommt drei Felder; `keyVariable` bleibt.
+
+```jsonc
+{
+  "key": "store",                        // store | variable | none – woher der Schlüssel beim Start käme
+  "keySetAt": "2026-12-12T11:40:00Z",    // wann er zuletzt gespeichert wurde; sonst null
+  "keyProblem": null                     // ein Satz, wenn der Speicher zu oder der Wert nicht lesbar ist; sonst null
+}
+```
+
+Bei Quellen, die nicht `compatible` sind, ist `key` immer `none`.
+
+Der Stand des Speichers:
+
+```jsonc
+{
+  "state": "open",           // none (kein Passwort gesetzt) | locked | open
+  "keys": 2                  // wie viele Schlüssel gespeichert sind
+}
+```
+
+### Methoden
+
+| Methode | Parameter | Antwort | Wirkung |
+|---|---|---|---|
+| `source.setKey` | `{ "sourceId": "…", "key": "…" }` | `ModelSource` | verschlüsselt und speichert; ersetzt einen vorhandenen. Der Speicher muss offen sein |
+| `source.clearKey` | `{ "sourceId": "…" }` | `ModelSource` | löscht; geht auch bei geschlossenem Speicher |
+| `secrets.status` | – | Stand | liest nur |
+| `secrets.setPassword` | `{ "password": "…", "current"?: "…" }` | Stand | ohne Speicher: legt ihn an und lässt ihn offen. Mit Speicher: ändert das Passwort; `current` ist dann Pflicht, auch wenn er offen ist |
+| `secrets.unlock` | `{ "password": "…" }` | Stand | schließt auf, bis der Dienst endet oder `secrets.lock` kommt |
+| `secrets.lock` | – | Stand | schließt zu; laufende Sitzungen behalten, was sie haben |
+| `secrets.reset` | `{ "confirm": true }` | Stand | löscht alle gespeicherten Schlüssel und das Passwort |
+
+- `source.setKey` und `source.clearKey` nur für Quellen der Art `compatible` (Vertrag 0008, N67); sonst
+  `-32011` mit `field: "sourceId"`.
+- `key`: Leerraum an beiden Enden fällt weg (ein eingefügter Zeilenumbruch); danach 1 bis 4096 Zeichen
+  ohne Steuerzeichen, sonst `-32011` mit `field: "key"`. Die Meldung nennt den Wert nicht.
+- **Passwort:** mindestens 12 Zeichen, höchstens 256, ohne Steuerzeichen; Leerraum an den Enden zählt mit.
+  Ein falsches Passwort ergibt einen Fehler ohne weiteren Hinweis. Nach fünf Fehlversuchen wartet der
+  Dienst vor jedem weiteren, erst eine Sekunde, dann je doppelt so lang bis höchstens eine Minute; ein
+  richtiges Passwort setzt das zurück.
+- `source.setKey` ohne Speicher oder bei geschlossenem Speicher antwortet mit einem Fehler, der sagt, was
+  zuerst zu tun ist (Passwort setzen oder aufschließen).
+- `source.setKey`, `source.clearKey` und `source.remove` lösen `source.changed` aus; jede Änderung am Stand
+  des Speichers löst `secrets.changed` aus, und mit ihr `source.changed` für die betroffenen Quellen.
+  Mitteilungen tragen weder Schlüssel noch Passwort.
+- Die Parameter von `source.setKey`, `secrets.setPassword` und `secrets.unlock` schreibt der Dienst in kein
+  Protokoll.
+
+Der Steuerkanal ist wie bisher nur für den angemeldeten Benutzer zu öffnen (`CurrentUserOnly`); über ein
+Netz gehen Schlüssel und Passwort in diesem Vertrag nie.
+
+### Befehlszeile
+
+```text
+tirnanog source key <quelle>            fragt im Terminal nach dem Schlüssel, ohne ihn anzuzeigen
+tirnanog source key <quelle> --clear    löscht ihn
+tirnanog secrets                        zeigt den Stand und die Zahl der Schlüssel
+tirnanog secrets password               setzt das Passwort oder ändert es (fragt dann erst nach dem alten)
+tirnanog secrets unlock                 fragt nach dem Passwort und schließt auf
+tirnanog secrets lock                   schließt zu
+tirnanog secrets reset                  leert den Speicher nach Rückfrage
+```
+
+- Schlüssel und Passwort fragt der Befehl immer im Terminal ab, ohne sie anzuzeigen; ein neues Passwort
+  zweimal. Als Argument werden sie mit Exit 2 abgewiesen: sie stünden im Verlauf der Shell.
+- Ohne Terminal liest der Befehl eine Zeile von der Standardeingabe, etwa aus der Zwischenablage:
+  `Get-Clipboard | tirnanog source key mammouth`.
+- Ist der Speicher zu, fragt `tirnanog source key` zuerst nach dem Passwort und schließt auf.
+- `tirnanog source ls` bekommt die Spalte `SCHLÜSSEL`: `gespeichert`, `Variable <NAME>`, `Speicher zu`,
+  `nicht lesbar`, `fehlt` (die Variable ist genannt, aber nicht gesetzt) oder `-`.
+
+### Oberfläche
+
+Im Dialog einer Quelle der Art „Kompatibel" ersetzt ein Feld **„Schlüssel"** das heutige Feld für den Namen
+der Variable:
+
+- ein verdecktes Eingabefeld; einen Knopf zum Anzeigen gibt es nicht (V5);
+- darunter der Stand: „gespeichert am 12.12.2026", „aus der Variable MAMMOUTH_API_KEY", „Speicher ist zu",
+  „nicht lesbar – neu eintragen" oder „kein Schlüssel";
+- der Satz „Der Schlüssel liegt verschlüsselt im Datenordner. Eine Sitzung über diese Quelle bekommt ihn;
+  die CLI und was sie startet, können ihn lesen.";
+- „Schlüssel entfernen", wenn einer gespeichert ist;
+- eingeklappt „Stattdessen aus einer Umgebungsvariable" mit dem bisherigen Feld (V3).
+
+Das Feld wird beim Öffnen des Dialogs nie vorbelegt. Die Karte der Quelle in „Quellen" zeigt denselben
+Stand in einer Zeile.
+
+Der Speicher an der Oberfläche:
+
+- **Erstes Mal:** wer einen Schlüssel speichern will und noch kein Passwort hat, bekommt den Dialog
+  „Passwort für den Schlüsselspeicher" – zwei verdeckte Felder und der Satz „Dieses Passwort kann niemand
+  zurückholen. Ist es weg, trägst du die Schlüssel neu ein."
+- **Zu:** über der Liste in „Quellen" steht „Der Schlüsselspeicher ist zu" mit „Aufschließen …". Derselbe
+  Dialog erscheint, wenn man ein Profil startet, das am geschlossenen Speicher hängt; nach dem
+  Aufschließen startet es.
+- **Offen:** in „Quellen" eine Zeile „Schlüsselspeicher offen" mit „Zuschließen" und „Passwort ändern …".
+
+Aufbau und Farben wie die übrigen Dialoge (Richtung A, Farben nur in `Theme.xaml`).
+
+## Was der Speicher schützt und was nicht
+
+| Gegen | Geschützt? |
+|---|---|
+| andere Benutzer dieses Rechners | ja |
+| eine gestohlene Platte, eine Sicherung oder Kopie des Datenordners | ja, solange das Passwort nicht bekannt und nicht zu erraten ist |
+| eine CLI in einem Abo-Profil oder an einer anderen Quelle | ja – sie bekommt den Schlüssel nicht |
+| Protokolle, Bildschirmfotos, die Oberfläche | ja – Schlüssel und Passwort werden nie angezeigt oder geschrieben |
+| ein Programm unter deiner Anmeldung, solange der Speicher zu ist | ja |
+| ein Programm unter deiner Anmeldung, wenn der Speicher offen ist | **nein** – es kann den Speicher des Dienstes oder die Umgebung einer laufenden Sitzung lesen |
+| die CLI einer gebundenen Sitzung und was sie startet | **nein** – sie braucht ihn und kann ihn lesen (Regel 8) |
+| ein Programm, das deine Tasten mitliest | **nein** – es sieht das Passwort bei der Eingabe |
+
+Der Preis: nach jedem Start des Dienstes – Neustart des Rechners, neue Fassung, Absturz – schließt du
+einmal auf. Auf einem Server, der unbeaufsichtigt neu startet, starten Profile an geschützten Quellen erst
+danach.
+
+## Fehler und Grenzen
+
+- **Ein Schlüssel je Quelle**, höchstens 4096 Zeichen. Mehrere Schlüssel, Ablaufdaten und ein Wechsel nach
+  Plan gibt es nicht; ein neuer Wert ersetzt den alten.
+- **Ein Speicher, ein Passwort** je Datenordner.
+- **Werte im Speicher des Dienstes.** Solange der Speicher offen ist, hält der Dienst den Hauptschlüssel;
+  ein Schlüssel steht dort als Text, solange ein Start läuft, das Passwort, solange es geprüft wird. Ein
+  gezieltes Überschreiben kann die Laufzeit nicht zusagen; der Dienst hält nichts länger als nötig.
+- **Systeme ohne die Verfahren.** Fehlt dem System AES-GCM (unter Linux: eine zu alte oder fehlende
+  OpenSSL-Bibliothek), gibt es dort keinen Speicher; die Methoden antworten mit dem Grund, und die Variable
+  aus Regel 23 bleibt der Weg.
+- **Tests und Probedienste** schreiben nie in den wirklichen Datenordner (verlegt über `TIRNANOG_DATA`).
+  Testwerte sind erfunden und sehen nicht wie ein Schlüssel eines Anbieters aus. Einen wirklichen Schlüssel
+  und das wirkliche Passwort gibt nur der Nutzer ein, nie Claude.
+- **Was der Hub weiterhin nicht tut:** die Anmeldung einer CLI speichern oder lesen, einen Schlüssel prüfen
+  (dafür müsste er den Anbieter fragen), Schlüssel zwischen Rechnern abgleichen.
+
+## Module
+
+| Modul | Was dazukommt |
+|---|---|
+| `TirNaNog.Core` | Form von Schlüssel und Passwort, Herkunft (`store`, `variable`, `none`), Stand des Speichers, die Wartezeit nach Fehlversuchen, der feste Name aus Regel 7 – ohne Ein- und Ausgabe |
+| `TirNaNog.Dienst` | der Speicher (AES-GCM und PBKDF2 der Laufzeit, verträglich mit Native AOT, auf allen Systemen gleich), `source.setKey`, `source.clearKey`, die Methoden `secrets.*`, das Lesen beim Start |
+| `TirNaNog.Adapters` | Codex und OpenCode nennen bei einem gespeicherten Schlüssel den festen Namen; den Wert sieht weiterhin kein Adapter (Vertrag 0008, N62) |
+| `TirNaNog.Protocol` | die Methoden, die drei Felder der Quelle und der Stand des Speichers |
+| `TirNaNog` | `source key`, die Spalte in `source ls`, `secrets` |
+| `TirNaNog.App` | das Feld im Dialog, der Stand auf der Karte, die Dialoge für Passwort und Aufschließen |
+
+## Wie geprüft wird
+
+Alles außer dem Fenster läuft auch in der CI unter Linux.
+
+- Regeln ohne Ein- und Ausgabe: Form von Schlüssel und Passwort, Vorrang, Herkunft, Wartezeit.
+- Speicher: hin und zurück; ein Wert der Quelle A lässt sich unter B nicht lesen; ein veränderter Wert
+  ergibt „nicht lesbar"; falsches Passwort; Wartezeit nach Fehlversuchen (mit gestellter Uhr); Passwort
+  ändern; Leeren; ein Datenordner, der kopiert wurde, öffnet sich mit demselben Passwort.
+- Zu ist zu: nach dem Start des Dienstes ist kein Profil an einer geschützten Quelle startbar, nach
+  `secrets.unlock` sind es alle; Abo-Profile starten immer.
+- Am ganzen Dienst mit erfundenen Werten: Schlüssel und Passwort stehen in keiner Antwort, keiner
+  Mitteilung, keiner Datei des Datenordners im Klartext und in keinem Protokoll; eine Sitzung an der Quelle
+  hat den Schlüssel in der Umgebung, eine Sitzung ohne Quelle und eine an einer anderen Quelle nicht;
+  `source.remove` löscht ihn.
+- Befehlszeile: Schlüssel und Passwort als Argument werden abgewiesen; von der Standardeingabe werden sie
+  genommen.
+- Fenster gegen einen Probedienst: die Felder sind nach dem Speichern leer, der Stand stimmt, ein Profil am
+  geschlossenen Speicher fragt nach dem Passwort und startet danach.
+- **Nur der Nutzer kann prüfen:** eine wirkliche Sitzung über Mammouth oder Open WebUI mit gespeichertem
+  Schlüssel (das ist Schritt 15 aus Plan 0003, dann ohne Umgebungsvariable).
+
+## Entscheidungen
+
+1. **V1 Welches Schloss hat der Speicher? – entschieden am 2026-12-12: b).**
+   a) Das Schloss des Systems, wo es eines gibt, sonst ein Passwort. Verworfen.
+   **b) Überall ein Passwort.** Auf jedem System dasselbe Verhalten und der stärkere Schutz; dafür schließt
+   der Nutzer nach jedem Start des Dienstes auf.
+   c) Überall eine Schlüsseldatei mit Dateirechten. Verworfen.
+
+**V2 bis V6 – entschieden am 2026-12-12: jeweils a).**
+
+2. **V2 Was kommt hinein?**
+   a) Nur die Schlüssel der Quellen.
+   b) Zusätzlich frei benannte Geheimnisse, die ein Profil in seine Umgebung setzen darf (etwa ein Token für
+   ein Werkzeug). Die Schlüsselvariablen des Abo-Schutzes und die einer CLI blieben auch dann gesperrt.
+   Das öffnet Vertrag 0004 an einer zweiten Stelle und bekäme einen eigenen Nachtrag.
+3. **V3 Bleibt der Weg über die Umgebungsvariable?**
+   a) Ja, als zweiter Weg; ein gespeicherter Schlüssel geht vor. Wer den Speicher nicht aufschließen will
+   oder kann – etwa ein Server, der unbeaufsichtigt startet –, hat damit weiter einen Weg.
+   b) Nein; vorhandene Quellen mit Variable zeigen „Schlüssel fehlt", bis der Schlüssel eingetragen ist.
+4. **V4 Unter welchem Namen bekommen Codex und OpenCode den Schlüssel?**
+   a) Fest `TIRNANOG_SOURCE_KEY`.
+   b) Unter einem Namen, den der Nutzer je Quelle wählt.
+5. **V5 Lässt sich ein gespeicherter Schlüssel wieder anzeigen?**
+   a) Nein. Wer ihn braucht, holt ihn beim Anbieter.
+   b) Ja, nach erneuter Eingabe des Passworts.
+6. **V6 Die Entscheidung festhalten:**
+   a) Mit der Abnahme entsteht ein ADR „Schlüssel der Quellen im Hub", der die Ausnahme vom Grundsatz
+   begründet, und die drei Stellen aus der Tabelle oben bekommen einen Verweis.
+   b) Nur dieser Vertrag.

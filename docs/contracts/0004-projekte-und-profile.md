@@ -36,7 +36,8 @@ Aufgerufen wird das von der Oberfläche und der Befehlszeile über das Dienst-Pr
   benutzt: es trägt sich in die Konfiguration der CLI ein.
 - Kein Git über Worktrees hinaus: kein Commit, kein Push, kein Zusammenführen, kein Löschen von Zweigen.
 - Keine Quellen auf anderen Rechnern (Vertrag 0001: kein Zugriff über das Netz in Meilenstein 1).
-- Keine Zugangsdaten in Profilen oder Quellen.
+- Keine Zugangsdaten in Profilen oder Quellen. (Seit Vertrag 0009, abgenommen am 2026-12-12: gilt weiter
+  für Profile; eine Quelle der Art `compatible` kann einen gespeicherten Schlüssel haben.)
 
 ## Schnittstelle
 
