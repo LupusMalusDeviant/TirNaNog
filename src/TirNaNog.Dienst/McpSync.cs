@@ -199,8 +199,15 @@ public sealed class McpSync
                 throw Invalid("harnessId", binding.RemoveByHand(target.Name) ?? $"{name} hat keinen Befehl zum Entfernen.");
             }
 
+            // Der Vergleich der Adressen streicht Benutzerangabe, Abfrage und Fragment (er ist für gelesene
+            // Adressen gemacht). Was die Rückfrage gezeigt hat, stammt aus einem festgelegten Eintrag und trägt
+            // nichts davon (Regel 15); eine Adresse, die es doch trägt, ist nicht die gezeigte.
             var confirmed = shownName is not null || shownUrl is not null;
-            if (confirmed && (shownName != target.Name || shownUrl is null || !McpRules.SameAddress(shownUrl, target.Url)))
+            if (confirmed
+                && (shownName != target.Name
+                    || shownUrl is null
+                    || McpRules.Problem(new McpTarget(shownName, shownUrl)) is not null
+                    || !McpRules.SameAddress(shownUrl, target.Url)))
             {
                 throw Stale(
                     $"Der Eintrag ist nicht mehr der gezeigte: festgelegt ist jetzt „{target.Name}“ mit der Adresse {target.Url}. "

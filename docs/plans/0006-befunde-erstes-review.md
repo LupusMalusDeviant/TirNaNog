@@ -71,8 +71,13 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
    jetzt die gezeigte Befehlszeile, `mcp.remove` den gezeigten Eintrag; der Dienst führt nur aus, was dazu
    passt, und antwortet sonst mit `-32013`. Ohne gezeigten Eintrag entfernt er nichts. Regeln, Probe und
    Tests stehen in den Nachträgen N30 bis N33 vom 2026-12-12 in Vertrag 0006.
+   *Aus dem Review dieses Schrittes (2026-12-12), auf Entscheidung des Nutzers vor dem Push behoben:*
+   `mcp.remove` nahm eine Adresse mit angehängter Abfrage, Fragment oder Benutzerangabe als die gezeigte;
+   sie muss jetzt selbst eine festlegbare Adresse sein. Und der Umstieg war falsch beschrieben: die neue
+   Befehlszeile kann einen Dienst des alten Baus nicht beenden, das muss die alte vor dem Tausch tun.
    Offen für den Nutzer: die Protokollfassung steigt damit auf 2 (N33) – ein noch laufender Dienst des
-   alten Baus muss einmal beendet werden; ob das so gewollt ist, gehört zur Abnahme der Nachträge.
+   alten Baus muss vor dem Tausch der Dateien beendet werden; ob das so gewollt ist, gehört zur Abnahme
+   der Nachträge.
 4. [Claude-prüfbar] **Befund 8 – Quelle und Schlüssel werden nicht in einem Zug gelöscht** (mittel).
    `src/TirNaNog.Dienst/SourceManager.cs`, `src/TirNaNog.Dienst/SecretManager.cs`. Ein Abbruch dazwischen
    ließe einen Schlüssel ohne Quelle zurück; eine spätere Quelle mit derselben Kennung bekäme ihn.

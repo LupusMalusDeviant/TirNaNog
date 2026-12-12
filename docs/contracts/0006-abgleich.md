@@ -578,7 +578,10 @@ Was jetzt gilt:
 - **N31 – `mcp.remove` nennt den gezeigten Eintrag.** Parameter: `{ harnessId, name?, url? }`, Name und
   Adresse aus `target` des gezeigten Berichts. Mit beiden: sie müssen der festgelegte Eintrag sein (der
   Name genau, die Adresse nach dem Vergleich aus Regel 17: Groß und klein im Rechnernamen und ein
-  Schrägstrich am Ende zählen nicht), sonst `-32013`, bevor eine CLI gefragt wird. Nur eins von beiden:
+  Schrägstrich am Ende zählen nicht), sonst `-32013`, bevor eine CLI gefragt wird. Die genannte Adresse
+  muss selbst eine sein, die sich festlegen ließe (Regel 15): mit Benutzerangabe, Abfrage oder Fragment
+  ist sie nicht die gezeigte, auch wenn der Rest stimmt (Befund aus dem Review dieses Schrittes – der
+  Vergleich aus Regel 17 streicht diese Teile). Nur eins von beiden:
   `-32013`. **Ohne beide entfernt der Dienst nichts:** er sagt wie bisher, warum nichts zu entfernen ist
   (N22: `absent` – nichts zu tun, `differs` und `unknown` – `-32014`, kein Befehl der CLI – die Datei), und
   steht der Eintrag doch da, antwortet er mit `-32013` („Entfernt wird er erst nach der Rückfrage").
@@ -590,9 +593,11 @@ Was jetzt gilt:
 - **N33 – `protocol` ist `2`.** Beide Methoden verlangen jetzt, was ein Client der Fassung 1 nicht schickt,
   und ein Dienst der Fassung 1 nähme die Freigabe eines neuen Clients ohne die Bindung an. Deshalb steigt
   die Fassung (Vertrag 0002, „Fassung"): alt und neu finden nicht zueinander, sondern melden `-32001` mit
-  beiden Fassungen. Nach einem neuen Bau muss ein noch laufender Dienst einmal beendet werden
-  (`tirnanog serve --stop`). Das ist die erste Änderung an einer bestehenden Methode; Vertrag 0002 hatte
-  bisher nur Ergänzungen.
+  beiden Fassungen. Ein noch laufender Dienst des alten Baus muss beendet werden, **bevor** die Dateien
+  getauscht werden, mit der bisherigen Befehlszeile (`tirnanog serve --stop`): auch das Beenden braucht
+  die Anmeldung, und die neue Befehlszeile bekommt sie vom alten Dienst nicht (Befund aus dem Review
+  dieses Schrittes). Läuft er nach dem Tausch noch, bleibt das Beenden seines Prozesses. Das ist die erste
+  Änderung an einer bestehenden Methode; Vertrag 0002 hatte bisher nur Ergänzungen.
 - `-32013` heißt damit auch beim MCP-Abgleich: was die Freigabe nennt, ist nicht mehr das, was der Dienst
   jetzt täte; nichts wurde ausgeführt.
 
@@ -635,3 +640,8 @@ Nachweis:
   Aufruf im Dienst); Claude Code, OpenCode und AGY an der echten CLI (ihre Zeilen entstehen an derselben
   Stelle, belegt nur in den Tests mit nachgestellten CLIs); eine Oberfläche des alten Baus gegen einen
   Dienst des neuen und umgekehrt (belegt ist die Abweisung eines rohen Clients mit Fassung 1).
+- Aus dem Review dieses Schrittes: `mcp.remove` mit der Adresse des Eintrags und angehängter Abfrage,
+  angehängtem Fragment oder Benutzerangabe entfernte den Eintrag (drei Testzeilen, am Stand vor der
+  Korrektur rot); jetzt `-32013`, kein Befehl. Umstieg, am Probedienst des alten Baus (`dist\`, Fassung 1)
+  mit der neuen Befehlszeile: `ls`, `serve --stop` und `serve` melden „Protokollfassung passt nicht",
+  Exitcode 1, der Dienst läuft weiter; die alte Befehlszeile beendet ihn.

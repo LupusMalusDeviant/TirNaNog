@@ -724,6 +724,9 @@ public sealed class McpSyncTests
     [InlineData("mcpmcp", null)]
     [InlineData(null, Url)]
     [InlineData("mcpmcp", Elsewhere)]
+    [InlineData("mcpmcp", Url + "?tenant=other")]
+    [InlineData("mcpmcp", Url + "#teil")]
+    [InlineData("mcpmcp", "https://nutzer@gateway.example/mcp")]
     public async Task Removing_needs_name_and_address_of_the_entry_shown(string? name, string? url)
     {
         var (machine, hub, client) = await OpenAsync(Plain);
