@@ -36,18 +36,27 @@ public static class AdapterCatalog
         adapter is not DescribedAdapter || info.Installed;
 
     /// <summary>
-    /// Je Adapter ein Profil: die eingebauten CLIs über ihr Abo, die Shell lokal, eine beschriebene CLI über
-    /// ihre eigene Anmeldung (Vertrag 0008, Regel 6).
+    /// true: die CLI gehört zu keinem Anbieter mit Abo und läuft ohne Quelle über ihre eigene Anmeldung –
+    /// jede beschriebene CLI (Vertrag 0008, Regel 6) und OpenCode, an das der Nutzer selbst Anbieter anbindet
+    /// (Vertrag 0004, N44). Claude Code, Codex und AGY gehören fest zu einem Anbieter.
+    /// </summary>
+    public static bool OwnLogin(IHarnessAdapter adapter) => adapter is DescribedAdapter or OpenCodeAdapter;
+
+    /// <summary>
+    /// Je Adapter ein Profil: Claude Code, Codex und AGY über ihr Abo, die Shell lokal, OpenCode und jede
+    /// beschriebene CLI über ihre eigene Anmeldung. Die Kennung des OpenCode-Profils bleibt
+    /// <c>opencode-abo</c>, damit gespeicherte Sitzungen und Befehle weiter gelten (Vertrag 0004, N44).
     /// </summary>
     public static Profile ProfileFor(IHarnessAdapter adapter, HarnessInfo info)
     {
         var local = adapter.Id == GenericId;
         var described = adapter is DescribedAdapter;
+        var ownLogin = OwnLogin(adapter);
         return new Profile(
             Id: local ? "generic-shell" : adapter.Id + (described ? "-eigen" : "-abo"),
-            Name: local ? adapter.Name : adapter.Name + (described ? " (eigene Anmeldung)" : " (Abo)"),
+            Name: local ? adapter.Name : adapter.Name + (ownLogin ? " (eigene Anmeldung)" : " (Abo)"),
             HarnessId: adapter.Id,
-            Billing: ProfileRules.BillingOf(local, hasSource: false, remoteModel: false, described),
+            Billing: ProfileRules.BillingOf(local, hasSource: false, remoteModel: false, ownLogin),
             Startable: info.Installed,
             Reason: info.Installed ? null : Missing(adapter, info))
         {

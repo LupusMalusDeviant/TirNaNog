@@ -393,7 +393,7 @@ public sealed class ProfileManager
             id,
             name,
             adapter.Id,
-            ProfileRules.BillingOf(adapter.Id == AdapterCatalog.GenericId, source is not null, remote, described),
+            ProfileRules.BillingOf(adapter.Id == AdapterCatalog.GenericId, source is not null, remote, AdapterCatalog.OwnLogin(adapter)),
             Startable: false,
             Reason: null)
         {
@@ -426,7 +426,7 @@ public sealed class ProfileManager
         }
 
         var shell = adapter.Id == AdapterCatalog.GenericId;
-        var described = adapter is DescribedAdapter;
+        var ownLogin = AdapterCatalog.OwnLogin(adapter);
         var missing = info.Installed ? null : AdapterCatalog.Missing(adapter, info);
         if (info.Disabled)
         {
@@ -441,7 +441,7 @@ public sealed class ProfileManager
                 : missing;
             return stored with
             {
-                Billing = ProfileRules.BillingOf(shell, hasSource: false, remoteModel: false, described),
+                Billing = ProfileRules.BillingOf(shell, hasSource: false, remoteModel: false, ownLogin),
                 Startable = reason is null,
                 Reason = reason,
             };
@@ -458,7 +458,7 @@ public sealed class ProfileManager
         var network = source.Scope == SourceScopes.Network;
         var model = source.Models.FirstOrDefault(m => m.Name == stored.Model);
         var remote = network || (model?.Remote ?? stored.Billing == Billing.Remote);
-        var billing = ProfileRules.BillingOf(shell, hasSource: true, remote, described);
+        var billing = ProfileRules.BillingOf(shell, hasSource: true, remote, ownLogin);
         var bound = Info(source);
 
         // Wo der Hub keine Liste hat, gilt der getippte Name (Vertrag 0008, Regel 21): im Netz immer, auf

@@ -197,6 +197,21 @@ public sealed class CliBoardTests
         chips[^1].Key.ShouldBe("Abo");
     }
 
+    [Theory]
+    [InlineData("claude", "Abo")]
+    [InlineData("codex", "Abo")]
+    [InlineData("agy", "Abo")]
+    [InlineData("opencode", "eigene Anmeldung")]
+    public void Only_a_cli_of_a_provider_carries_the_subscription(string id, string chip)
+    {
+        // Vertrag 0008, N92: OpenCode ist eingebaut, gehört aber zu keinem Anbieter mit Abo.
+        var chips = CliText.Chips(Cli(id: id));
+
+        chips[0].Text.ShouldBe("eingebaut");
+        chips[^1].Text.ShouldBe(chip);
+        chips.Count(c => c.Key == "Abo").ShouldBe(chip == "Abo" ? 1 : 0);
+    }
+
     [Fact]
     public void A_known_update_and_a_current_version_are_marked_in_their_colours()
     {

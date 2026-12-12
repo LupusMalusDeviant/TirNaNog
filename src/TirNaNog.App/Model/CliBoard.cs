@@ -262,7 +262,7 @@ public static class CliText
             chips.Add(new CliChip($"Weg: {Way(harness.Way)}"));
         }
 
-        chips.Add(harness.Origin == HarnessOrigin.BuiltIn ? new CliChip("Abo", "Abo") : new CliChip("eigene Anmeldung", "Netz"));
+        chips.Add(ProfileText.OwnLogin(harness) ? new CliChip("eigene Anmeldung", "Netz") : new CliChip("Abo", "Abo"));
         return chips;
     }
 

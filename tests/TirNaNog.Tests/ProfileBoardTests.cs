@@ -123,6 +123,7 @@ public sealed class ProfileBoardTests
             traits.Api.ShouldBe(adapter.SourceApi, adapter.Id);
             traits.ModelSwitch.ShouldBe(adapter.ModelArguments("x") is not null, adapter.Id);
             traits.Shell.ShouldBe(adapter.Id == AdapterCatalog.GenericId, adapter.Id);
+            traits.OwnLogin.ShouldBe(AdapterCatalog.OwnLogin(adapter), adapter.Id);
         }
 
         ProfileText.Traits("neu-im-dienst").ShouldBe(new CliTraits("neu-im-dienst", null, false, false));
@@ -454,6 +455,11 @@ public sealed class ProfileBoardTests
     public void The_dialog_says_what_the_profile_would_run_on_before_it_exists()
     {
         ProfileText.Preview(Draft(sourceId: null, model: null), null).ShouldStartWith("Läuft über dein Abo");
+        ProfileText.Preview(Draft(harnessId: "codex", sourceId: null, model: null), null).ShouldStartWith("Läuft über dein Abo");
+
+        // Vertrag 0004, N44: OpenCode gehört zu keinem Anbieter; „Abo" stünde dort zu Unrecht.
+        ProfileText.Preview(Draft(harnessId: "opencode", sourceId: null, model: null), null)
+            .ShouldStartWith("Läuft über die eigene Anmeldung der CLI");
         ProfileText.Preview(Draft(harnessId: "generic", sourceId: null, model: null), null).ShouldStartWith("Läuft lokal: ein Terminal");
         ProfileText.Preview(Draft(), Ollama()).ShouldStartWith("Läuft lokal: das Modell rechnet auf diesem Rechner");
         ProfileText.Preview(Draft(model: "kimi-k3:cloud"), Ollama()).ShouldStartWith("Läuft über Ollama ins Netz");

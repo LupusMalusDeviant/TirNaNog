@@ -179,7 +179,8 @@ Aufgerufen wird das von der Oberfläche und der Befehlszeile über das Dienst-Pr
     kommen dazu.
 19. `billing` rechnet der Dienst aus und zeigt es an jeder Sitzung: ohne Quelle `subscription` (bei `generic`
     `local`), mit Quelle und Modell auf diesem Rechner `local`, mit einem Modell, das die Quelle ins Netz
-    weiterreicht (`remote: true`), `remote` (E4).
+    weiterreicht (`remote: true`), `remote` (E4). Seit N44 (2026-12-12): ohne Quelle `subscription` nur bei
+    Claude Code, Codex und AGY; OpenCode `unknown`.
 20. Ein Profil mit Quelle ist nur startbar, wenn die CLI eine der `apis` der Quelle nutzen kann, die Quelle
     `running` ist und das Modell in ihrer Liste steht. Sonst steht der Grund in `reason`.
 21. **Die Schlüsselvariablen werden bei jedem Profil aus der Umgebung der Sitzung entfernt, nicht nur bei
@@ -475,6 +476,23 @@ und stehen nur noch zum Nachlesen da. F3 ist keine Wahl und bleibt bis Schritt 2
   `CLAUDE_CODE_AUTO_MODE_MODEL` und `CLAUDE_CODE_BG_CLASSIFIER_MODEL`. Gesetzt sind sie nicht, weil ihre
   Wirkung nur aus dem Namen geraten wäre. Ob eine Sitzung mit Quelle ohne sie irgendwo ein Modell des Abos
   anfragt, zeigt erst die Abnahme in Schritt 20 (im Protokoll der Quelle und in der Sitzung nachsehen).
+
+## Nachtrag vom 2026-12-12 – OpenCode ist kein Abo (N44, zur Abnahme)
+
+Anlass: der Hinweis des Nutzers vom 2026-12-12. Claude Code gehört fest zu Anthropic, Codex zu OpenAI, AGY
+zu Google; ohne Quelle laufen sie über das Abo dort. OpenCode gehört zu keinem Anbieter: es ist eine CLI,
+an die der Nutzer selbst Anbieter anbindet, mit Abo oder mit Schlüssel. Der Hub hat es bisher trotzdem
+„Abo" genannt.
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N44 | Regel 19, `billing` | Ohne Quelle ist `billing` nur bei CLIs `subscription`, die fest zu einem Anbieter mit Abo gehören: Claude Code, Codex, AGY. OpenCode bekommt ohne Quelle `unknown`, angezeigt als „eigene Anmeldung" (Vertrag 0008, Regel 6): ob dahinter ein Abo steht oder ein Schlüssel, den OpenCode selbst gespeichert hat, sieht der Hub nicht. Mit Quelle ändert sich nichts. Das eingebaute Profil heißt „OpenCode (eigene Anmeldung)"; seine Kennung bleibt `opencode-abo`, damit gespeicherte Sitzungen und Befehle weiter gelten. Der Abo-Schutz (Regel 21) gilt unverändert für jedes Profil. Die Statuszeile des Hubs und ein Kontingent gab es bei OpenCode schon bisher nicht (Vertrag 0005). |
+
+Dazu in der Oberfläche: führt eine Quelle ein Modell, das sie ins Netz weiterreicht, sagt der Text am
+Profil, dass das Konto bei der Quelle auch ein Abo sein kann (etwa bei Ollama).
+
+Offen für den Nutzer: ob die Kennung `opencode-abo` umbenannt werden soll. Das ginge nur mit einem Alias
+für gespeicherte Sitzungen und wäre ein eigener Schritt.
 
 ## Befund zur Bindung je CLI – abgenommen am 2026-12-09
 

@@ -476,9 +476,9 @@ public sealed class HarnessDescriptionTests
     [Fact]
     public void A_described_cli_without_a_source_runs_over_its_own_login()
     {
-        ProfileRules.BillingOf(shell: false, hasSource: false, remoteModel: false, described: true).ShouldBe(Billing.Unknown);
-        ProfileRules.BillingOf(shell: false, hasSource: true, remoteModel: false, described: true).ShouldBe(Billing.Local);
-        ProfileRules.BillingOf(shell: false, hasSource: true, remoteModel: true, described: true).ShouldBe(Billing.Remote);
+        ProfileRules.BillingOf(shell: false, hasSource: false, remoteModel: false, ownLogin: true).ShouldBe(Billing.Unknown);
+        ProfileRules.BillingOf(shell: false, hasSource: true, remoteModel: false, ownLogin: true).ShouldBe(Billing.Local);
+        ProfileRules.BillingOf(shell: false, hasSource: true, remoteModel: true, ownLogin: true).ShouldBe(Billing.Remote);
         ProfileRules.BillingOf(shell: false, hasSource: false, remoteModel: false).ShouldBe(Billing.Subscription);
     }
 }

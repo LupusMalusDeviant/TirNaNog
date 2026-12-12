@@ -92,6 +92,13 @@ public sealed class ProfileServiceTests
 
         profiles.Select(p => p.Id).ShouldBe(["claude-abo", "codex-abo", "opencode-abo", "agy-abo", "generic-shell", "signal-abo"]);
         profiles.ShouldAllBe(p => p.BuiltIn && p.SourceId == null && p.Model == null && p.Arguments.Count == 0);
+
+        // Vertrag 0004, N44: über ein Abo laufen nur die CLIs eines Anbieters; OpenCode über seine eigene Anmeldung.
+        profiles.Single(p => p.Id == "claude-abo").Billing.ShouldBe(Billing.Subscription);
+        profiles.Single(p => p.Id == "codex-abo").Billing.ShouldBe(Billing.Subscription);
+        profiles.Single(p => p.Id == "agy-abo").Billing.ShouldBe(Billing.Subscription);
+        profiles.Single(p => p.Id == "opencode-abo").Billing.ShouldBe(Billing.Unknown);
+        profiles.Single(p => p.Id == "opencode-abo").Name.ShouldBe("OpenCode (eigene Anmeldung)");
         var update = await FailsAsync(() => client.UpdateProfileAsync(new ProfileUpdateParams("claude-abo", Name: "Meins"), Cancel));
         var remove = await FailsAsync(() => client.RemoveProfileAsync("claude-abo", Cancel));
         update.Code.ShouldBe(ErrorCodes.ProfileInvalid);

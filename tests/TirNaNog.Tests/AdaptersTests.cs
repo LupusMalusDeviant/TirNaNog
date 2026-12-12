@@ -296,4 +296,44 @@ public sealed class AdaptersTests
         missing.Reason!.ShouldContain("Codex");
         AdapterCatalog.ProfileFor(shell, shell.Detect()).Id.ShouldBe("generic-shell");
     }
+
+    [Theory]
+    [InlineData("claude", "Claude Code (Abo)")]
+    [InlineData("codex", "Codex (Abo)")]
+    [InlineData("agy", "AGY (Abo)")]
+    public void A_cli_that_belongs_to_a_provider_runs_over_the_subscription_there(string id, string name)
+    {
+        // Vertrag 0004, N44: „Abo" heißen nur die CLIs, die fest zu einem Anbieter gehören.
+        var adapter = Adapter(new FakeHost(), id);
+
+        AdapterCatalog.OwnLogin(adapter).ShouldBeFalse();
+        var profile = AdapterCatalog.ProfileFor(adapter, adapter.Detect());
+        profile.Billing.ShouldBe(Billing.Subscription);
+        profile.Name.ShouldBe(name);
+        profile.Id.ShouldBe(id + "-abo");
+    }
+
+    [Fact]
+    public void OpenCode_belongs_to_no_provider_and_runs_over_its_own_login()
+    {
+        // Vertrag 0004, N44: an OpenCode bindet der Nutzer selbst Anbieter an, mit Abo oder mit Schlüssel.
+        var opencode = Adapter(new FakeHost(), "opencode");
+
+        AdapterCatalog.OwnLogin(opencode).ShouldBeTrue();
+        var profile = AdapterCatalog.ProfileFor(opencode, opencode.Detect());
+        profile.Billing.ShouldBe(Billing.Unknown);
+        profile.Name.ShouldBe("OpenCode (eigene Anmeldung)");
+
+        // Die Kennung bleibt, damit gespeicherte Sitzungen und Befehle weiter gelten.
+        profile.Id.ShouldBe("opencode-abo");
+    }
+
+    [Fact]
+    public void The_shell_runs_locally_and_over_no_login()
+    {
+        var shell = Adapter(new FakeHost(), "generic");
+
+        AdapterCatalog.OwnLogin(shell).ShouldBeFalse();
+        AdapterCatalog.ProfileFor(shell, shell.Detect()).Billing.ShouldBe(Billing.Local);
+    }
 }

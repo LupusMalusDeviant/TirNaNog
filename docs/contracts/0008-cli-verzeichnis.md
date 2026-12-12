@@ -160,6 +160,8 @@ Regeln:
 6. **Abrechnung.** Ein Profil einer beschriebenen CLI ohne Quelle bekommt `billing: "unknown"`, angezeigt
    als „eigene Anmeldung". Der Hub kann nicht sehen, ob die CLI ein Abo benutzt oder einen Schlüssel, den
    sie selbst gespeichert hat. `subscription` heißen nur die vier eingebauten, deren Anmeldung belegt ist.
+   Seit N92 (2026-12-12): nur drei davon – Claude Code, Codex, AGY. OpenCode gehört zu keinem Anbieter und
+   bekommt ohne Quelle ebenfalls `unknown`.
 7. **Fassung.** `Detect` sucht `program` und führt, wenn es da ist, `program` mit `version.arguments` aus;
    aus der Ausgabe gilt die erste Folge der Form `Zahl.Zahl[.Zahl]`. Eine geprüfte Hauptfassung gibt es
    für beschriebene CLIs nicht.
@@ -1445,3 +1447,11 @@ Installation selbst war echt und galt für den ganzen Rechner.
   sind Zustand `exited` und Exitcode 0), dasselbe über die Ansicht „CLIs" am Fenster, der Weg `winget`,
   ein Aktualisieren mit wirklich neuerer Fassung, und Start und Fortsetzen von Crush im Terminal des Hubs –
   dort kommen Anmeldung und Wahl des Modells, das bleibt beim Nutzer. Die anderen fünf CLIs.
+
+## Nachtrag vom 2026-12-12 – OpenCode läuft über die eigene Anmeldung (N92, zur Abnahme)
+
+- **N92 `subscription` nur, wo die CLI fest zu einem Anbieter mit Abo gehört** (ändert Regel 6; Anlass und
+  Einzelheiten in Vertrag 0004, N44). Claude Code, Codex und AGY bleiben ohne Quelle `subscription`.
+  OpenCode bekommt ohne Quelle `unknown` wie eine beschriebene CLI, und in der Ansicht „CLIs" trägt es die
+  Marke „eigene Anmeldung" statt „Abo". Was eine beschriebene CLI sonst von einer eingebauten
+  unterscheidet (Herkunft, Verwaltung, Prüfung des Modellnamens), bleibt, wie es ist.

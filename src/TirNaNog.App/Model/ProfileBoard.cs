@@ -85,7 +85,8 @@ public sealed class ProfileBoard
 /// <param name="Api">Die Sprache, die sie zu einer Quelle spricht; null: sie lässt sich an keine binden.</param>
 /// <param name="ModelSwitch">Sie hat einen Schalter für ein Modell ohne Quelle (Vertrag 0004, N33).</param>
 /// <param name="Shell">Ein Terminal ohne CLI und ohne Modell.</param>
-public sealed record CliTraits(string Id, string? Api, bool ModelSwitch, bool Shell);
+/// <param name="OwnLogin">true: gehört zu keinem Anbieter mit Abo; ohne Quelle läuft sie über ihre eigene Anmeldung (Vertrag 0004, N44).</param>
+public sealed record CliTraits(string Id, string? Api, bool ModelSwitch, bool Shell, bool OwnLogin = false);
 
 /// <summary>Eine CLI in der Auswahl des Dialogs.</summary>
 public sealed record CliChoice(string Id, string Name, string Note)
@@ -134,7 +135,7 @@ public static class ProfileText
     [
         new("claude", SourceApis.Anthropic, ModelSwitch: true, Shell: false),
         new("codex", SourceApis.OpenAiResponses, ModelSwitch: true, Shell: false),
-        new("opencode", SourceApis.OpenAiChat, ModelSwitch: false, Shell: false),
+        new("opencode", SourceApis.OpenAiChat, ModelSwitch: false, Shell: false, OwnLogin: true),
         new("agy", null, ModelSwitch: true, Shell: false),
         new("generic", null, ModelSwitch: false, Shell: true),
     ];
@@ -149,6 +150,13 @@ public static class ProfileText
     /// der Oberfläche: der Dialog lässt die Eingabe zu, und der Dienst sagt, wenn sie nicht geht.
     /// </summary>
     public static bool Described(Harness? harness) => harness is { Origin: not HarnessOrigin.BuiltIn };
+
+    /// <summary>
+    /// true: ohne Quelle läuft die CLI über ihre eigene Anmeldung, nicht über ein Abo – jede beschriebene und
+    /// OpenCode (Vertrag 0004, N44).
+    /// </summary>
+    public static bool OwnLogin(Harness? harness, string? harnessId = null) =>
+        Described(harness) || Traits(harness?.Id ?? harnessId ?? string.Empty).OwnLogin;
 
     /// <summary>
     /// „Abo", „Lokal" oder „Netz": der Schlüssel der Farben in Theme.xaml. Die eigene Anmeldung einer
@@ -257,7 +265,7 @@ public static class ProfileText
                     : Keys),
             Core.Billing.Remote =>
                 $"{source?.Name ?? "Die Quelle"} reicht dieses Modell ins Netz weiter: es rechnet nicht auf diesem Rechner, "
-                + "und was es kostet, bestimmt dein Konto bei der Quelle. " + Keys,
+                + "und was es kostet, bestimmt dein Konto bei der Quelle – das kann auch ein Abo dort sein. " + Keys,
             Core.Billing.Unknown =>
                 "Läuft über die eigene Anmeldung der CLI. Ob dahinter ein Abo steht oder ein Schlüssel, den die CLI "
                 + "selbst gespeichert hat, sieht der Hub nicht. " + Keys,
@@ -499,7 +507,7 @@ public static class ProfileText
         if (draft.SourceId is null)
         {
             return Traits(draft.HarnessId).Shell ? "Läuft lokal: ein Terminal ohne Modell."
-                : Described(harness) ? "Läuft über die eigene Anmeldung der CLI: ob dahinter ein Abo steht oder ein Schlüssel, sieht der Hub nicht."
+                : OwnLogin(harness, draft.HarnessId) ? "Läuft über die eigene Anmeldung der CLI: ob dahinter ein Abo steht oder ein Schlüssel, sieht der Hub nicht."
                 : "Läuft über dein Abo: ohne Quelle meldet sich die CLI an wie sonst auch.";
         }
 

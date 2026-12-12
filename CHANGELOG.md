@@ -239,6 +239,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Geändert
 
+- OpenCode ist kein Abo mehr: ohne Quelle läuft es über seine „eigene Anmeldung" statt über „dein Abo",
+  denn an OpenCode bindet man selbst Anbieter an, mit Abo oder mit Schlüssel. „Abo" heißen nur noch Claude
+  Code, Codex und AGY. Das eingebaute Profil heißt „OpenCode (eigene Anmeldung)"; seine Kennung bleibt
+  `opencode-abo`. Am Text eines Profils, dessen Quelle das Modell ins Netz weiterreicht, steht jetzt, dass
+  das Konto dort auch ein Abo sein kann. Vertrag 0004 bekommt dazu N44, Vertrag 0008 N92 (zur Abnahme).
 - Die Beschreibung einer CLI nennt bis zu 64 Schlüsselvariablen statt 16 (Vertrag 0008, N86).
 - `session.create`: `projectId` muss ein bekanntes Projekt nennen (sonst `-32007`); bisher freier Text. Mit
   `projectId` darf `cwd` leer sein, die Sitzung startet dann im Ordner des Projekts.

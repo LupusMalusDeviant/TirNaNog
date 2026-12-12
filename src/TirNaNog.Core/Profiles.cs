@@ -66,11 +66,12 @@ public static class ProfileRules
 
     /// <summary>
     /// Worüber ein Profil läuft (Regel 19): ohne Quelle das Abo der CLI, bei der Shell nichts; mit Quelle
-    /// dieser Rechner oder, wenn die Quelle das Modell ins Netz weiterreicht, das Netz (E4). Eine beschriebene
-    /// CLI ohne Quelle (<paramref name="described"/>) läuft über ihre eigene Anmeldung, und die kennt der Hub
-    /// nicht (Vertrag 0008, Regel 6): „Abo" heißen nur die eingebauten.
+    /// dieser Rechner oder, wenn die Quelle das Modell ins Netz weiterreicht, das Netz (E4). Eine CLI, die zu
+    /// keinem Anbieter mit Abo gehört (<paramref name="ownLogin"/>: jede beschriebene und OpenCode), läuft ohne
+    /// Quelle über ihre eigene Anmeldung, und die kennt der Hub nicht (Vertrag 0008, Regel 6; Vertrag 0004,
+    /// N44): „Abo" heißen nur Claude Code, Codex und AGY.
     /// </summary>
-    public static Billing BillingOf(bool shell, bool hasSource, bool remoteModel, bool described = false)
+    public static Billing BillingOf(bool shell, bool hasSource, bool remoteModel, bool ownLogin = false)
     {
         if (hasSource)
         {
@@ -82,7 +83,7 @@ public static class ProfileRules
             return Billing.Local;
         }
 
-        return described ? Billing.Unknown : Billing.Subscription;
+        return ownLogin ? Billing.Unknown : Billing.Subscription;
     }
 
     /// <summary>Prüft den Namen eines Modells; liefert den Grund, warum er nicht taugt, sonst null.</summary>
