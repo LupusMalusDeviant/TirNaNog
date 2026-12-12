@@ -41,7 +41,29 @@ public sealed class CommandLineTests : IDisposable
     public void Batch_script_runs_through_cmd(string extension)
     {
         CommandLine.Build(@"C:\npm\codex" + extension, ["--version"])
-            .ShouldBe($"cmd.exe /d /s /c \"C:\\npm\\codex{extension} --version\"");
+            .ShouldBe($"cmd.exe /e:ON /v:OFF /d /s /c \"\"C:\\npm\\codex{extension}\" --version\"");
+    }
+
+    [Theory]
+    [InlineData("einfach", "einfach")]
+    [InlineData("C:\\ohne\\leer", "C:\\ohne\\leer")]
+    [InlineData("", "\"\"")]
+    [InlineData("zwei worte", "\"zwei worte\"")]
+    [InlineData("a&b", "\"a&b\"")]
+    [InlineData("sag \"hallo\"", "\"sag \"\"hallo\"\"\"")]
+    [InlineData("pfad\\\"x", "\"pfad\\\\\"\"x\"")]
+    [InlineData("ende\\", "\"ende\\\\\"")]
+    [InlineData("%PATH%", "\"%%cd:~,%PATH%%cd:~,%\"")]
+    public void Arguments_for_a_batch_script_are_quoted_for_cmd(string argument, string expected)
+    {
+        CommandLine.BatchArguments(@"C:\npm\codex.cmd", [argument])
+            .ShouldBe($"/e:ON /v:OFF /d /s /c \"\"C:\\npm\\codex.cmd\" {expected}\"");
+    }
+
+    [Fact]
+    public void A_script_path_with_a_quote_is_refused()
+    {
+        Should.Throw<PtyStartException>(() => CommandLine.BatchArguments("C:\\npm\\co\"dex.cmd", []));
     }
 
     [Fact]

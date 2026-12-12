@@ -3,7 +3,7 @@
 Status: **Abgenommen** · 2026-12-09 · offene Punkte 1 und 3 entschieden am 2026-12-09 · Grenzen 3 und 4
 erweitert durch Vertrag 0004 (abgenommen am 2026-12-09) · Grenze 4 erweitert durch Vertrag 0006 (abgenommen
 am 2026-12-10) · Grenzen 3 und 4 und der Begriff „Modell-Quelle" erweitert durch Vertrag 0008 (abgenommen
-am 2026-12-11)
+am 2026-12-11) · Nachtrag vom 2026-12-12 (unten, **zur Abnahme**): Argumente an ein Skript kommen wörtlich an
 
 Das Projekt beginnt mit diesem Vertrag, nicht mit Code. Er legt fest, was TirNaNog tut und wo die Grenzen
 seiner Module liegen. Jede spätere Schnittstelle bekommt einen eigenen Vertrag (`brokkr add contract <Name>`).
@@ -171,3 +171,52 @@ der gewählten Sitzung. Was dabei über den ersten Text hinaus festgelegt wurde,
 
 Die Grenze „Oberfläche kennt keinen Adapter und kein Pseudo-Terminal" prüfen Tests an Projektdatei und
 Quelltext (`AppBoundaryTests`); die Typen aus `Core` (Sitzung, Zustand) kommen über `Protocol` mit.
+
+## Nachtrag vom 2026-12-12 – Argumente an ein Skript kommen wörtlich an (zur Abnahme)
+
+Anlass ist Befund 9 des Reviews vor dem ersten Push (Plan 0006, Schritt 2). Er betrifft beide Wege, auf
+denen der Hub ein Programm startet: Sitzungen und Wartungsbefehle über `TirNaNog.Pty`, Auskunftsbefehle
+(Fassung, Verbrauch, der `mcp`-Befehl einer CLI, der Paketverwalter) über `SystemHost` im Dienst.
+
+- **Was galt.** Ein Skript (`.cmd`, `.bat`) lief über `cmd.exe`, und die Argumente standen so in der
+  Zeile, wie ein gewöhnliches Programm sie liest. `cmd.exe` liest anders: `&`, `|`, `<`, `>` und `^` gelten
+  außerhalb von Anführungszeichen als Befehl, `\"` schützt ein Anführungszeichen nicht, und `%NAME%` wird
+  auch innerhalb ersetzt. Ein Argument `x&befehl` führte deshalb `befehl` aus, ein Argument mit
+  Anführungszeichen konnte aus seinem Paar ausbrechen, und `%OS%` kam als `Windows_NT` an. Skripte sind
+  auf diesem Rechner die CLIs, die über npm kommen (Codex, OpenCode) und npm selbst. Der kürzeste Weg
+  dorthin war eine MCP-Adresse mit `&` in der Abfrage: gezeigt wurde die Adresse, ausgeführt ihr Rest.
+- **Was jetzt gilt.** Was der Hub als Argument zeigt, kommt beim Programm als genau dieses Argument an;
+  `cmd.exe` führt nichts davon aus und ersetzt nichts darin. Die Zeile für `cmd.exe` baut eine Stelle für
+  beide Wege (`CommandLine.BatchArguments` in `src/TirNaNog.Pty/CommandLine.cs`): jedes Argument, das mehr
+  trägt als Buchstaben, Ziffern und `# $ * + - . / : ? @ \ _`, steht in Anführungszeichen; ein
+  Anführungszeichen wird verdoppelt; vor jedem `%` steht eine Ersetzung, die nichts ergibt; `cmd.exe`
+  läuft mit `/v:OFF`, damit `!NAME!` stehen bleibt.
+- **Was abgewiesen wird.** Ein Argument mit Zeilenumbruch oder Nullzeichen lässt sich an ein Skript nicht
+  wörtlich übergeben. Dann startet nichts: die Sitzung scheitert mit dem Grund, der Auskunftsbefehl
+  liefert keine Antwort. Für gewöhnliche Programme (`.exe`) ändert sich nichts.
+- **Was unverändert bleibt.** Skripte für PowerShell (`.ps1`) und die Regeln für die MCP-Adresse aus
+  Vertrag 0006 (kein Leerraum, kein Anführungszeichen, kein `%`).
+- **Grenze.** Der Hub schützt den Weg bis in das Skript. Was das Skript selbst mit seinen Argumenten tut,
+  liegt bei ihm: schaltet es die verzögerte Ersetzung ein oder setzt es `%1` ohne Anführungszeichen in
+  eigene Befehle, kann es sie wieder deuten. Die Starter von npm reichen ihre Argumente mit `%*` weiter;
+  dieser Fall ist geprüft.
+
+Nachweis:
+
+- Probe an `cmd.exe` (Windows 10.0.26300) mit einem Skript, das sein erstes Argument ausgibt. Die bisherige
+  Zeile für Sitzungen und die bisherige für Auskunftsbefehle gaben bei `x&echo INJIZIERT` beide erst
+  `ERSTES=x` und dann `INJIZIERT` aus; bei einem Argument mit `\"` lief der Befehl hinter dem
+  Anführungszeichen.
+- `BatchArgumentsTests` (25 Tests, an wirklichen Skripten): neun Versuche, einen zweiten Befehl
+  unterzubringen, je auf beiden Wegen; `%OS%` kommt als `%OS%` an; hinter einem Skript, das wie die Starter
+  von npm mit `%*` weiterreicht, liest ein Programm 17 Argumente unverändert (darunter `a&b`, `a|b`,
+  `^dach`, `%OS%`, `100%`, `!wert!`, `sag "hallo"`, `ende\`, eine Adresse mit `&`); Zeilenumbruch,
+  Wagenrücklauf und Nullzeichen werden abgewiesen. Am Stand davor scheiterten 13 von 21; Gegenprobe mit
+  Anführungszeichen nur bei Leerzeichen: 9 von 25 scheitern.
+- `ConPtyTests`: im wirklichen Pseudo-Terminal legt ein Argument `x&echo.>datei` an ein Skript keine Datei
+  an. `CommandLineTests`: die Zeile im Wortlaut.
+- Native AOT: die Befehlszeile aus dem Arbeitsstand, mit `scripts\publish.ps1 -Out` in einen Scratch-Ordner
+  gebaut (signiert, „Valid"), als Dienst mit eigenem Datenordner und eigener Pipe. `tirnanog cli ls` nennt
+  die Fassungen von Codex und OpenCode, die beide über ihr `.cmd` gefragt werden. Keine Sitzung lief.
+- Nicht geprüft: eine wirkliche Sitzung von Codex oder OpenCode über ihr Skript (die startet nur der
+  Nutzer) und ein `mcp`-Befehl einer CLI mit einer Adresse, die `&` trägt.

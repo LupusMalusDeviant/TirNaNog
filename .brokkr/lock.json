@@ -144,6 +144,7 @@
     "tests/TirNaNog.Tests/AgyAdapterTests.cs": "sha256:c2b7b894417a270e67e010c82895f7e5a7503322d73d9996986bc64b9b482e04",
     "tests/TirNaNog.Tests/ArchitectureTests.cs": "sha256:dcabfd0a06a85bea1da4b6f0d6e8e1a1c86f258695bbf4f72fbe2cb1bf4e2935",
     "tests/TirNaNog.Tests/AttentionWatchTests.cs": "sha256:684d694edeb4e22003f12a3b2dbee61d1e133714f75ada8445b32fc3a26ff735",
+    "tests/TirNaNog.Tests/BatchArgumentsTests.cs": "sha256:3a99bd7939dce854421baf1fc27dabd66a4842250747e78c1d85e3ee339ed493",
     "tests/TirNaNog.Tests/ClaudeAdapterTests.cs": "sha256:2b56ed217151f18b18fbdc64dc28cdfde0023c082d9490b9d13739077840c518",
     "tests/TirNaNog.Tests/CliBoardTests.cs": "sha256:127a9e893079e60849a7ae8ff659e375b0708f1aed1a0d5f8878ed8dd3bc8ff3",
     "tests/TirNaNog.Tests/CliCatalogTests.cs": "sha256:926e8facc60ff9f6d91c99758dde32d109ff68a72703b4384f44708455656014",
@@ -687,6 +688,11 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "LocalPipe"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "BatchArguments"
     }
   ],
   "resolvedCatalog": [

@@ -47,22 +47,75 @@ public static class CommandLine
     /// Die Befehlszeile für CreateProcess. Skripte (.cmd, .bat, .ps1) kann Windows nicht direkt starten;
     /// sie laufen über ihren Interpreter.
     /// </summary>
+    /// <exception cref="PtyStartException">Ein Argument lässt sich an ein Skript für cmd.exe nicht wörtlich übergeben.</exception>
     public static string Build(string resolvedProgram, IReadOnlyList<string> arguments)
     {
-        var extension = Path.GetExtension(resolvedProgram);
-        if (extension.Equals(".cmd", StringComparison.OrdinalIgnoreCase)
-            || extension.Equals(".bat", StringComparison.OrdinalIgnoreCase))
+        if (IsBatch(resolvedProgram))
         {
-            // /s mit einem äußeren Anführungspaar: cmd nimmt den Inhalt wörtlich.
-            return $"cmd.exe /d /s /c \"{Join(resolvedProgram, arguments)}\"";
+            return "cmd.exe " + BatchArguments(resolvedProgram, arguments);
         }
 
-        if (extension.Equals(".ps1", StringComparison.OrdinalIgnoreCase))
+        if (Path.GetExtension(resolvedProgram).Equals(".ps1", StringComparison.OrdinalIgnoreCase))
         {
             return "powershell.exe -NoLogo -ExecutionPolicy Bypass -File " + Join(resolvedProgram, arguments);
         }
 
         return Join(resolvedProgram, arguments);
+    }
+
+    /// <summary>Ob <paramref name="program"/> ein Skript für cmd.exe ist (.cmd, .bat).</summary>
+    public static bool IsBatch(string program)
+    {
+        var extension = Path.GetExtension(program);
+        return extension.Equals(".cmd", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".bat", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Was hinter <c>cmd.exe</c> steht, damit es <paramref name="script"/> mit genau diesen Argumenten
+    /// ausführt. cmd.exe liest seine Zeile anders als andere Programme: <c>&amp;</c>, <c>|</c>, <c>&lt;</c>,
+    /// <c>&gt;</c> und <c>^</c> gelten außerhalb von Anführungszeichen als Befehl, <c>\"</c> schützt ein
+    /// Anführungszeichen nicht, und <c>%NAME%</c> wird auch innerhalb ersetzt. Deshalb steht hier jedes
+    /// Argument in Anführungszeichen, das mehr als Buchstaben, Ziffern und einige harmlose Zeichen trägt, ein
+    /// Anführungszeichen wird verdoppelt, und vor jedem <c>%</c> steht eine Ersetzung, die nichts ergibt.
+    /// </summary>
+    /// <exception cref="PtyStartException">Ein Argument trägt einen Zeilenumbruch oder ein Nullzeichen.</exception>
+    public static string BatchArguments(string script, IReadOnlyList<string> arguments)
+    {
+        if (script.Contains('"', StringComparison.Ordinal) || HasBreak(script))
+        {
+            throw new PtyStartException("Der Pfad eines Skripts darf weder Anführungszeichen noch Zeilenumbruch enthalten.");
+        }
+
+        // /e:on, damit die Ersetzung vor „%" gilt; /v:off, damit „!NAME!" nicht ersetzt wird; /s mit einem
+        // äußeren Anführungspaar, damit cmd genau dieses Paar entfernt und sonst nichts.
+        var line = new StringBuilder("/e:ON /v:OFF /d /s /c \"\"");
+        AppendForBatch(line, script);
+        line.Append('"');
+        foreach (var argument in arguments)
+        {
+            if (HasBreak(argument))
+            {
+                throw new PtyStartException(
+                    "Ein Argument mit Zeilenumbruch oder Nullzeichen lässt sich an ein Skript (.cmd, .bat) nicht übergeben.");
+            }
+
+            line.Append(' ');
+            var quote = argument.Length == 0 || argument[^1] == '\\' || argument.Any(NeedsQuotes);
+            if (quote)
+            {
+                line.Append('"');
+            }
+
+            var backslashes = AppendForBatch(line, argument);
+            if (quote)
+            {
+                // Rückstriche am Ende stehen vor dem schließenden Anführungszeichen: verdoppeln.
+                line.Append('\\', backslashes).Append('"');
+            }
+        }
+
+        return line.Append('"').ToString();
     }
 
     /// <summary>Setzt ein Argument so in Anführungszeichen, dass CommandLineToArgvW es unverändert liest.</summary>
@@ -134,6 +187,47 @@ public static class CommandLine
         }
 
         return block.Append('\0').ToString();
+    }
+
+    private static bool HasBreak(string text) => text.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0;
+
+    /// <summary>Alles außer Buchstaben, Ziffern und diesen Zeichen gilt als etwas, das cmd.exe deuten könnte.</summary>
+    private static bool NeedsQuotes(char c) =>
+        char.IsControl(c) || (c < 128 && !char.IsAsciiLetterOrDigit(c) && !@"#$*+-./:?@\_".Contains(c, StringComparison.Ordinal));
+
+    /// <summary>
+    /// Hängt <paramref name="text"/> für cmd.exe an und liefert die Zahl der Rückstriche an seinem Ende.
+    /// Ein Anführungszeichen wird verdoppelt (so bleibt cmd im selben Zustand, und das Programm dahinter liest
+    /// eines), die Rückstriche davor ebenfalls. Vor „%" steht „%%cd:~,": die Ersetzung ergibt nichts und
+    /// hält cmd davon ab, „%NAME%" zu ersetzen.
+    /// </summary>
+    private static int AppendForBatch(StringBuilder line, string text)
+    {
+        var backslashes = 0;
+        foreach (var c in text)
+        {
+            if (c == '\\')
+            {
+                backslashes++;
+            }
+            else
+            {
+                if (c == '"')
+                {
+                    line.Append('\\', backslashes).Append('"');
+                }
+                else if (c == '%')
+                {
+                    line.Append("%%cd:~,");
+                }
+
+                backslashes = 0;
+            }
+
+            line.Append(c);
+        }
+
+        return backslashes;
     }
 
     private static string Join(string program, IReadOnlyList<string> arguments)

@@ -71,6 +71,31 @@ public sealed class ConPtyTests
     }
 
     [Fact]
+    public async Task An_argument_of_a_script_is_not_run_as_a_command()
+    {
+        // Befund 9: cmd.exe führt aus, was hinter „&" steht, wenn das Argument nicht für cmd geschützt ist.
+        RequireWindows();
+        var folder = Directory.CreateTempSubdirectory("tirnanog-pty-bat-").FullName;
+        try
+        {
+            var script = Path.Combine(folder, "zeige.cmd");
+            var trace = Path.Combine(folder, "spur.txt");
+            File.WriteAllLines(script, ["@echo off", "echo ERSTES=%1"]);
+
+            await using var pty = Start(script, $"x&echo.>{trace}");
+            var output = await ReadUntilAsync(pty, marker: null);
+
+            (await pty.Exited.WaitAsync(Limit, Cancel)).ShouldBe(0);
+            output.ShouldContain("ERSTES=");
+            File.Exists(trace).ShouldBeFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Typed_input_reaches_the_program()
     {
         await using var pty = Start("cmd.exe", "/d", "/q");

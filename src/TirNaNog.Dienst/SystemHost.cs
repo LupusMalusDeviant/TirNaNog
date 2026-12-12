@@ -26,32 +26,40 @@ public sealed class SystemHost : IHost
         };
 
         // Skripte laufen über ihren Interpreter, wie im Pseudo-Terminal auch.
-        var extension = Path.GetExtension(path);
-        if (extension.Equals(".cmd", StringComparison.OrdinalIgnoreCase)
-            || extension.Equals(".bat", StringComparison.OrdinalIgnoreCase))
+        if (CommandLine.IsBatch(path))
         {
+            // cmd.exe liest seine Zeile nach eigenen Regeln; die Zeile baut dieselbe Stelle wie für Sitzungen.
+            // Ein Argument, das sich so nicht wörtlich übergeben lässt, startet nichts.
             start.FileName = "cmd.exe";
-            start.ArgumentList.Add("/d");
-            start.ArgumentList.Add("/c");
-            start.ArgumentList.Add(path);
-        }
-        else if (extension.Equals(".ps1", StringComparison.OrdinalIgnoreCase))
-        {
-            start.FileName = "powershell.exe";
-            start.ArgumentList.Add("-NoLogo");
-            start.ArgumentList.Add("-ExecutionPolicy");
-            start.ArgumentList.Add("Bypass");
-            start.ArgumentList.Add("-File");
-            start.ArgumentList.Add(path);
+            try
+            {
+                start.Arguments = CommandLine.BatchArguments(path, arguments);
+            }
+            catch (PtyStartException)
+            {
+                return null;
+            }
         }
         else
         {
-            start.FileName = path;
-        }
+            if (Path.GetExtension(path).Equals(".ps1", StringComparison.OrdinalIgnoreCase))
+            {
+                start.FileName = "powershell.exe";
+                start.ArgumentList.Add("-NoLogo");
+                start.ArgumentList.Add("-ExecutionPolicy");
+                start.ArgumentList.Add("Bypass");
+                start.ArgumentList.Add("-File");
+                start.ArgumentList.Add(path);
+            }
+            else
+            {
+                start.FileName = path;
+            }
 
-        foreach (var argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
+            foreach (var argument in arguments)
+            {
+                start.ArgumentList.Add(argument);
+            }
         }
 
         // Auch ein Auskunftsbefehl bekommt keine Schlüsselvariable: mit ihr spräche die CLI unter einem

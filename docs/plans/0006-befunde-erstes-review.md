@@ -45,11 +45,17 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
    Pipes gehören der Kennung des Nutzers statt dem Besitzer des Prozesses (bei erhöhten Rechten wäre das
    die Gruppe der Administratoren), der Client prüft das selbst (`LocalPipeClient`), und ein gescheitertes
    Anlegen trägt den richtigen Fehlercode.
-2. [Claude-prüfbar] **Befund 9 – `.cmd` und `.bat` laufen über `cmd.exe`** (mittel).
+2. [erledigt] [Claude-prüfbar] **Befund 9 – `.cmd` und `.bat` laufen über `cmd.exe`** (mittel).
    `src/TirNaNog.Pty/CommandLine.cs`, `src/TirNaNog.Dienst/SystemHost.cs`, `src/TirNaNog.Core/Mcp.cs`.
    Sonderzeichen der Shell in Argumenten (etwa in einer MCP-Adresse) könnten etwas anderes ausführen als
    angezeigt. Prüfen, welche Zeichen durchkommen; dann entweder ohne Shell starten oder für diesen Weg
    streng prüfen.
+   *Ergebnis (2026-12-12):* der Befund stimmt, auf beiden Wegen. `zeige.cmd x&echo INJIZIERT` führte den
+   zweiten Befehl aus, ein Anführungszeichen im Argument brach aus seinem Paar aus, `%OS%` wurde ersetzt.
+   Ohne `cmd.exe` lässt sich ein Skript unter Windows nicht starten; deshalb baut jetzt eine Stelle
+   (`CommandLine.BatchArguments`) die Zeile so, dass `cmd.exe` jedes Argument wörtlich nimmt, und weist
+   Zeilenumbruch und Nullzeichen ab. `src/TirNaNog.Core/Mcp.cs` ist unverändert. Regel, Probe und Tests
+   stehen im Nachtrag vom 2026-12-12 in Vertrag 0001.
 3. [Claude-prüfbar] **Befund 10 – die MCP-Rückfrage ist nicht an das gezeigte Ziel gebunden** (mittel).
    `src/TirNaNog/Commands/Mcp.cs`, `src/TirNaNog.Dienst/McpSync.cs`. Der Aufruf schickt nur die CLI und
    den Schalter „ersetzen"; ein anderer Client kann das Ziel dazwischen ändern. Außerdem laut Review:
