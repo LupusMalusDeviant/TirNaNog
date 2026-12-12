@@ -233,6 +233,9 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   einer Quelle lässt sich künftig im Hub eintragen, verschlüsselt hinter einem Passwort und auf jedem
   System gleich. ADR 0008 begründet die Ausnahme vom Grundsatz „der Hub speichert keine Zugangsdaten";
   die Verträge 0001, 0004 und 0008 verweisen darauf. Plan 0004 nennt die Schritte. Gebaut ist noch nichts.
+- Plan 0004, Schritt 1: die Regeln des Schlüsselspeichers im Kern (`SecretRules`) – Form von Schlüssel und
+  Passwort, Vorrang des gespeicherten Schlüssels vor der Variable, Wartezeit nach falschen Passwörtern und
+  der feste Name `TIRNANOG_SOURCE_KEY`. Gespeichert und verschlüsselt wird damit noch nichts.
 
 ### Geändert
 

@@ -27,7 +27,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
 
 ### Stufe A – Regeln und Speicher
 
-1. [Claude-prüfbar] `Core`: Form von Schlüssel und Passwort (Vertrag 0009, „Methoden"), Herkunft `store`,
+1. [erledigt] [Claude-prüfbar] `Core`: Form von Schlüssel und Passwort (Vertrag 0009, „Methoden"), Herkunft `store`,
    `variable`, `none` mit dem Vorrang aus Regel 6, Stand des Speichers `none`, `locked`, `open`, die
    Wartezeit nach Fehlversuchen, der feste Name `TIRNANOG_SOURCE_KEY`. Ohne Ein- und Ausgabe. Tests: jede
    Regel mit einem gültigen und einem ungültigen Fall.
