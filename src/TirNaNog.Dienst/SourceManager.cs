@@ -97,7 +97,11 @@ public sealed class SourceManager : IDisposable
     /// </summary>
     public Func<string, string?>? ReadVariable { get; set; }
 
-    /// <summary>Gerufen, wenn eine Quelle entfernt ist: ihr gespeicherter Schlüssel geht mit (Vertrag 0009, Regel 9).</summary>
+    /// <summary>
+    /// Löscht den gespeicherten Schlüssel unter einer Kennung (Vertrag 0009, Regel 9 und N29): gerufen, bevor
+    /// eine Quelle aus der Ablage geht, und bevor eine neue unter dieser Kennung hineinkommt. Scheitert es,
+    /// geschieht keins von beiden.
+    /// </summary>
     public Action<string>? ForgetKey { get; set; }
 
     /// <summary>Die Datei, in die eine Quelle schreibt (Regel 15).</summary>
@@ -181,7 +185,24 @@ public sealed class SourceManager : IDisposable
             _sources[id] = entry;
         }
 
-        _store.SaveSource(entry.Stored);
+        try
+        {
+            // Eine neue Quelle beginnt ohne gespeicherten Schlüssel (Vertrag 0009, N29). Liegt unter ihrer
+            // Kennung noch einer – von einer Quelle, die es nicht mehr gibt oder die der Dienst nicht mehr
+            // lesen kann –, gehört er nicht ihr. Lässt er sich nicht löschen, entsteht die Quelle nicht.
+            ForgetKey?.Invoke(entry.Stored.Id);
+            _store.SaveSource(entry.Stored);
+        }
+        catch
+        {
+            lock (_lock)
+            {
+                _sources.Remove(entry.Stored.Id);
+            }
+
+            throw;
+        }
+
         return Publish(entry);
     }
 
@@ -278,8 +299,25 @@ public sealed class SourceManager : IDisposable
             _sources.Remove(sourceId);
         }
 
-        _store.DeleteSource(sourceId);
-        ForgetKey?.Invoke(sourceId);
+        try
+        {
+            // Erst der Schlüssel, dann die Quelle (Vertrag 0009, N29). Bricht der Dienst dazwischen ab, bleibt
+            // eine Quelle ohne Schlüssel: das sieht der Nutzer. Andersherum bliebe ein Schlüssel, den niemand
+            // mehr sieht und den die nächste Quelle mit dieser Kennung bekäme.
+            ForgetKey?.Invoke(sourceId);
+            _store.DeleteSource(sourceId);
+        }
+        catch
+        {
+            // Nichts ist entfernt, solange die Ablage es nicht ist.
+            lock (_lock)
+            {
+                _sources.TryAdd(sourceId, entry);
+            }
+
+            throw;
+        }
+
         _log.Write($"Quelle {sourceId} entfernt.");
         OnSourceRemoved?.Invoke(sourceId);
     }

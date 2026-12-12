@@ -4,7 +4,7 @@ Status: **Angenommen** · 2026-12-12 · V1: b), überall ein Passwort · V2 bis 
 Entscheidung: `docs/adr/0008-schluessel-der-quellen-im-hub.md` · Bau: `docs/plans/0004-schluesselspeicher.md` ·
 offen: die Nachträge N1 bis N6 aus dem Bau von Schritt 2, N7 bis N11 aus dem Bau von Schritt 3, N12 bis
 N15 aus dem Bau von Schritt 4, N16 bis N19 aus dem Bau von Schritt 5, N20 bis N27 aus dem Bau von
-Schritt 6 und N28 aus dem Review vor dem ersten Push (zur Abnahme, unten)
+Schritt 6, N28 aus dem Review vor dem ersten Push und N29 aus Plan 0006, Schritt 4 (zur Abnahme, unten)
 
 ## Zweck
 
@@ -536,6 +536,77 @@ wirklicher Schlüssel an einer wirklichen Quelle und die verdeckte Eingabe an ei
   Option samt Wert. Jetzt nennt „unbekannte Option" bei jedem Befehl nur den Namen bis zum
   Gleichheitszeichen. Nachweis: `SecretsCommandTests`, vier Aufrufe, je als `--option=wert` und als
   `--option wert`: Exit 2, der Name steht in der Meldung, der Wert nicht.
+
+## Nachtrag vom 2026-12-12 – ein Schlüssel bleibt nie ohne seine Quelle (N29, zur Abnahme)
+
+Aus Plan 0006, Schritt 4 (Befund 8 des ersten Reviews). Regel 9 sagt, `source.remove` lösche den Schlüssel
+der Quelle mit. Das tat es in zwei Schritten: erst die Quelle aus der Ablage, dann ihr Schlüssel.
+
+Was daran falsch war:
+
+- Endete der Dienst zwischen beiden Schritten (Absturz, Stromausfall, ein Fehler der Ablage beim zweiten),
+  blieb ein Schlüssel unter einer Kennung zurück, die es nicht mehr gab. Niemand sah ihn: `source.list`
+  nennt nur Quellen, `secrets.status` nur eine Zahl.
+- Die Kennung einer Quelle entsteht aus ihrem Namen. Legte der Nutzer später wieder eine Quelle dieses
+  Namens an – auch mit einer **anderen Adresse** –, bekam sie die alte Kennung und damit den alten
+  Schlüssel: er wäre beim nächsten Start an den neuen Anbieter gegangen. Nachgestellt: Quelle „Mammut" an
+  `api.mammut.example` mit Schlüssel, Zeile der Quelle aus der Ablage genommen, neue Quelle „Mammut" an
+  `api.zweite.example` – sie zeigte „gespeichert".
+- Derselbe Zustand entsteht ohne Abbruch, wenn der Dienst die Zeile einer Quelle beim Start nicht mehr lesen
+  kann: er überspringt sie, hält ihre Kennung für frei, und der Schlüssel liegt noch darunter.
+
+Was jetzt gilt:
+
+- **N29 a – erst der Schlüssel, dann die Quelle.** `source.remove` löscht den Schlüssel, bevor die Quelle aus
+  der Ablage geht. Endet der Dienst dazwischen, bleibt eine Quelle ohne Schlüssel; das zeigt `source.list`,
+  und der Nutzer trägt ihn neu ein oder entfernt die Quelle noch einmal. Scheitert das Löschen des
+  Schlüssels oder das der Quelle mit einem Fehler der Ablage, ist die Quelle nicht entfernt: sie steht weiter
+  in der Liste, und der Aufruf meldet den Fehler.
+- **N29 b – eine neue Quelle beginnt ohne gespeicherten Schlüssel.** `source.add` löscht, was unter der
+  neuen Kennung im Speicher liegt, bevor die Quelle in die Ablage kommt; das geht wie in Regel 9 auch bei
+  geschlossenem Speicher. Lässt es sich nicht löschen, entsteht die Quelle nicht. Damit bekommt auch ein
+  Schlüssel, der aus einem früheren Abbruch oder von einer nicht mehr lesbaren Quelle zurückgeblieben ist,
+  keine neue Quelle.
+- **N29 c – nur eine Quelle der Art `compatible` hat einen gespeicherten Schlüssel, auch beim Lesen.** Liegt
+  unter der Kennung einer Quelle anderer Art ein zurückgebliebener Schlüssel (etwa unter `ollama`, wenn es
+  einmal eine Quelle „Ollama" im Netz gab), zeigt die Quelle ihn nicht – das galt schon –, und der Start
+  einer Sitzung liest ihn nicht. Bisher ging er auch dann an keine Sitzung, das Profil startete aber nicht
+  („Der Schlüssel der Quelle hat sich gerade geändert"), und der Nutzer konnte ihn nicht löschen.
+- Beide Schritte in **einem** Zug der Ablage gibt es weiterhin nicht: Quellen und Schlüssel liegen in
+  derselben Datei, gehören aber zwei Modulen mit je eigener Verbindung. Die Reihenfolge macht den Abbruch
+  ungefährlich, nicht unmöglich.
+
+Was bleibt:
+
+- **Ein zurückgebliebener Schlüssel wird nicht von selbst gelöscht**, solange keine Quelle seine Kennung
+  bekommt: er zählt in `secrets.status` mit und geht mit `secrets.reset`. Beim Start aufzuräumen wäre
+  falsch – der Schlüssel einer Quelle, deren Zeile der Dienst gerade nicht lesen kann, ginge dabei verloren.
+- **Die einmal von selbst angelegte Quelle für Ollama** (Vertrag 0004, Regel 11) entsteht, bevor der
+  Speicher angeschlossen ist, und räumt deshalb nicht auf. Für sie gilt N29 c.
+
+Nachweis:
+
+- `SourceRemovalTests`, am unveränderten Code alle vier rot: ein Schlüssel ohne Quelle (Zeile gelöscht, und
+  Zeile unlesbar gemacht) geht nicht an eine neue Quelle derselben Kennung mit anderer Adresse, der
+  Speicher zählt danach 0; scheitert das Löschen des Schlüssels, steht die Quelle weiter in Liste und
+  Ablage; der Schlüssel geht, solange die Quelle noch in der Ablage steht. Dazu: eine Quelle entsteht nicht,
+  solange sich ein Schlüssel unter ihrer Kennung nicht löschen lässt. Und zu N29 c: ein Schlüssel unter der
+  Kennung `ollama`, danach die von selbst angelegte Quelle für Ollama – sie zeigt keinen Schlüssel, ihr
+  Profil startet, und der Wert steht in keiner Variable und keinem Argument der Sitzung (vor der Änderung
+  scheiterte der Start).
+- Gegenprobe: jede der drei Änderungen zu N29 a und b einzeln zurückgenommen – 3, 2 und 1 dieser Tests
+  scheitern.
+- Native AOT: die Befehlszeile aus dem Arbeitsstand, mit `scripts\publish.ps1 -Out` in einen Scratch-Ordner
+  gebaut (signiert, „Valid"), als Dienst mit eigenem Datenordner und eigener Pipe; Passwort und Schlüssel
+  erfunden, zur Laufzeit erzeugt und nie ausgegeben. Der gewöhnliche Weg: das Protokoll nennt „Schlüssel der
+  Quelle mammut gelöscht" vor „Quelle mammut entfernt", der Speicher zählt 0. Der Abbruch: Dienst beendet,
+  die Zeile der Quelle aus der Ablage genommen (1 Schlüssel bleibt), Dienst neu gestartet – „zu, 1
+  Schlüssel", keine Quelle `mammut`; `source.add` für „Mammut" an `api.zweite.example` ergibt die Kennung
+  `mammut` ohne Schlüssel, und nach dem Aufschließen zählt der Speicher 0. Keine Ausgabe und keine Zeile
+  des Protokolls nennt einen der Werte.
+- Nicht geprüft: ein wirklicher Absturz des Dienstes zwischen beiden Schritten (nachgestellt ist der Zustand
+  danach) und ein wirklicher Fehler der Ablage (nachgestellt ist ein Löschen, das scheitert). N29 c ist nur
+  in den Tests belegt, nicht an der AOT-Fassung.
 
 ## Entscheidungen
 

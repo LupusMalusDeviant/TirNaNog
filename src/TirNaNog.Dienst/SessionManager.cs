@@ -892,7 +892,12 @@ public sealed class SessionManager : IAsyncDisposable
     /// </summary>
     private string? StoredKeyFor(Profile profile, SourceInfo? source)
     {
-        if (source is null || profile.SourceId is not { } sourceId || ReadStoredKey is not { } read)
+        // Einen gespeicherten Schlüssel hat nur eine Quelle der Art „kompatibel“. Was sonst unter einer Kennung
+        // im Speicher liegt, ist zurückgeblieben und gehört dieser Quelle nicht (Vertrag 0009, N29).
+        if (source is null
+            || source.Kind != SourceRules.CompatibleKind
+            || profile.SourceId is not { } sourceId
+            || ReadStoredKey is not { } read)
         {
             return null;
         }

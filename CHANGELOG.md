@@ -333,6 +333,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Oberfläche nur, dass die Fassung nicht passt. Läuft er nach dem Tausch noch, bleibt das Beenden seines
   Prozesses (Befund 10 des Reviews; Plan 0006, Schritt 3; Vertrag 0006, Nachträge N30 bis N33 vom
   2026-12-12).
+- Ein gespeicherter Schlüssel bleibt nicht mehr ohne seine Quelle zurück und geht nicht an eine andere:
+  endete der Dienst beim Entfernen einer Quelle zwischen zwei Schritten, lag ihr Schlüssel weiter im
+  Speicher, und eine spätere Quelle gleichen Namens – auch mit anderer Adresse – bekam ihn. Jetzt geht erst
+  der Schlüssel, dann die Quelle, und eine neue Quelle beginnt ohne gespeicherten Schlüssel (Befund 8 des
+  Reviews; Plan 0006, Schritt 4; Vertrag 0009, Nachtrag N29 vom 2026-12-12).
 - Aus dem ersten Lauf der CI (Plan 0006): 35 Tests des MCP-Abgleichs scheiterten unter Linux, weil der
   nachgestellte Rechner der Tests den Programmnamen aus einem Windows-Pfad nicht erkannte; das Programm
   selbst war nicht betroffen. Vier Fehlalarme von gitleaks stehen in `.gitleaksignore`.

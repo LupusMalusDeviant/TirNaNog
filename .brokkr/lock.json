@@ -204,6 +204,7 @@
     "tests/TirNaNog.Tests/SkillsCommandTests.cs": "sha256:ef3b5cc1454eb1c2d0fb400b7049785ca189d512522ae8a2f3ca643d1b568cc5",
     "tests/TirNaNog.Tests/SourceBoardTests.cs": "sha256:fa72764ca018aa7b739d66e80f521b10714219e7662f9bf9a32e8a0d308a724e",
     "tests/TirNaNog.Tests/SourceCommandTests.cs": "sha256:080ee05df5f7b3d6737a8279b685a98885ac4d0ba92af83496aaf567a9f5ae42",
+    "tests/TirNaNog.Tests/SourceRemovalTests.cs": "sha256:190e7d235e94eea75880c457222f4cf9974aaaeaff5a0d9dc77b4d8f68dd64ba",
     "tests/TirNaNog.Tests/StateMachineTests.cs": "sha256:2fa9754fd2444f081a3eba91ad1627c7a33e8e9208d49808031259ca706833d1",
     "tests/TirNaNog.Tests/StatuslineCommandTests.cs": "sha256:8a13936452a55ff78f3a1347dfc1c386ddfffe72d9940cdb873193851c0af153",
     "tests/TirNaNog.Tests/StopCommandTests.cs": "sha256:1c4e38bf4f83a44a882d7e85168a91cff6a42e9b21630705ff22c984d72d1d09",
@@ -693,6 +694,11 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "BatchArguments"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "SourceRemoval"
     }
   ],
   "resolvedCatalog": [

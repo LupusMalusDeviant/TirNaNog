@@ -78,10 +78,19 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
    Offen für den Nutzer: die Protokollfassung steigt damit auf 2 (N33) – ein noch laufender Dienst des
    alten Baus muss vor dem Tausch der Dateien beendet werden; ob das so gewollt ist, gehört zur Abnahme
    der Nachträge.
-4. [Claude-prüfbar] **Befund 8 – Quelle und Schlüssel werden nicht in einem Zug gelöscht** (mittel).
+4. [erledigt] [Claude-prüfbar] **Befund 8 – Quelle und Schlüssel werden nicht in einem Zug gelöscht** (mittel).
    `src/TirNaNog.Dienst/SourceManager.cs`, `src/TirNaNog.Dienst/SecretManager.cs`. Ein Abbruch dazwischen
    ließe einen Schlüssel ohne Quelle zurück; eine spätere Quelle mit derselben Kennung bekäme ihn.
    Vertrag 0009.
+   *Ergebnis (2026-12-12):* der Befund stimmt. Nachgestellt: Quelle „Mammut" mit Schlüssel, ihre Zeile aus
+   der Ablage genommen (der Stand nach einem Abbruch), neue Quelle „Mammut" mit anderer Adresse – sie hatte
+   den alten Schlüssel. Dasselbe, wenn der Dienst die Zeile einer Quelle beim Start nicht mehr lesen kann.
+   Jetzt geht erst der Schlüssel, dann die Quelle; eine neue Quelle beginnt ohne gespeicherten Schlüssel;
+   scheitert ein Löschen, geschieht keins von beiden. In einem Zug der Ablage läuft es weiterhin nicht
+   (zwei Module, zwei Verbindungen) – die Reihenfolge macht den Abbruch ungefährlich. Nebenbei gefunden und
+   behoben: ein zurückgebliebener Schlüssel unter der Kennung einer Quelle anderer Art (Ollama) ging zwar
+   an keine Sitzung, ihr Profil startete aber nicht. Regeln, Probe und Tests stehen im Nachtrag N29 vom
+   2026-12-12 in Vertrag 0009.
 5. [Claude-prüfbar] **Befund 12 – die Aufzeichnung der Signale schreibt ganze Hook-Daten** (mittel).
    `src/TirNaNog.Dienst/SessionManager.cs`, `src/TirNaNog/Commands/Signal.cs`. Bei eingeschalteter
    Aufzeichnung könnten Zugangsdaten aus Werkzeug-Ausgaben in `signale.jsonl` landen. Nur aufzeichnen,
