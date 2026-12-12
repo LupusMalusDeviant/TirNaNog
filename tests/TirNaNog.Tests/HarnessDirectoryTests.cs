@@ -24,7 +24,7 @@ public sealed class HarnessDirectoryTests
           "name": "Beispiel-CLI",
           "homepage": "https://beispiel.example/cli",
           "program": "beispiel",
-          "version": { "arguments": ["version", "--kurz"] },
+          "version": { "arguments": ["version"] },
           "launch": { "arguments": ["chat"] },
           "resume": { "arguments": ["chat", "--continue"] },
           "model": { "arguments": ["--model", "{model}"] },
@@ -97,7 +97,7 @@ public sealed class HarnessDirectoryTests
         harness.Homepage.ShouldBe("https://beispiel.example/cli");
         harness.Problem.ShouldBeNull();
         harness.Capabilities.ShouldBe(new HarnessCapabilities(Signals: false, Resume: true, Usage: false, Skills: true, Mcp: false));
-        hub.Host.Queries.Where(q => q.Path == @"C:\fake\beispiel.exe").Select(q => q.Arguments).Distinct().ShouldBe(["version --kurz"]);
+        hub.Host.Queries.Where(q => q.Path == @"C:\fake\beispiel.exe").Select(q => q.Arguments).Distinct().ShouldBe(["version"]);
 
         var listed = await client.ListHarnessesAsync(Cancel);
         listed.Select(h => h.Id).ShouldBe(["claude", "codex", "opencode", "agy", "generic", "signal", "beispiel"]);

@@ -483,6 +483,10 @@ Umgebung des Dienstes, lief ein Abo-Profil still über die API-Abrechnung.
   Quelle (Vertrag 0004, B2: was später kommt, gewinnt). Daran ändert sich nichts.
 - Als Name der Schlüsselvariable einer Quelle und als Token-Variable des MCP-Eintrags geht sie damit
   nicht mehr; dort galt das für die anderen vier schon.
+- Eine Quelle, die mit diesem Namen schon gespeichert ist, bleibt beim Laden bestehen und behält ihre
+  Kennung (zweite Runde des Reviews): fiele sie weg, würde die Kennung frei, und ihr gespeicherter
+  Schlüssel hinge an der nächsten Quelle gleichen Namens. Ändern lässt sie sich erst, wenn die Variable
+  einen eigenen Namen bekommt oder der Schlüssel im Schlüsselspeicher liegt. Nachweis: `SecretLaunchTests`.
 
 Nachweis: `AdaptersTests` (eine geerbte Variable erreicht keine Abo-Sitzung, bei Claude Code und Codex,
 und die Meldung nennt den Wert nicht) und `ProfileBindingTests` (geerbt, entfernt, von der Bindung neu

@@ -16,7 +16,7 @@ public sealed class DescribedAdapterTests
           "id": "beispiel",
           "name": "Beispiel-CLI",
           "program": "beispiel",
-          "version": { "arguments": ["version", "--kurz"] },
+          "version": { "arguments": ["version"] },
           "launch": { "arguments": ["chat"] },
           "resume": { "arguments": ["chat", "--continue"] },
           "model": { "arguments": ["--model", "{model}"] },
@@ -97,7 +97,7 @@ public sealed class DescribedAdapterTests
         var info = Adapter(host).Detect();
 
         info.ShouldBe(new HarnessInfo(Installed: true, "3.14.1", @"C:\fake\beispiel.exe", VersionChecked: true));
-        host.Queries.ShouldBe([(@"C:\fake\beispiel.exe", "version --kurz")]);
+        host.Queries.ShouldBe([(@"C:\fake\beispiel.exe", "version")]);
     }
 
     [Fact]

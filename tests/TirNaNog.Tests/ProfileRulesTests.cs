@@ -62,6 +62,8 @@ public sealed class ProfileRulesTests
     [InlineData("Zugangsdaten", "--verbose", "--auth-token", "wert-im-klartext")]
     [InlineData("Zugangsdaten", "--password=wert-im-klartext")]
     [InlineData("Zugangsdaten", "--client_secret", "wert-im-klartext")]
+    [InlineData("Zugangsdaten", "--password wert-im-klartext")]
+    [InlineData("Zugangsdaten", "--api-key wert-im-klartext")]
     public void Arguments_that_start_headless_skip_consent_or_name_a_model_are_refused(string hint, params string[] arguments)
     {
         var problem = ProfileRules.ArgumentProblem(arguments).ShouldNotBeNull();

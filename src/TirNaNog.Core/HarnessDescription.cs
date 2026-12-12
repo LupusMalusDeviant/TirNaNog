@@ -681,13 +681,14 @@ public static class HarnessDescriptionRules
         return null;
     }
 
-    /// <summary>Womit eine Frage nach der Fassung beginnt.</summary>
+    /// <summary>Die Fragen nach der Fassung, die eine Beschreibung nennen kann.</summary>
     public static IReadOnlyList<string> VersionWords { get; } = ["--version", "-version", "-v", "-V", "version"];
 
     /// <summary>
     /// Prüft die Frage nach der Fassung. Sie läuft ohne Rückfrage, sobald der Hub die CLI kennt, und darf
-    /// deshalb nichts anderes sein als diese Frage: sie beginnt mit einem der <see cref="VersionWords"/>,
-    /// danach kommen nur Schalter ohne Wert. Ein Unterbefehl oder ein Paketname käme so nie zur Ausführung.
+    /// deshalb nichts anderes sein als diese Frage: genau ein Argument, eines der <see cref="VersionWords"/>.
+    /// Kein weiterer Schalter – mit einem Paketverwalter als Programm änderte schon <c>version --patch</c>
+    /// etwas.
     /// </summary>
     public static string? VersionProblem(IReadOnlyList<string> arguments)
     {
@@ -696,21 +697,10 @@ public static class HarnessDescriptionRules
             return "Ohne Argument wäre die Frage nach der Fassung ein Start.";
         }
 
-        if (!VersionWords.Contains(arguments[0], StringComparer.Ordinal))
-        {
-            return $"die Frage nach der Fassung beginnt mit einem von {string.Join(", ", VersionWords)}; "
+        return arguments.Count == 1 && VersionWords.Contains(arguments[0], StringComparer.Ordinal)
+            ? null
+            : $"die Frage nach der Fassung ist genau eines von {string.Join(", ", VersionWords)}; "
                 + "sie läuft ohne Rückfrage und darf nichts anderes ausführen.";
-        }
-
-        foreach (var argument in arguments.Skip(1))
-        {
-            if (!argument.StartsWith('-') || argument.Contains('=', StringComparison.Ordinal))
-            {
-                return "nach dem ersten Argument der Frage nach der Fassung gehen nur Schalter ohne Wert.";
-            }
-        }
-
-        return null;
     }
 
     /// <summary>Nennt den ersten Platzhalter in <paramref name="text"/>, der an dieser Stelle nicht geht.</summary>

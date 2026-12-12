@@ -8,6 +8,13 @@ Erledigt vor dem Push, mit Nachtrag im Vertrag: Befund 2 (`ANTHROPIC_AUTH_TOKEN`
 0003), Befund 3 (Frage nach der Fassung, Vertrag 0008 N93), Befund 4 (Zugangsdaten in Argumenten, Vertrag
 0004 N45 und Vertrag 0008 N94), Befund 13 (Wert hinter einer unbekannten Option, Vertrag 0009 N28).
 
+Die zweite Runde des Reviews (2026-12-12, über diese Korrekturen) nannte die Befunde 1 und 13 behoben und
+drei Restpunkte. Mit Entscheidung des Nutzers vom selben Tag sind sie mit der kleinsten Änderung behoben,
+ohne dritte Runde: die Frage nach der Fassung ist genau ein Argument (Befund 3, `version --patch`); der
+Name eines Schalters endet auch am Leerraum (Befund 4, `--password wert` in einer Zeile); eine Quelle,
+die mit `ANTHROPIC_AUTH_TOKEN` als Schlüsselvariable gespeichert ist, bleibt beim Laden bestehen (Folge
+aus Befund 2). Der vierte Punkt der zweiten Runde ist Schritt 7.
+
 ## Ziel
 
 Jeder offene Befund ist entweder am Code widerlegt oder behoben, mit einem Test, der den Fehlerfall zeigt,
@@ -51,29 +58,36 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
    Home-Ordner** (mittel). `tests/TirNaNog.Tests/EndToEndTests.cs`, `src/TirNaNog.Dienst/UsageManager.cs`.
    Läuft der Zeitgeber für den Verbrauch, könnte er wirkliche Dateien der CLIs lesen. Home, Variablen und
    Katalog des Tests verlegen.
+7. [Claude-prüfbar] **Aus der zweiten Runde – gespeicherte Profile mit Zugangsdaten in den Argumenten**
+   (mittel). `src/TirNaNog.Dienst/ProfileManager.cs`, `src/TirNaNog.Adapters/CliAdapter.cs`. N45 prüft
+   beim Anlegen und Ändern; ein Profil, das schon so in der Ablage liegt, startet weiter, und
+   `profile.list` gibt die Argumente zurück. Vorschlag des Reviews: das Profil behalten, die Argumente in
+   Antworten schwärzen und den Start sperren, bis es geändert ist. Dazu: die übrigen Meldungen zu
+   Argumenten nennen den Schalter bis zum Gleichheitszeichen; steht in derselben Zeile dahinter ein
+   Leerraum und ein Wert, wiederholen sie ihn.
 
 ### Richtigkeit
 
-7. [Claude-prüfbar] **Befund 11 – gescheiterte MCP-Befehle gelten als gelungen** (mittel).
+8. [Claude-prüfbar] **Befund 11 – gescheiterte MCP-Befehle gelten als gelungen** (mittel).
    `src/TirNaNog.Dienst/SystemHost.cs` (`Query`), `src/TirNaNog.Dienst/McpSync.cs`. Der Exit-Code wird
    nicht gelesen; ein unlesbarer Stand danach zählt als Erfolg. Vertrag 0006.
 
 ### Vor dem ersten Release
 
-8. [Claude-prüfbar] **Befund 6 – der Release-Workflow baut nichts Brauchbares** (hoch, stimmt).
+9. [Claude-prüfbar] **Befund 6 – der Release-Workflow baut nichts Brauchbares** (hoch, stimmt).
    `.github/workflows/release.yml`, `scripts/publish.sh`, `scripts/publish.ps1`. Der Workflow sucht
    `tir-na-nog`, das Programm heißt `tirnanog`; er ruft `publish.ps1 -Rid` auf, den Parameter gibt es
    nicht; er erwartet `artifacts/<rid>/`, gebaut wird nach `dist\`; hochgeladen würde eine einzelne Datei
    ohne die SQLite-Bibliothek, den Katalog und die Oberfläche. Er läuft nur bei einem Tag `v*`. Namen,
    Ordner und Parameter angleichen, je Plattform ein Archiv des ganzen Ordners.
-9. [braucht Nutzer/Unreal/Hardware] Entscheiden, wie ein Release unter Windows signiert wird. Der
-   Workflow erwartet die `.pfx` als Secret im Repository (`SIGN_PFX_BASE64`, `SIGN_PFX_PASSWORD`); die
-   Hausregel sagt, dass die `.pfx` den Rechner nicht verlässt. Entweder signiert der Nutzer das Release
-   auf seinem Rechner, oder er hinterlegt die Secrets selbst.
+10. [braucht Nutzer/Unreal/Hardware] Entscheiden, wie ein Release unter Windows signiert wird. Der
+    Workflow erwartet die `.pfx` als Secret im Repository (`SIGN_PFX_BASE64`, `SIGN_PFX_PASSWORD`); die
+    Hausregel sagt, dass die `.pfx` den Rechner nicht verlässt. Entweder signiert der Nutzer das Release
+    auf seinem Rechner, oder er hinterlegt die Secrets selbst.
 
 ### Gehört in einen eigenen Vertrag
 
-10. [braucht Nutzer/Unreal/Hardware] **Befund 5 – der Dienst läuft nicht unter Linux und macOS** (hoch,
+11. [braucht Nutzer/Unreal/Hardware] **Befund 5 – der Dienst läuft nicht unter Linux und macOS** (hoch,
     stimmt, bekannt). `Hub.OpenDefault` wirft außerhalb von Windows, weil es dort kein ConPTY gibt; die
     Suche nach Programmen kennt nur Windows. Das ist der Kern des vorgeschlagenen Vertrags „entfernte
     Rechner" (PTY für Unix, Start des Dienstes je Plattform). Bis dahin laufen unter Linux nur die Tests
@@ -98,7 +112,7 @@ Das Programm in `dist\` ist aus `4c969d3` gebaut und nennt diese Kennung weiter,
 
 ### Offen aus Befund 1
 
-11. [braucht Nutzer/Unreal/Hardware] Die Beispiele in den Verträgen 0002 und 0004 und in
+12. [braucht Nutzer/Unreal/Hardware] Die Beispiele in den Verträgen 0002 und 0004 und in
     `docs/runbooks/bauen-und-starten.md` nennen den Ordner `X:\CodingAdventures2\TirNaNog`, ein Test den
     Pfad `C:\Users\Anwender\…`. Nichts davon nennt eine Person; ob es trotzdem durch erfundene Pfade
     ersetzt werden soll, entscheidet der Nutzer.
@@ -117,6 +131,8 @@ Das Programm in `dist\` ist aus `4c969d3` gebaut und nennt diese Kennung weiter,
 
 1. Die Nachträge abnehmen, die vor dem Push entstanden sind: Vertrag 0003 (Nachtrag vom 2026-12-12),
    Vertrag 0004 N45, Vertrag 0008 N93 bis N95, Vertrag 0009 N28.
-2. Schritt 9 entscheiden (Signieren eines Release).
-3. Schritt 10 entscheiden (Vertrag „entfernte Rechner").
-4. Schritt 11 entscheiden (Beispielpfade).
+2. Schritt 10 entscheiden (Signieren eines Release).
+3. Schritt 11 entscheiden (Vertrag „entfernte Rechner").
+4. Schritt 12 entscheiden (Beispielpfade).
+5. Wissen: die Korrekturen aus der zweiten Runde (Commit nach `bfca98b`) hat kein Review mehr gesehen; die
+   Markierung für den Push nennt das Review deshalb als übersprungen.

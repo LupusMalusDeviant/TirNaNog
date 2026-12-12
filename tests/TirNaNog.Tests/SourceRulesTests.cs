@@ -60,6 +60,9 @@ public sealed class SourceRulesTests
     [InlineData("--hf-token", "--hf-token")]
     [InlineData("-token", "-token")]
     [InlineData("--Password=x", "--Password")]
+    [InlineData("--password wert in einer zeile", "--password")]
+    [InlineData("--api-key\twert", "--api-key")]
+    [InlineData("--hf-token  wert", "--hf-token")]
     public void An_argument_that_carries_a_credential_is_found(string argument, string expected)
     {
         SourceRules.FindSecretArgument(["--port", "8080", argument, "wert"]).ShouldBe(expected);

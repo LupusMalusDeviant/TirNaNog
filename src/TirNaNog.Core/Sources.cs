@@ -300,6 +300,14 @@ public static class SourceRules
     }
 
     /// <summary>
+    /// Ein Name, der als Schlüsselvariable einer Quelle ging, bis er zum Abo-Schutz kam (Vertrag 0003,
+    /// Nachtrag vom 2026-12-12). Eine damit gespeicherte Quelle bleibt beim Laden bestehen: fiele sie weg,
+    /// würde ihre Kennung frei, und ihr gespeicherter Schlüssel hinge an der nächsten Quelle gleichen Namens.
+    /// Neu eintragen oder ändern lässt sich eine Quelle mit diesem Namen nicht.
+    /// </summary>
+    public static bool KeptKeyVariable(string name) => string.Equals(name, "ANTHROPIC_AUTH_TOKEN", StringComparison.Ordinal);
+
+    /// <summary>
     /// Prüft den Namen der Variable mit dem Schlüssel (Vertrag 0008, Regel 23): Großbuchstaben, Ziffern und
     /// Unterstrich, keine Schlüsselvariable des Abo-Schutzes und keine des Hubs. Liefert den Grund, sonst null.
     /// </summary>
@@ -359,7 +367,15 @@ public static class SourceRules
                 continue;
             }
 
-            var name = argument.Split('=', 2)[0];
+            // Der Name endet am Gleichheitszeichen oder am ersten Leerraum: wer „--password wert“ in eine
+            // Zeile schreibt, hat ein Argument mit beidem darin. Zurück geht nur der Name, nie der Wert.
+            var cut = 0;
+            while (cut < argument.Length && argument[cut] != '=' && !char.IsWhiteSpace(argument[cut]))
+            {
+                cut++;
+            }
+
+            var name = argument[..cut];
             var bare = name.TrimStart('-').Replace('_', '-').ToLowerInvariant();
             if (bare.StartsWith("api-key", StringComparison.Ordinal) || bare.StartsWith("apikey", StringComparison.Ordinal))
             {

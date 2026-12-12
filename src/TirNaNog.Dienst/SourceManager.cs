@@ -565,7 +565,8 @@ public sealed class SourceManager : IDisposable
         if (SourceRules.NormalizeCompatibleEndpoint(stored.Endpoint, out _) is not { } endpoint
             || SourceRules.NormalizeBasePath(stored.BasePath, out _) is not { } basePath
             || SourceRules.ApisProblem(stored.Apis) is not null
-            || (stored.KeyVariable is { } key && SourceRules.KeyVariableProblem(key) is not null))
+            || (stored.KeyVariable is { } key && SourceRules.KeyVariableProblem(key) is not null
+                && !SourceRules.KeptKeyVariable(key)))
         {
             return null;
         }

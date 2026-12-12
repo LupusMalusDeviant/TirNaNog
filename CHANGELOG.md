@@ -319,10 +319,14 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
     der Umgebung des Dienstes, lief ein Abo-Profil von Claude Code still über die API-Abrechnung (Vertrag
     0003, Nachtrag vom 2026-12-12).
   - Die Frage nach der Fassung in der Beschreibung einer CLI konnte ein beliebiger Befehl sein und lief
-    beim Aufnehmen ohne Rückfrage. Sie beginnt jetzt mit `--version`, `-version`, `-v`, `-V` oder `version`,
-    danach kommen nur Schalter ohne Wert (Vertrag 0008, N93).
+    beim Aufnehmen ohne Rückfrage. Sie ist jetzt genau ein Argument: `--version`, `-version`, `-v`, `-V`
+    oder `version` (Vertrag 0008, N93). Eine eigene Beschreibung mit mehr Argumenten an dieser Stelle ist
+    ungültig, bis sie geändert ist.
   - Profile und Beschreibungen nahmen Schalter für Zugangsdaten wie `--api-key <wert>` an und speicherten
-    den Wert im Klartext. Solche Schalter sind jetzt ungültig (Vertrag 0004, N45, und Vertrag 0008, N94).
+    den Wert im Klartext. Solche Schalter sind jetzt ungültig, auch wenn Schalter und Wert als ein Argument
+    in einer Zeile stehen (Vertrag 0004, N45, und Vertrag 0008, N94).
+  - Eine Quelle, die mit `ANTHROPIC_AUTH_TOKEN` als Schlüsselvariable gespeichert ist, bleibt beim Laden
+    bestehen und behält ihre Kennung; neu eintragen lässt sich der Name nicht (Vertrag 0003).
   - `--password=<wert>` und `--key=<wert>` wurden abgewiesen, die Fehlermeldung wiederholte aber den Wert.
     „Unbekannte Option" nennt jetzt nur den Namen (Vertrag 0009, N28).
 - Der Hinweis „braucht dich" nach der Abweisung eines Gates hielt nur bis zum nächsten Zustandswechsel der

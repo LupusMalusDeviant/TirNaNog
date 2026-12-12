@@ -504,8 +504,14 @@ wurde angenommen, der Wert lag im Klartext in der Ablage und kam mit `profile.li
 |---|---|---|
 | N45 | Regel 22 | Ein Schalter für Zugangsdaten ist in den Argumenten eines Profils ungültig: `--api-key`, `--apikey` und Schalter, deren letztes Wort `token`, `secret`, `password`, `passwd` oder `key` ist – dieselbe Prüfung wie für die Argumente einer Quelle. `--max-tokens` ist keiner. Die Meldung nennt den Schalter, nie den Wert, und verweist auf den Schlüsselspeicher. Geprüft wird beim Anlegen und Ändern; ein Profil, das schon so gespeichert ist, ändert der Hub nicht von selbst. |
 
-Nachweis: `ProfileRulesTests`, fünf Formen (`--schalter wert`, `--schalter=wert`, hinter anderen
-Argumenten, mit Unterstrich), jeweils ohne den Wert in der Meldung.
+Der Name eines Schalters endet am Gleichheitszeichen oder am ersten Leerraum: `--password wert` in einer
+Zeile der Oberfläche ist ein Argument und gilt wie `--password` (zweite Runde des Reviews).
+
+Nachweis: `ProfileRulesTests`, sieben Formen (`--schalter wert` als zwei Argumente und als eines,
+`--schalter=wert`, hinter anderen Argumenten, mit Unterstrich), jeweils ohne den Wert in der Meldung.
+
+Offen, in Plan 0006: ein Profil, das schon mit solchen Argumenten gespeichert ist, startet weiter und kommt
+mit `profile.list` zurück.
 
 ## Befund zur Bindung je CLI – abgenommen am 2026-12-09
 

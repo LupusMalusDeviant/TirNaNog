@@ -1461,18 +1461,22 @@ Installation selbst war echt und galt für den ganzen Rechner.
 - **N93 Die Frage nach der Fassung ist nichts als diese Frage** (ergänzt N7 und N8; Befund 3 des Reviews).
   Sie läuft ohne Rückfrage, sobald der Hub eine Beschreibung aufnimmt. Bisher galt für `version` nur die
   Verbotsliste der anderen Listen; eine Beschreibung konnte so als „Fassung" einen beliebigen Befehl
-  nennen, etwa `install -g <paket>` mit einem Paketverwalter als Programm. Jetzt beginnt `version` mit
-  einem von `--version`, `-version`, `-v`, `-V`, `version`, und danach kommen nur Schalter ohne Wert
-  (`version --kurz` geht, `version paket` und `--version --registry=…` nicht). Alles, was etwas
-  ausführt, bleibt bei `update`, `uninstall` und den Wegen der Verwaltung: mit Plan und Rückfrage.
+  nennen, etwa `install -g <paket>` mit einem Paketverwalter als Programm. Jetzt ist `version` genau ein
+  Argument, eines von `--version`, `-version`, `-v`, `-V`, `version`. Ein weiterer Schalter geht nicht:
+  mit einem Paketverwalter als Programm änderte schon `version --patch` etwas (zweite Runde des Reviews).
+  Alles, was etwas ausführt, bleibt bei `update`, `uninstall` und den Wegen der Verwaltung: mit Plan und
+  Rückfrage. Das ist eine Liste von Wörtern, kein Beweis: was ein fremdes Programm bei `--version` tut,
+  prüft der Hub nicht. Eine eigene Beschreibung des Nutzers, die mehr als ein Argument nennt, ist damit
+  ungültig, bis sie geändert ist.
 - **N94 Kein Schalter für Zugangsdaten in den Argumenten einer Beschreibung** (Befund 4). Für jede Liste
   gilt dieselbe Prüfung wie für die Argumente einer Quelle: `--api-key`, `--apikey` und Schalter, deren
   letztes Wort `token`, `secret`, `password`, `passwd` oder `key` ist, sind ungültig. `--max-tokens` ist
-  keiner. Die Meldung nennt den Schalter, nie seinen Wert.
+  keiner. Die Meldung nennt den Schalter, nie seinen Wert. Der Name eines Schalters endet am
+  Gleichheitszeichen oder am ersten Leerraum: `--password wert` als ein Argument gilt wie `--password`.
 - **N95 `ANTHROPIC_AUTH_TOKEN`** steht jetzt in der Liste des Abo-Schutzes (Vertrag 0003, Nachtrag vom
   2026-12-12; Befund 2). Der Punkt „Bekannt" im Nachweis zu Schritt 14 ist damit erledigt.
 
-Nachweis: `HarnessDescriptionTests` (sieben gültige und sieben ungültige Fragen nach der Fassung, sechs
+Nachweis: `HarnessDescriptionTests` (fünf gültige und zehn ungültige Fragen nach der Fassung, acht
 Schalter für Zugangsdaten quer über die Listen) und `DescribedAdapterTests` (ein Adapter aus einer
 solchen Beschreibung entsteht nicht und fragt nichts). Der mitgelieferte Katalog fragt überall mit
 `--version` und bleibt gültig.

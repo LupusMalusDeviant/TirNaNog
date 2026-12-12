@@ -354,6 +354,8 @@ public sealed class HarnessDescriptionTests
     [InlineData("model", "--password")]
     [InlineData("update", "--client-secret")]
     [InlineData("uninstall", "--apikey")]
+    [InlineData("resume", "--password wert")]
+    [InlineData("launch", "--api-key wert")]
     public void A_switch_that_takes_credentials_is_invalid_in_every_argument_list(string field, string argument)
     {
         var problem = Problem(With($$"""  "{{field}}": { "arguments": ["{{argument}}", "x"] }  """));
@@ -372,14 +374,15 @@ public sealed class HarnessDescriptionTests
     [InlineData("\"-V\"")]
     [InlineData("\"-version\"")]
     [InlineData("\"version\"")]
-    [InlineData("\"version\", \"--kurz\"")]
-    [InlineData("\"--version\", \"--json\", \"-q\"")]
-    public void The_version_question_starts_with_a_version_word_and_goes_on_with_plain_switches(string arguments)
+    public void The_version_question_is_exactly_one_of_five_words(string arguments)
     {
         Valid(With($$"""  "version": { "arguments": [{{arguments}}] }  """));
     }
 
     [Theory]
+    [InlineData("\"version\", \"--kurz\"")]
+    [InlineData("\"version\", \"--patch\"")]
+    [InlineData("\"--version\", \"--json\"")]
     [InlineData("\"install\", \"-g\", \"paket\"")]
     [InlineData("\"install\"")]
     [InlineData("\"--help\"")]

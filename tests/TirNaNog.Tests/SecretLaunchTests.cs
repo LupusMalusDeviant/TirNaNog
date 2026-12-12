@@ -339,6 +339,45 @@ public sealed class SecretLaunchTests
     }
 
     [Fact]
+    public async Task A_source_saved_with_a_variable_that_later_joined_the_guard_stays_and_keeps_its_id()
+    {
+        var dataDir = Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
+        try
+        {
+            string sourceId;
+            await using (var first = Service(dataDir: dataDir))
+            {
+                var client = await first.ConnectAsync();
+                (var source, _, _) = await KeyedAsync(client, KeyName);
+                sourceId = source.Id;
+            }
+
+            // So lag eine Quelle in der Ablage, solange der Name als Schlüsselvariable noch ging.
+            Sql(dataDir, $"UPDATE sources SET json = replace(json, '{KeyName}', '{ClaudeAdapter.LoginVariable}')");
+            await using var hub = Service(dataDir: dataDir);
+            var again = await hub.ConnectAsync();
+
+            var kept = (await again.ListSourcesAsync(Cancel)).Single();
+            kept.Id.ShouldBe(sourceId);
+            kept.KeyVariable.ShouldBe(ClaudeAdapter.LoginVariable);
+            kept.Key.ShouldBe(SourceKeyOrigin.Store);
+
+            // Die Kennung ist vergeben: eine zweite Quelle gleichen Namens bekommt weder sie noch den Schlüssel.
+            var second = await again.AddSourceAsync(Compatible(endpoint: Zweite), Cancel);
+            second.Id.ShouldNotBe(sourceId);
+            second.Key.ShouldBe(SourceKeyOrigin.None);
+
+            // Neu eintragen lässt sich der Name nicht mehr.
+            var refused = await FailsAsync(() => again.AddSourceAsync(Compatible("Dritte", Dritte, ClaudeAdapter.LoginVariable), Cancel));
+            refused.Message.ShouldContain(ClaudeAdapter.LoginVariable);
+        }
+        finally
+        {
+            Drop(dataDir);
+        }
+    }
+
+    [Fact]
     public async Task A_stored_key_that_cannot_be_read_stops_the_start_until_it_is_entered_again()
     {
         var dataDir = Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
