@@ -32,11 +32,15 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
 
 ### Sicherheit
 
-1. [Claude-prüfbar] **Befund 7 – die Pipe weist entfernte Clients nicht ab** (mittel).
+1. [erledigt] [Claude-prüfbar] **Befund 7 – die Pipe weist entfernte Clients nicht ab** (mittel).
    `src/TirNaNog.Dienst/HubServer.cs` (`CreateListener`), `src/TirNaNog.Dienst/DataChannel.cs`.
    `PipeOptions.CurrentUserOnly` regelt die Rechte; laut Review setzt die Laufzeit unter Windows
    `PIPE_REJECT_REMOTE_CLIENTS` nicht. Prüfen an der Laufzeit, dann für beide Pipes entfernte Clients
    abweisen. Vertrag 0002.
+   *Ergebnis (2026-12-12):* der Befund stimmt. Eine Pipe mit `CurrentUserOnly` war über
+   `\\127.0.0.1\pipe\…` erreichbar, und der Dienst sah den Client als entfernt. Beide Pipes entstehen jetzt
+   in `src/TirNaNog.Dienst/LocalPipe.cs` mit dem Schalter; Regel, Probe und Tests stehen im Nachtrag vom
+   2026-12-12 in Vertrag 0002.
 2. [Claude-prüfbar] **Befund 9 – `.cmd` und `.bat` laufen über `cmd.exe`** (mittel).
    `src/TirNaNog.Pty/CommandLine.cs`, `src/TirNaNog.Dienst/SystemHost.cs`, `src/TirNaNog.Core/Mcp.cs`.
    Sonderzeichen der Shell in Argumenten (etwa in einer MCP-Adresse) könnten etwas anderes ausführen als
@@ -145,7 +149,8 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
   solche an). Das berührt jede CLI, die über npm installiert ist, und braucht eine Probe mit einer
   Wegwerf-Konfiguration.
 - Befund 7 lässt sich über die Schnittstelle von .NET nicht mit einem Schalter beheben; es braucht eine
-  Zugriffsregel oder einen eigenen Aufruf von Windows.
+  Zugriffsregel oder einen eigenen Aufruf von Windows. *Eingetreten und erledigt (Schritt 1):* die
+  Zugriffsregel reichte in der Probe nicht, es ist der eigene Aufruf geworden.
 
 ## Prüfliste für den Nutzer
 

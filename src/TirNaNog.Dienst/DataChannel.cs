@@ -27,12 +27,7 @@ internal sealed class DataChannel : IDisposable
         PipeName = pipeName;
         Owner = owner;
         _onInput = onInput;
-        _pipe = new NamedPipeServerStream(
-            pipeName,
-            PipeDirection.InOut,
-            1,
-            PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        _pipe = LocalPipe.Create(pipeName, maxInstances: 1);
         if (replay.Length > 0)
         {
             _queue.Enqueue(replay);

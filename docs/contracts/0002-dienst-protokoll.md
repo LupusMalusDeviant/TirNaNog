@@ -13,7 +13,8 @@ Ereignis `gate` in `signal.report` verarbeitet der Dienst selbst · ergänzt dur
 2026-12-11): `Harness` mit `origin`, `enabled`, `way`, `ways`, `latest`, `homepage` und `problem`;
 `harnessId` ist keine feste Liste mehr; `Session.maintenance`; `harness.describe`, `harness.forget`,
 `harness.setEnabled`, `harness.setWay`, `harness.check`, `harness.plan`, `harness.run`, `harness.changed`,
-`harness.removed`, der Befehl `cli` und die Fehler `-32016` bis `-32018`
+`harness.removed`, der Befehl `cli` und die Fehler `-32016` bis `-32018` · Nachtrag vom 2026-12-12 (unten,
+**zur Abnahme**): die Pipes nehmen nur Clients von diesem Rechner an
 
 ## Zweck
 
@@ -193,3 +194,44 @@ die unter ihnen steht.
    beendet", gleich mit welchem Exit-Code die CLI geht oder ob der Dienst nach 5 Sekunden nachhelfen musste.
    `exitCode` trägt weiter den wirklichen Wert. Endet die Sitzung von selbst, bevor das Ende wirkt, gilt wie
    bisher der Exit-Code.
+
+## Nachtrag vom 2026-12-12 – die Pipes nehmen nur Clients von diesem Rechner an (zur Abnahme)
+
+Anlass ist Befund 7 des Reviews vor dem ersten Push (Plan 0006, Schritt 1). Unter „Transport" steht für den
+Steuerkanal „Zugriff nur für diesen Nutzer". Das war erfüllt, sagte aber nichts darüber, **von wo** der
+Nutzer kommt.
+
+- **Was galt.** Steuerkanal und Datenkanal entstanden mit `PipeOptions.CurrentUserOnly`. Das regelt die
+  Rechte: Besitzer ist der Nutzer, nur er hat Zugriff. Unter Windows ist eine solche Pipe trotzdem über
+  `\\rechner\pipe\name` erreichbar, also über den Dateidienst des Rechners, für jeden, der sich dort als
+  derselbe Nutzer anmeldet. Wer das Passwort des Nutzers hat und den Rechner im Netz erreicht, konnte so
+  Sitzungen starten und in Terminals tippen.
+- **Was jetzt gilt.** Beide Pipes nehmen nur Clients von diesem Rechner an. Der Dienst legt sie unter
+  Windows selbst an (`CreateNamedPipe` mit `PIPE_REJECT_REMOTE_CLIENTS`), mit denselben Rechten wie bisher;
+  Windows weist einen Client über das Netz schon beim Öffnen ab („Zugriff verweigert"). Für Clients auf
+  dem Rechner ändert sich nichts, auch nicht für die Einzelinstanz-Sperre. Außerhalb von Windows bleibt es
+  bei `CurrentUserOnly`; dort gibt es diesen Weg nicht.
+- **Was nicht reicht.** Eine Zugriffsregel, die Anmeldungen über das Netz verweigert (Kennung `NETWORK`),
+  hält den Weg über die eigene Adresse des Rechners nicht auf; das hat die Probe gezeigt. Deshalb der
+  Schalter von Windows und keine Regel.
+- **Grenze im Grundriss.** `TirNaNog.Dienst` ruft dafür eine Windows-Funktion selbst auf
+  (`src/TirNaNog.Dienst/LocalPipe.cs`); bisher stand P/Invoke nur in `TirNaNog.Pty`. Der Pipe-Server gehört
+  laut Vertrag 0001 zum Dienst, deshalb liegt der Aufruf dort.
+
+Nachweis:
+
+- Probe an der Laufzeit (.NET 10.0.13, Windows 10.0.26300), je eine Pipe mit zufälligem Namen, Client über
+  `.`, `127.0.0.1`, `localhost` und den Rechnernamen. Mit `CurrentUserOnly`: alle vier verbunden, über die
+  drei Netzwege sah der Dienst einen entfernten Client (`GetNamedPipeClientComputerName`). Mit der Regel
+  gegen `NETWORK`: dasselbe. Mit `PIPE_REJECT_REMOTE_CLIENTS`: lokal verbunden, die drei Netzwege
+  „Zugriff verweigert".
+- `LocalPipeTests`: der Steuerkanal und der Datenkanal eines angehängten Terminals weisen einen Client über
+  `\\127.0.0.1\pipe\…` ab und nehmen danach den lokalen an. Gegenprobe: ohne den Schalter scheitern beide
+  Tests. Ist der Netzweg auf einem Rechner zu (kein Dateidienst), werden sie übersprungen, nicht grün.
+- Native AOT: die Befehlszeile aus dem Arbeitsstand, mit `scripts\publish.ps1 -Out` in einen Scratch-Ordner
+  gebaut (keine Warnung, signiert, „Valid"), als Dienst mit eigenem Datenordner und eigener Pipe. Clients
+  über `127.0.0.1`, `localhost` und den Rechnernamen: „Zugriff verweigert". Ein roher Client über `.` und
+  `tirnanog ls`: verbunden. Ein zweiter `tirnanog serve` auf derselben Pipe meldet den laufenden Dienst.
+  `dist\` ist dabei nicht neu gebaut worden.
+- Nicht geprüft: ein Client von einem **anderen** Rechner. Geprüft ist der Netzweg des eigenen Rechners;
+  dass Windows beide gleich behandelt, sagt die Beschreibung des Schalters, nicht ein eigener Lauf.

@@ -3,6 +3,8 @@
   <!-- Sitzungsverwaltung, Pipe-Server, Signalannahme, Datenhaltung (Vertrag 0001). -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- LocalPipe ruft CreateNamedPipe selbst auf (Vertrag 0002, Nachtrag vom 2026-12-12): LibraryImport braucht das. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

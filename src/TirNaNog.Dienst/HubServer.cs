@@ -209,12 +209,8 @@ public sealed class HubServer : IAsyncDisposable
         }
     }
 
-    private static NamedPipeServerStream CreateListener(string pipeName, bool first) => new(
-        pipeName,
-        PipeDirection.InOut,
-        NamedPipeServerStream.MaxAllowedServerInstances,
-        PipeTransmissionMode.Byte,
-        PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | (first ? PipeOptions.FirstPipeInstance : PipeOptions.None));
+    private static NamedPipeServerStream CreateListener(string pipeName, bool first) =>
+        LocalPipe.Create(pipeName, NamedPipeServerStream.MaxAllowedServerInstances, first);
 
     private async Task TickAsync(CancellationToken cancellationToken)
     {

@@ -165,6 +165,7 @@
     "tests/TirNaNog.Tests/HarnessMaintenanceTests.cs": "sha256:a96ffabe2c6a2f174c19e326dab93e469895110a5567178f0251664b372dba6a",
     "tests/TirNaNog.Tests/HubServiceTests.cs": "sha256:b9e64eae705dfbcfd92a821df702ca7300087edfda154a8985d1f0ebdf551479",
     "tests/TirNaNog.Tests/LineReaderTests.cs": "sha256:8df058b890dd2092d0823cff74eb18ea9a8c86ec783bd7fbadcd5ae0962f7cb3",
+    "tests/TirNaNog.Tests/LocalPipeTests.cs": "sha256:fbd9e2ba0ad38ba8a1f3016a29974ad50960c68f49b1bb2cb274ab2d5f9c5815",
     "tests/TirNaNog.Tests/LsCommandTests.cs": "sha256:d60ee4f3aa45443f0acb83c2b535f760b444b121cdbc631a715be9ff776b7e89",
     "tests/TirNaNog.Tests/MaintenanceRulesTests.cs": "sha256:cd80a2ec59f52c88577cafbe56b37de1b52bbcf7de2ecb87b771ab314bc5c9f1",
     "tests/TirNaNog.Tests/McpBindingTests.cs": "sha256:42ee5c62b2f0d84e06422c34c5da23a6fcfe1be69db9949f5b2db884cb9de644",
@@ -681,6 +682,11 @@
       "id": "plan",
       "version": "1.0.1",
       "name": "befunde-erstes-review"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "LocalPipe"
     }
   ],
   "resolvedCatalog": [
