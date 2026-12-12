@@ -236,6 +236,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 - Plan 0004, Schritt 1: die Regeln des Schlüsselspeichers im Kern (`SecretRules`) – Form von Schlüssel und
   Passwort, Vorrang des gespeicherten Schlüssels vor der Variable, Wartezeit nach falschen Passwörtern und
   der feste Name `TIRNANOG_SOURCE_KEY`. Gespeichert und verschlüsselt wird damit noch nichts.
+- Plan 0004, Schritt 2: der Schlüsselspeicher in der Ablage des Dienstes (`SecretStore`). Schlüssel liegen
+  mit AES-256-GCM verschlüsselt unter einem Hauptschlüssel, der nur verpackt unter dem Passwort des Nutzers
+  abgelegt ist (PBKDF2, 600 000 Runden); nach jedem Start ist der Speicher zu. Am Dienst hängt er noch
+  nicht. Vertrag 0009 bekommt dazu die Nachträge N1 bis N6 (zur Abnahme).
 - Plan 0005 „Bauumgebung in Docker" als Vormerkung für später: je Projekt ein Container, in dem die
   Agenten bauen und testen. Noch ohne Vertrag; der Plan nennt die sechs Fragen, die davor zu klären sind.
 

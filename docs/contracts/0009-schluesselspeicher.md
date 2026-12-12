@@ -1,7 +1,8 @@
 # Vertrag 0009 – Schlüsselspeicher: die Schlüssel der Quellen im Hub
 
 Status: **Angenommen** · 2026-12-12 · V1: b), überall ein Passwort · V2 bis V6: jeweils a) ·
-Entscheidung: `docs/adr/0008-schluessel-der-quellen-im-hub.md` · Bau: `docs/plans/0004-schluesselspeicher.md`
+Entscheidung: `docs/adr/0008-schluessel-der-quellen-im-hub.md` · Bau: `docs/plans/0004-schluesselspeicher.md` ·
+offen: die Nachträge N1 bis N6 aus dem Bau von Schritt 2 (zur Abnahme, unten)
 
 ## Zweck
 
@@ -256,6 +257,37 @@ Alles außer dem Fenster läuft auch in der CI unter Linux.
   geschlossenen Speicher fragt nach dem Passwort und startet danach.
 - **Nur der Nutzer kann prüfen:** eine wirkliche Sitzung über Mammouth oder Open WebUI mit gespeichertem
   Schlüssel (das ist Schritt 15 aus Plan 0003, dann ohne Umgebungsvariable).
+
+## Nachträge aus dem Bau von Schritt 2 (der Speicher in der Ablage) – N1 bis N6, zur Abnahme
+
+- **N1 Die Wartezeit weist ab, sie verzögert nicht.** Kommt ein Versuch vor Ablauf der Wartezeit, lehnt der
+  Dienst ihn sofort ab und nennt, in wie vielen Sekunden der nächste geht – auch wenn das Passwort stimmt.
+  Geprüft wird das Passwort dabei nicht. Eine Antwort, die bis zu einer Minute ausbleibt, hielte die
+  Verbindung des Aufrufers fest.
+- **N2 Was als Fehlversuch zählt.** Ein falsches Passwort bei `secrets.unlock` und ein falsches bisheriges
+  bei `secrets.setPassword`. Der Zähler steht nur im Speicher des Dienstes: ein Neustart setzt ihn zurück.
+- **N3 Die Ablage.** Neben `source_keys` steht die Tabelle `secret_vault` mit einer Zeile: Fassung der Form,
+  Salz, Rundenzahl und der verpackte Hauptschlüssel. Die Rundenzahl steht dort, damit sie später steigen
+  kann; ein neu gesetztes Passwort bekommt immer die aktuelle (600 000). Jeder Wert trägt eine eigene
+  zufällige Nonce.
+- **N4 Ein beschädigter Speicher sagt das.** Passt die Zeile in `secret_vault` nicht zur Form, meldet der
+  Dienst „beschädigt" statt „Passwort stimmt nicht"; der Ausweg ist `secrets.reset`.
+- **N5 Ein neuer Speicher beginnt leer.** Legt `secrets.setPassword` einen Speicher an, löscht es Reste in
+  `source_keys`: ohne den alten Hauptschlüssel wären sie nie mehr lesbar.
+- **N6 Das Passwort gilt, wie es getippt ist.** Der Dienst gleicht Zeichenformen nicht an. Wer den
+  Datenordner auf ein anderes System mitnimmt und im Passwort Zeichen wie Umlaute hat, muss sie dort in
+  derselben Form eingeben; manche Systeme setzen sie beim Tippen anders zusammen. Buchstaben ohne
+  Zusatzzeichen, Ziffern und Satzzeichen sind davon nicht betroffen.
+
+### Nachweis zu Schritt 2
+
+`SecretStoreTests`, 21 Fälle, alle auf jedem System (unter Linux in der CI mit OpenSSL): anlegen, speichern
+und lesen; nach einem neuen Start zu, nach dem Aufschließen lesbar; falsches Passwort; Wartezeit nach fünf
+Fehlversuchen mit gestellter Uhr; Passwort ändern nur mit dem bisherigen; leeren bei geschlossenem
+Speicher; ein Wert, der unter eine andere Quelle geschoben wurde, und ein veränderter Wert sind nicht
+lesbar; im Datenordner steht weder der Schlüssel noch das Passwort im Klartext (gesucht als UTF-8 und
+UTF-16, mit Gegenprobe an der Kennung der Quelle); ein kopierter Datenordner öffnet sich mit demselben
+Passwort. Am Dienst hängt der Speicher noch nicht; das ist Schritt 3.
 
 ## Entscheidungen
 

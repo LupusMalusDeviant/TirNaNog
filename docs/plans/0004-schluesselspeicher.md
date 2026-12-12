@@ -31,7 +31,7 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
    `variable`, `none` mit dem Vorrang aus Regel 6, Stand des Speichers `none`, `locked`, `open`, die
    Wartezeit nach Fehlversuchen, der feste Name `TIRNANOG_SOURCE_KEY`. Ohne Ein- und Ausgabe. Tests: jede
    Regel mit einem gültigen und einem ungültigen Fall.
-2. [Claude-prüfbar] `Dienst`: der Speicher in der Ablage – Hauptschlüssel erzeugen und unter dem Passwort
+2. [erledigt] [Claude-prüfbar] `Dienst`: der Speicher in der Ablage – Hauptschlüssel erzeugen und unter dem Passwort
    verpacken (PBKDF2, HMAC-SHA-256, mindestens 600 000 Runden, zufälliges Salz), Werte mit AES-256-GCM und
    der Kennung der Quelle als Zusatzwert, Tabelle `source_keys`. Anlegen, aufschließen, zuschließen,
    Passwort ändern, leeren, Wartezeit mit gestellter Uhr. Tests auf jedem System: hin und zurück; ein Wert

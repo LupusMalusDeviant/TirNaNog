@@ -185,6 +185,7 @@
     "tests/TirNaNog.Tests/ProjectServiceTests.cs": "sha256:f5df86f537923e9754cb5862b8d1b81f890d176cf8eb01cfb320d45b9ecfe632",
     "tests/TirNaNog.Tests/RpcConnectionTests.cs": "sha256:1e7849ea7f9139895b0fb9d8ea610495df8c81fa9a7b8e945d5b072dd81df284",
     "tests/TirNaNog.Tests/SecretRulesTests.cs": "sha256:f8ac710b12b108bb51dd88d290831927b727b83cbcac3bb885a1c09b6c146f3f",
+    "tests/TirNaNog.Tests/SecretStoreTests.cs": "sha256:e9b05b42f9baf9e581d8af0e7f855fe261733a052c39fda0116555d153ec905f",
     "tests/TirNaNog.Tests/SendCommandTests.cs": "sha256:bd5f242687d81d19b3beac1ce7718fed68259a9f47f92f98859981bff017bec3",
     "tests/TirNaNog.Tests/ServeCommandTests.cs": "sha256:b2e325bf29e60046aa6f49c77c479486cc3a49d2e48a38876c8e3ab6a1da601f",
     "tests/TirNaNog.Tests/SessionTrackerTests.cs": "sha256:57ea0ec8e928cbd972676a014ea8d73f92b72ada6ba6c0ded0052cb7a1935bba",
@@ -644,6 +645,11 @@
       "id": "plan",
       "version": "1.0.1",
       "name": "bauumgebung-docker"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "SecretStore"
     }
   ],
   "resolvedCatalog": [
