@@ -56,6 +56,11 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
    (`CommandLine.BatchArguments`) die Zeile so, dass `cmd.exe` jedes Argument wörtlich nimmt, und weist
    Zeilenumbruch und Nullzeichen ab. `src/TirNaNog.Core/Mcp.cs` ist unverändert. Regel, Probe und Tests
    stehen im Nachtrag vom 2026-12-12 in Vertrag 0001.
+   *Aus dem Review dieses Schrittes (2026-12-12), auf Entscheidung des Nutzers vor dem Push behoben:* ein
+   Argument mit Anführungszeichen geht nicht mehr an ein Skript (verdoppelt teilte `CommandLineToArgvW` es
+   am Leerzeichen), und eine Zeile über der Grenze von `cmd.exe` (8.191 Zeichen) startet nichts.
+   Offen für den Nutzer: Profile von Codex und OpenCode mit einem Anführungszeichen in den Argumenten
+   starten damit nicht mehr; ob das so bleiben soll, gehört zur Abnahme des Nachtrags.
 3. [Claude-prüfbar] **Befund 10 – die MCP-Rückfrage ist nicht an das gezeigte Ziel gebunden** (mittel).
    `src/TirNaNog/Commands/Mcp.cs`, `src/TirNaNog.Dienst/McpSync.cs`. Der Aufruf schickt nur die CLI und
    den Schalter „ersetzen"; ein anderer Client kann das Ziel dazwischen ändern. Außerdem laut Review:

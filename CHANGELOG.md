@@ -321,8 +321,8 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   jeder Administrator des Rechners Zugriff. Oberfläche und Befehlszeile prüfen den Besitzer entsprechend.
 - Argumente an ein Skript (`.cmd`, `.bat`, etwa die CLIs aus npm) kommen wörtlich an: `cmd.exe` führt
   nichts mehr aus, was hinter `&` oder `|` steht, und ersetzt `%NAME%` nicht. Ein Argument mit
-  Zeilenumbruch wird abgewiesen (Befund 9 des Reviews; Plan 0006, Schritt 2; Vertrag 0001, Nachtrag vom
-  2026-12-12).
+  Zeilenumbruch oder Anführungszeichen und eine Zeile über 8.191 Zeichen werden abgewiesen, bevor etwas
+  startet (Befund 9 des Reviews; Plan 0006, Schritt 2; Vertrag 0001, Nachtrag vom 2026-12-12).
 - Aus dem ersten Lauf der CI (Plan 0006): 35 Tests des MCP-Abgleichs scheiterten unter Linux, weil der
   nachgestellte Rechner der Tests den Programmnamen aus einem Windows-Pfad nicht erkannte; das Programm
   selbst war nicht betroffen. Vier Fehlalarme von gitleaks stehen in `.gitleaksignore`.

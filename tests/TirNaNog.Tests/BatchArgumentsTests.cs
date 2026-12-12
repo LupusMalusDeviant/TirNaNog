@@ -25,12 +25,55 @@ public sealed class BatchArgumentsTests : IDisposable
         $"x&&echo.{Marker}",
         $"x||echo.{Marker}",
         $"x&echo {Marker}",
+        $"x^&echo.{Marker}",
+        $"http://host/mcp?x=1&echo.{Marker}",
+    ];
+
+    /// <summary>Dieselbe Absicht mit einem Anführungszeichen: solche Argumente gehen gar nicht erst an ein Skript.</summary>
+    public static TheoryData<string> AttemptsWithQuotes() =>
+    [
         $"a\" & echo {Marker} & \"b",
         $"a\\\" & echo {Marker} & \\\"b",
         $"zwei worte\" & echo {Marker} & \"",
         $"x^\" & echo {Marker} & ^\"",
-        $"http://host/mcp?x=1&echo.{Marker}",
+        "sag \"hallo welt\"",
     ];
+
+    [Theory]
+    [MemberData(nameof(AttemptsWithQuotes))]
+    public void An_argument_with_a_quote_starts_nothing(string argument)
+    {
+        // Verdoppelt teilt CommandLineToArgvW das Argument am Leerzeichen, mit Rückstrich bricht es bei cmd.exe
+        // aus seinem Paar aus. Das Skript legt eine Datei an, sobald es läuft: sie darf nicht entstehen.
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Skripte für cmd.exe gibt es nur unter Windows.");
+        var trace = Path.Combine(_folder, "lief.txt");
+        var script = Script("zeige.cmd", "@echo off", "echo lief>\"%~dp0lief.txt\"", "echo ERSTES=%1");
+
+        Should.Throw<PtyStartException>(() => CommandLine.Build(script, ["--label", argument]))
+            .Message.ShouldContain("Anführungszeichen");
+        new SystemHost().Query(script, ["--label", argument], Limit).ShouldBeNull();
+
+        File.Exists(trace).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void The_longest_line_runs_and_one_character_more_starts_nothing()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Skripte für cmd.exe gibt es nur unter Windows.");
+        var trace = Path.Combine(_folder, "lief.txt");
+        var script = Script("zeige.cmd", "@echo off", "echo lief>>\"%~dp0lief.txt\"", "echo OK");
+        var room = CommandLine.MaxBatchLine - "\"cmd.exe\" ".Length - CommandLine.BatchArguments(script, ["x"]).Length + 1;
+        var longest = new string('a', room);
+
+        Run(CommandLine.Build(script, [longest])).ShouldBe(["OK"]);
+        Lines(new SystemHost().Query(script, [longest], Limit).ShouldNotBeNull()).ShouldBe(["OK"]);
+        File.ReadAllLines(trace).Length.ShouldBe(2);
+
+        Should.Throw<PtyStartException>(() => CommandLine.Build(script, [longest + "a"])).Message.ShouldContain("zu lang");
+        new SystemHost().Query(script, [longest + "a"], Limit).ShouldBeNull();
+        new SystemHost().Query(script, [new string('%', 1100)], Limit).ShouldBeNull();
+        File.ReadAllLines(trace).Length.ShouldBe(2);
+    }
 
     [Theory]
     [MemberData(nameof(Attempts))]
@@ -96,7 +139,7 @@ public sealed class BatchArgumentsTests : IDisposable
             "%OS%",
             "100%",
             "!wert!",
-            "sag \"hallo\"",
+            "it's",
             "ende\\",
             "C:\\ordner mit leer\\",
             "a;b",

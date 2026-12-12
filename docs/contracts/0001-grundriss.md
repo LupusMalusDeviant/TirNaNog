@@ -188,12 +188,21 @@ denen der Hub ein Programm startet: Sitzungen und Wartungsbefehle über `TirNaNo
 - **Was jetzt gilt.** Was der Hub als Argument zeigt, kommt beim Programm als genau dieses Argument an;
   `cmd.exe` führt nichts davon aus und ersetzt nichts darin. Die Zeile für `cmd.exe` baut eine Stelle für
   beide Wege (`CommandLine.BatchArguments` in `src/TirNaNog.Pty/CommandLine.cs`): jedes Argument, das mehr
-  trägt als Buchstaben, Ziffern und `# $ * + - . / : ? @ \ _`, steht in Anführungszeichen; ein
-  Anführungszeichen wird verdoppelt; vor jedem `%` steht eine Ersetzung, die nichts ergibt; `cmd.exe`
-  läuft mit `/v:OFF`, damit `!NAME!` stehen bleibt.
-- **Was abgewiesen wird.** Ein Argument mit Zeilenumbruch oder Nullzeichen lässt sich an ein Skript nicht
-  wörtlich übergeben. Dann startet nichts: die Sitzung scheitert mit dem Grund, der Auskunftsbefehl
-  liefert keine Antwort. Für gewöhnliche Programme (`.exe`) ändert sich nichts.
+  trägt als Buchstaben, Ziffern und `# $ * + - . / : ? @ \ _`, steht in Anführungszeichen; vor jedem `%`
+  steht eine Ersetzung, die nichts ergibt; `cmd.exe` läuft mit `/v:OFF`, damit `!NAME!` stehen bleibt.
+- **Was abgewiesen wird.** Dreierlei lässt sich an ein Skript nicht wörtlich übergeben, und dann startet
+  nichts: die Sitzung scheitert mit dem Grund, der Auskunftsbefehl liefert keine Antwort. Für gewöhnliche
+  Programme (`.exe`) ändert sich nichts.
+  - Ein Argument mit **Zeilenumbruch oder Nullzeichen**.
+  - Ein Argument mit **Anführungszeichen**. Windows kennt zwei Leseweisen für eine Befehlszeile. Ein
+    verdoppeltes Anführungszeichen liest die C-Laufzeit richtig (so liest node), `CommandLineToArgvW` aber
+    teilt das Argument am nächsten Leerzeichen: `sag "hallo welt"` kam als `sag "hallo` und `welt"` an.
+    Die andere Schreibweise (`\"`) lässt `cmd.exe` aus dem Paar fallen. Was hinter einem Skript liest,
+    weiß der Hub nicht. Das trifft Profile von Codex und OpenCode mit einem Anführungszeichen in den
+    Argumenten: sie starten nicht mehr und nennen den Grund.
+  - Eine **Zeile über 8.191 Zeichen**. So viel nimmt `cmd.exe`, sein eigener Name eingerechnet; darüber
+    bricht es mit „Die Befehlszeile ist zu lang." ab, und das sähe wie eine Antwort des Skripts aus.
+    Gemessen wird die fertige Zeile, also mit den Ersetzungen vor jedem `%` (je acht Zeichen).
 - **Was unverändert bleibt.** Skripte für PowerShell (`.ps1`) und die Regeln für die MCP-Adresse aus
   Vertrag 0006 (kein Leerraum, kein Anführungszeichen, kein `%`).
 - **Grenze.** Der Hub schützt den Weg bis in das Skript. Was das Skript selbst mit seinen Argumenten tut,
@@ -207,12 +216,20 @@ Nachweis:
   Zeile für Sitzungen und die bisherige für Auskunftsbefehle gaben bei `x&echo INJIZIERT` beide erst
   `ERSTES=x` und dann `INJIZIERT` aus; bei einem Argument mit `\"` lief der Befehl hinter dem
   Anführungszeichen.
-- `BatchArgumentsTests` (25 Tests, an wirklichen Skripten): neun Versuche, einen zweiten Befehl
+- `BatchArgumentsTests` (25 Tests, an wirklichen Skripten): sieben Versuche, einen zweiten Befehl
   unterzubringen, je auf beiden Wegen; `%OS%` kommt als `%OS%` an; hinter einem Skript, das wie die Starter
   von npm mit `%*` weiterreicht, liest ein Programm 17 Argumente unverändert (darunter `a&b`, `a|b`,
-  `^dach`, `%OS%`, `100%`, `!wert!`, `sag "hallo"`, `ende\`, eine Adresse mit `&`); Zeilenumbruch,
+  `^dach`, `%OS%`, `100%`, `!wert!`, `it's`, `ende\`, eine Adresse mit `&`); Zeilenumbruch,
   Wagenrücklauf und Nullzeichen werden abgewiesen. Am Stand davor scheiterten 13 von 21; Gegenprobe mit
   Anführungszeichen nur bei Leerzeichen: 9 von 25 scheitern.
+- Aus dem Review dieses Schrittes (2026-12-12), beide Befunde an `cmd.exe` nachgestellt. Mit verdoppelten
+  Anführungszeichen kam `sag "hallo welt"` hinter einem Starter nach npm-Art in zwei Teilen an (gelesen von
+  PowerShell, das wie `CommandLineToArgvW` liest); 1.100 Prozentzeichen ergaben eine Zeile von 8.934
+  Zeichen, und `cmd.exe` meldete „Die Befehlszeile ist zu lang." mit Code 1. Die Grenze ist ausgemessen:
+  mit und ohne die Schalter `/e:ON /v:OFF` lief die Zeile bis genau 8.191 Zeichen einschließlich
+  `"cmd.exe" `, ein Zeichen mehr nicht. Tests dazu: fünf Argumente mit Anführungszeichen starten auf beiden
+  Wegen nichts (das Skript legte sonst eine Datei an); die längste Zeile läuft auf beiden Wegen, ein
+  Zeichen mehr und 1.100 Prozentzeichen starten nichts.
 - `ConPtyTests`: im wirklichen Pseudo-Terminal legt ein Argument `x&echo.>datei` an ein Skript keine Datei
   an. `CommandLineTests`: die Zeile im Wortlaut.
 - Native AOT: die Befehlszeile aus dem Arbeitsstand, mit `scripts\publish.ps1 -Out` in einen Scratch-Ordner

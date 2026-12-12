@@ -5,6 +5,9 @@ namespace TirNaNog.Pty;
 /// <summary>Findet Programme wie die Shell und baut Befehlszeilen und Umgebungsblöcke für Windows.</summary>
 public static class CommandLine
 {
+    /// <summary>So viele Zeichen nimmt cmd.exe als Befehlszeile, sein eigener Name eingerechnet.</summary>
+    public const int MaxBatchLine = 8191;
+
     private static readonly string[] DefaultExtensions = [".COM", ".EXE", ".BAT", ".CMD"];
 
     /// <summary>
@@ -76,10 +79,18 @@ public static class CommandLine
     /// ausführt. cmd.exe liest seine Zeile anders als andere Programme: <c>&amp;</c>, <c>|</c>, <c>&lt;</c>,
     /// <c>&gt;</c> und <c>^</c> gelten außerhalb von Anführungszeichen als Befehl, <c>\"</c> schützt ein
     /// Anführungszeichen nicht, und <c>%NAME%</c> wird auch innerhalb ersetzt. Deshalb steht hier jedes
-    /// Argument in Anführungszeichen, das mehr als Buchstaben, Ziffern und einige harmlose Zeichen trägt, ein
-    /// Anführungszeichen wird verdoppelt, und vor jedem <c>%</c> steht eine Ersetzung, die nichts ergibt.
+    /// Argument in Anführungszeichen, das mehr als Buchstaben, Ziffern und einige harmlose Zeichen trägt, und
+    /// vor jedem <c>%</c> steht eine Ersetzung, die nichts ergibt.
+    /// <para>
+    /// Ein Anführungszeichen im Argument geht nicht: verdoppelt liest es die C-Laufzeit richtig,
+    /// <c>CommandLineToArgvW</c> aber teilt das Argument am nächsten Leerzeichen, und <c>\"</c> lässt cmd.exe
+    /// aus dem Paar fallen. Was hinter dem Skript liest, weiß der Hub nicht.
+    /// </para>
     /// </summary>
-    /// <exception cref="PtyStartException">Ein Argument trägt einen Zeilenumbruch oder ein Nullzeichen.</exception>
+    /// <exception cref="PtyStartException">
+    /// Ein Argument trägt ein Anführungszeichen, einen Zeilenumbruch oder ein Nullzeichen, oder die Zeile ist
+    /// länger, als cmd.exe sie nimmt.
+    /// </exception>
     public static string BatchArguments(string script, IReadOnlyList<string> arguments)
     {
         if (script.Contains('"', StringComparison.Ordinal) || HasBreak(script))
@@ -100,6 +111,12 @@ public static class CommandLine
                     "Ein Argument mit Zeilenumbruch oder Nullzeichen lässt sich an ein Skript (.cmd, .bat) nicht übergeben.");
             }
 
+            if (argument.Contains('"', StringComparison.Ordinal))
+            {
+                throw new PtyStartException(
+                    "Ein Argument mit Anführungszeichen lässt sich an ein Skript (.cmd, .bat) nicht wörtlich übergeben.");
+            }
+
             line.Append(' ');
             var quote = argument.Length == 0 || argument[^1] == '\\' || argument.Any(NeedsQuotes);
             if (quote)
@@ -115,7 +132,18 @@ public static class CommandLine
             }
         }
 
-        return line.Append('"').ToString();
+        line.Append('"');
+
+        // cmd.exe zählt die ganze Zeile, mit seinem eigenen Namen davor, und bricht darüber mit einer Meldung
+        // ab, die wie eine Antwort des Skripts aussähe. Gerechnet wird mit der längeren der beiden
+        // Schreibweisen des Namens („"cmd.exe" " bei Auskunftsbefehlen).
+        if (line.Length + "\"cmd.exe\" ".Length > MaxBatchLine)
+        {
+            throw new PtyStartException(
+                $"Die Befehlszeile für ein Skript (.cmd, .bat) ist zu lang: cmd.exe nimmt höchstens {MaxBatchLine} Zeichen.");
+        }
+
+        return line.ToString();
     }
 
     /// <summary>Setzt ein Argument so in Anführungszeichen, dass CommandLineToArgvW es unverändert liest.</summary>
@@ -197,9 +225,8 @@ public static class CommandLine
 
     /// <summary>
     /// Hängt <paramref name="text"/> für cmd.exe an und liefert die Zahl der Rückstriche an seinem Ende.
-    /// Ein Anführungszeichen wird verdoppelt (so bleibt cmd im selben Zustand, und das Programm dahinter liest
-    /// eines), die Rückstriche davor ebenfalls. Vor „%" steht „%%cd:~,": die Ersetzung ergibt nichts und
-    /// hält cmd davon ab, „%NAME%" zu ersetzen.
+    /// Vor „%" steht „%%cd:~,": die Ersetzung ergibt nichts und hält cmd davon ab, „%NAME%" zu ersetzen.
+    /// Der Text trägt kein Anführungszeichen; das prüft der Aufrufer.
     /// </summary>
     private static int AppendForBatch(StringBuilder line, string text)
     {
@@ -212,11 +239,7 @@ public static class CommandLine
             }
             else
             {
-                if (c == '"')
-                {
-                    line.Append('\\', backslashes).Append('"');
-                }
-                else if (c == '%')
+                if (c == '%')
                 {
                     line.Append("%%cd:~,");
                 }

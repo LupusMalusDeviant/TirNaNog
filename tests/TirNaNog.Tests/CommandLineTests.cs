@@ -50,8 +50,6 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("", "\"\"")]
     [InlineData("zwei worte", "\"zwei worte\"")]
     [InlineData("a&b", "\"a&b\"")]
-    [InlineData("sag \"hallo\"", "\"sag \"\"hallo\"\"\"")]
-    [InlineData("pfad\\\"x", "\"pfad\\\\\"\"x\"")]
     [InlineData("ende\\", "\"ende\\\\\"")]
     [InlineData("%PATH%", "\"%%cd:~,%PATH%%cd:~,%\"")]
     public void Arguments_for_a_batch_script_are_quoted_for_cmd(string argument, string expected)
@@ -64,6 +62,35 @@ public sealed class CommandLineTests : IDisposable
     public void A_script_path_with_a_quote_is_refused()
     {
         Should.Throw<PtyStartException>(() => CommandLine.BatchArguments("C:\\npm\\co\"dex.cmd", []));
+    }
+
+    [Theory]
+    [InlineData("sag \"hallo welt\"")]
+    [InlineData("\"")]
+    [InlineData("pfad\\\"x")]
+    public void An_argument_with_a_quote_is_refused_for_a_batch_script(string argument)
+    {
+        // Keine Schreibweise stimmt für beide Leseweisen von Windows und übersteht das Weiterreichen im Skript.
+        Should.Throw<PtyStartException>(() => CommandLine.BatchArguments(@"C:\npm\codex.cmd", ["--label", argument]))
+            .Message.ShouldContain("Anführungszeichen");
+        Should.Throw<PtyStartException>(() => CommandLine.Build(@"C:\npm\codex.cmd", ["--label", argument]));
+        CommandLine.Build(@"C:\tools\claude.exe", [argument]).ShouldContain("\\\"");
+    }
+
+    [Fact]
+    public void A_line_for_a_batch_script_ends_at_the_limit_of_cmd()
+    {
+        // Gerechnet wird mit dem Namen in Anführungszeichen davor, wie ihn Auskunftsbefehle schreiben.
+        const string Script = @"C:\npm\codex.cmd";
+        var room = CommandLine.MaxBatchLine - "\"cmd.exe\" ".Length - CommandLine.BatchArguments(Script, ["x"]).Length + 1;
+
+        var longest = CommandLine.BatchArguments(Script, [new string('a', room)]);
+
+        ("\"cmd.exe\" " + longest).Length.ShouldBe(CommandLine.MaxBatchLine);
+        Should.Throw<PtyStartException>(() => CommandLine.BatchArguments(Script, [new string('a', room + 1)]))
+            .Message.ShouldContain("zu lang");
+        Should.Throw<PtyStartException>(() => CommandLine.BatchArguments(Script, [new string('%', 1100)]))
+            .Message.ShouldContain("zu lang");
     }
 
     [Fact]
