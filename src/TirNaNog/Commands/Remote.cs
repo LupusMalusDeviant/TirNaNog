@@ -64,6 +64,10 @@ internal static class Remote
 
             error.WriteLine($"{command}: {e.Message}{Detail(e)}");
         }
+        catch (HubNotAnsweringException)
+        {
+            error.WriteLine($"{command}: {Serve.NobodyAnswers(host)}");
+        }
         catch (TimeoutException)
         {
             error.WriteLine(host.StartService is null

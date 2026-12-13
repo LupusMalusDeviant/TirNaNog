@@ -15,7 +15,9 @@ Ereignis `gate` in `signal.report` verarbeitet der Dienst selbst · ergänzt dur
 `harness.setEnabled`, `harness.setWay`, `harness.check`, `harness.plan`, `harness.run`, `harness.changed`,
 `harness.removed`, der Befehl `cli` und die Fehler `-32016` bis `-32018` · Nachtrag vom 2026-12-12 (unten,
 **zur Abnahme**): die Pipes nehmen nur Clients von diesem Rechner an · Nachtrag vom 2026-12-12 aus Vertrag
-0006, N30 bis N33 (**zur Abnahme**): `mcp.apply` und `mcp.remove` nennen das Gezeigte, `protocol` ist `2`
+0006, N30 bis N33 (**zur Abnahme**): `mcp.apply` und `mcp.remove` nennen das Gezeigte, `protocol` ist `2` ·
+Nachtrag vom 2026-12-13 (unten, **zur Abnahme**): die Anmeldung hat eine Frist; eine Pipe, an der niemand
+antwortet, ist kein fehlender Dienst
 
 ## Zweck
 
@@ -251,3 +253,74 @@ Nachweis:
   dann bei gemischten Rechten zueinander finden.
 - Nicht geprüft: ein Client von einem **anderen** Rechner. Geprüft ist der Netzweg des eigenen Rechners;
   dass Windows beide gleich behandelt, sagt die Beschreibung des Schalters, nicht ein eigener Lauf.
+
+## Nachtrag vom 2026-12-13 – die Anmeldung hat eine Frist (zur Abnahme)
+
+Anlass ist Plan 0006, Schritt 21. Der Vertrag sagt, dass `hub.hello` die erste Nachricht jeder Verbindung
+ist, aber nicht, wie lange ein Client auf die Antwort wartet.
+
+- **Was galt.** Die Frist eines Clients galt nur für das Öffnen der Pipe. Hielt jemand die Pipe, ohne auf
+  `hub.hello` zu antworten – ein Dienst, der hängt, oder ein fremdes Programm unter demselben Namen –,
+  wartete jeder Befehl und die Oberfläche ohne Ende, auch `tirnanog serve` und `tirnanog serve --stop`.
+- **Was jetzt gilt.** Auf die Antwort auf `hub.hello` wartet ein Client höchstens eine Frist lang; sie
+  beginnt, wenn die Pipe offen ist. Läuft sie ab, schließt er die Verbindung, und das ist ein eigener
+  Fehler: **die Pipe ist belegt, aber dort antwortet kein Dienst.** Bricht der Aufrufer vorher ab, bleibt
+  das ein Abbruch.
+- **Kein fehlender Dienst.** „Kein Dienst da" heißt weiter: die Pipe ließ sich in der Frist nicht öffnen.
+  Nur dann starten Oberfläche und Befehlszeile ihn selbst (Vertrag 0001, „Dienst nicht erreichbar"). Hält
+  jemand die Pipe und schweigt, wird **kein** zweiter Dienst gestartet – er könnte die Pipe nicht belegen.
+- **Grenze: eine Pipe, die es gibt, die aber keinen Client annimmt.** Unter Windows lässt sich eine Pipe
+  auch dann nicht öffnen, wenn es sie gibt, aber keine ihrer Instanzen frei ist – etwa bei einem Dienst,
+  der nichts mehr annimmt, nachdem der erste Client gekommen und gegangen ist (Plan 0006, Punkt 22). Das
+  unterscheidet der Client nicht von einer fehlenden Pipe: es gilt als „kein Dienst da", wie bisher. Der
+  eigene Fehler dieses Nachtrags gilt nur, wenn die Verbindung zustande kam (Plan 0006, Punkt 25).
+- **Die Fristen.**
+
+  | Wer | Pipe öffnen | Antwort auf `hub.hello` |
+  |---|---|---|
+  | Befehle und Oberfläche, erster Versuch | 400 ms | 15 s |
+  | Befehle und Oberfläche, nachdem sie den Dienst gestartet haben | 15 s | 15 s |
+  | `tirnanog serve`, wenn die Pipe schon belegt ist | 15 s | 15 s |
+  | `tirnanog serve --stop` | 1 s | 1 s |
+  | `tirnanog signal` | 500 ms | 500 ms, zusammen mit allem anderen höchstens 500 ms |
+  | `tirnanog statusline` | 1 s | 1 s, zusammen mit allem anderen höchstens 1 s |
+
+  Beim ersten Versuch hat die Antwort die lange Frist, weil ein Dienst seine Pipe belegt, bevor er
+  Verbindungen annimmt: wer in diesem Augenblick kommt, wartet auf ihn, statt ihn für stumm zu halten.
+- **Was der Nutzer liest.** Jeder Befehl, der den Dienst braucht, endet mit 1 und
+  „Die Pipe … ist belegt, aber dort antwortet kein Dienst. Hängt ein Dienst, muss sein Prozess (tirnanog)
+  beendet werden."; die Oberfläche zeigt dasselbe in ihrer Zeile zum Dienst und bietet das erneute
+  Verbinden an. `tirnanog signal` und `tirnanog statusline` schweigen wie bei einem fehlenden Dienst.
+- **Abweichung von „Aus Stufe A", Punkt 5.** `tirnanog serve --stop` „meldet einen nicht laufenden Dienst
+  und endet mit 0". Das gilt weiter, wenn sich die Pipe nicht öffnen lässt. Hält jemand die Pipe und
+  schweigt, meldet der Befehl das und endet mit **1**: „es läuft kein Dienst" wäre falsch, und beendet ist
+  damit nichts – auch nicht die Sitzungen eines Dienstes, der hängt.
+- **Was sich nicht ändert.** Das Protokoll auf der Leitung, `protocol` bleibt `2`. Für Aufrufe **nach**
+  der Anmeldung gibt es weiter keine Frist; hängt ein Dienst erst dann, wartet der Befehl wie bisher.
+
+Nachweis:
+
+- Nachgestellt am Stand davor mit `HubHelloLimitTests` in der ersten Fassung (6 Tests, jeder mit einer
+  eigenen Grenze, damit er rot wird statt zu hängen): 5 rot, jeder wartete bis zu seiner Grenze (8 oder
+  40 Sekunden) – das Verbinden selbst, `ls`, `serve --stop` und `serve`.
+- `HubHelloLimitTests`, 11 Tests, unter Windows und im Linux-Container je 0 rot. Den Dienst, der hängt,
+  stellt eine Pipe dar, die dem Nutzer gehört: einmal nimmt sie den Client nicht einmal an, einmal liest
+  sie die Anmeldung und schweigt. Geprüft: das Ende nach der Frist mit dem eigenen Fehler; dass der Client
+  die Verbindung dabei schließt; die eigene Frist für die Antwort in beiden Richtungen; ohne Pipe der
+  allgemeine Fehler nach der Frist der Pipe; der Abbruch des Aufrufers bleibt ein Abbruch; ein Dienst, der
+  länger braucht als 400 ms, wird abgewartet und kein zweiter gestartet; `ls`, `serve --stop` und `serve`
+  mit Meldung, Exitcode und ohne gestarteten Dienst.
+- Gegenprobe mit 15 Veränderungen, je gebaut und mit dieser Klasse gelaufen: 14 machen 1 bis 6 von 11
+  Tests rot. Die fünfzehnte – die Oberfläche meldet die stumme Pipe wie einen fehlenden Dienst – bleibt
+  grün: den Text in der Oberfläche deckt kein Test, er ist nur gebaut und gelesen.
+- Probe an der Native-AOT-Datei aus dem Arbeitsstand (mit `scripts\publish.ps1 -Out` in einen
+  Scratch-Ordner gebaut, signiert, „Valid"), eigene Pipe und eigener Datenordner, die Pipe von einem Skript
+  mit drei Instanzen gehalten, an denen niemand annimmt: `serve --stop` nach 1 s, `ls` nach 15 s und
+  `serve` nach 15 s, jeweils Exitcode 1 und die Meldung oben; ohne Pipe meldet `serve --stop` wie bisher
+  „Es läuft kein Dienst" mit Exitcode 0. Danach lief kein Prozess des Hubs, der Datenordner der Probe war
+  nicht einmal angelegt. `dist\` ist dabei nicht neu gebaut worden.
+- Dieselbe Probe zeigt die Grenze: ist keine Instanz mehr frei, meldet `serve --stop` „Es läuft kein
+  Dienst" mit Exitcode 0, und `ls` startet einen Dienst, der die Pipe nicht belegen kann, und meldet nach
+  15 s „hat aber seine Pipe nicht geöffnet".
+- Nicht geprüft: die Oberfläche am Fenster; ein wirklicher Dienst, der hängt (geprüft ist eine Pipe, die
+  sich so verhält); unter Linux der Weg über einen wirklichen Dienst, den es dort nicht gibt.

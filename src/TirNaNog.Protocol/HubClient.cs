@@ -5,6 +5,29 @@ using TirNaNog.Core;
 namespace TirNaNog.Protocol;
 
 /// <summary>
+/// Die Pipe ließ sich öffnen, aber auf <c>hub.hello</c> kam in der Frist keine Antwort: jemand hält die
+/// Pipe – ein Dienst, der hängt oder noch startet, oder ein fremdes Programm unter demselben Namen. Das ist
+/// etwas anderes als „kein Dienst da": einen weiteren zu starten hilft nicht.
+/// </summary>
+public sealed class HubNotAnsweringException : TimeoutException
+{
+    public HubNotAnsweringException()
+        : this("Die Pipe ist belegt, aber dort antwortet kein Dienst.")
+    {
+    }
+
+    public HubNotAnsweringException(string message)
+        : base(message)
+    {
+    }
+
+    public HubNotAnsweringException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}
+
+/// <summary>
 /// Client des Dienstes: verbindet sich, meldet sich mit hub.hello an und bietet jede Methode aus
 /// Vertrag 0002 als Aufruf. Oberfläche und Befehlszeile benutzen nur diese Klasse.
 /// </summary>
@@ -29,17 +52,35 @@ public sealed class HubClient : IAsyncDisposable
     /// <summary>
     /// Verbindet und meldet an. Ist kein Dienst da, endet der Versuch nach <paramref name="timeout"/> mit
     /// <see cref="TimeoutException"/>; passt die Fassung nicht, mit <see cref="RpcException"/> -32001.
+    /// Dieselbe Frist gilt danach für die Antwort auf <c>hub.hello</c>: bleibt sie aus, endet der Versuch
+    /// mit <see cref="HubNotAnsweringException"/> (Vertrag 0002, Nachtrag vom 2026-12-13).
+    /// </summary>
+    public static Task<HubClient> ConnectAsync(
+        string pipeName,
+        string clientName,
+        TimeSpan timeout,
+        Action<string, JsonElement?>? onNotification,
+        CancellationToken cancellationToken) =>
+        ConnectAsync(pipeName, clientName, timeout, timeout, onNotification, cancellationToken);
+
+    /// <summary>
+    /// Wie oben, mit einer eigenen Frist für die Antwort auf <c>hub.hello</c>: <paramref name="timeout"/>
+    /// sagt, wie lange die Pipe zum Öffnen haben darf, <paramref name="answerTimeout"/>, wie lange danach
+    /// der Dienst für seine Antwort.
     /// </summary>
     public static async Task<HubClient> ConnectAsync(
         string pipeName,
         string clientName,
         TimeSpan timeout,
+        TimeSpan answerTimeout,
         Action<string, JsonElement?>? onNotification,
         CancellationToken cancellationToken)
     {
         var pipe = await LocalPipeClient.ConnectAsync(pipeName, timeout, cancellationToken).ConfigureAwait(false);
         var connection = new RpcConnection(pipe, handler: null, onNotification);
         var reader = Task.Run(() => connection.RunAsync(CancellationToken.None), CancellationToken.None);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(answerTimeout);
         try
         {
             var hub = await connection.CallAsync(
@@ -47,8 +88,14 @@ public sealed class HubClient : IAsyncDisposable
                 new HelloParams(clientName, ProtocolVersion.Current),
                 ProtocolJson.Default.HelloParams,
                 ProtocolJson.Default.HelloResult,
-                cancellationToken).ConfigureAwait(false);
+                limit.Token).ConfigureAwait(false);
             return new HubClient(connection, reader, hub);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Nicht der Aufrufer hat abgebrochen, die Frist ist abgelaufen.
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw new HubNotAnsweringException();
         }
         catch
         {

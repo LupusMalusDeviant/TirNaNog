@@ -400,13 +400,32 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 
 ### Offen aus Schritt 14
 
-21. [Claude-prüfbar] **Der Client wartet ohne Frist auf die Antwort auf `hub.hello`** (niedrig).
+21. [erledigt] [Claude-prüfbar] **Der Client wartet ohne Frist auf die Antwort auf `hub.hello`** (niedrig).
     `src/TirNaNog.Protocol/HubClient.cs`, `ConnectAsync`. Die Frist gilt nur für das Öffnen der Pipe. Hält
     jemand die Pipe, ohne zu antworten – ein Dienst, der hängt, oder ein fremdes Programm unter demselben
     Namen –, wartet jeder Befehl und die Oberfläche ohne Ende; `serve` meldet dann auch nicht „belegt, aber
     dort antwortet kein Dienst". Gesehen in der Gegenprobe zu Schritt 14: unter einer Veränderung, die den
     Dienst still enden ließ und die Pipe offen hielt, hing der Test, bis er von Hand beendet wurde.
     Behebung: dieselbe Frist auch für die Antwort auf `hub.hello`; läuft sie ab, eine `TimeoutException`.
+    *Ergebnis (2026-12-13):* der Befund stimmt und ist behoben. Nachgestellt am Stand davor: 5 von 6 Tests
+    rot, jeder wartete bis zu seiner eigenen Grenze – das Verbinden, `ls`, `serve --stop` und `serve`.
+    Jetzt gilt die Frist des Clients auch für die Antwort; sie beginnt, wenn die Pipe offen ist. Läuft sie
+    ab, schließt der Client die Verbindung und meldet einen **eigenen** Fehler (`HubNotAnsweringException`,
+    eine `TimeoutException`). Den braucht es, weil alle Aufrufer eine `TimeoutException` bisher als „kein
+    Dienst da" lasen: mit der Frist allein hätten Befehle und Oberfläche einen zweiten Dienst gestartet, der
+    die Pipe nicht belegen kann, und `serve --stop` hätte „Es läuft kein Dienst" mit Exitcode 0 gemeldet.
+    Jetzt starten sie nichts und melden „Die Pipe … ist belegt, aber dort antwortet kein Dienst";
+    `serve --stop` endet dann mit 1. Beim ersten Versuch von Befehlen und Oberfläche bleibt die Frist für
+    die Pipe 400 ms, die Antwort hat 15 s: ein Dienst belegt seine Pipe, bevor er annimmt, und wer in dem
+    Augenblick kommt, soll auf ihn warten. Vertrag 0002, Nachtrag vom 2026-12-13 (zur Abnahme), mit einer
+    Abweichung von „Aus Stufe A", Punkt 5, für `serve --stop`. Nachweis: `HubHelloLimitTests` (11 Tests,
+    unter Windows und Linux 0 rot); Gegenprobe mit 15 Veränderungen, 14 rot, die fünfzehnte (der Text in
+    der Oberfläche) deckt kein Test; Probe an der Native-AOT-Datei gegen eine gehaltene Pipe: `serve --stop`
+    nach 1 s, `ls` und `serve` nach 15 s, jeweils Exitcode 1 und die Meldung, kein Prozess blieb zurück.
+    **Nicht geprüft:** die Oberfläche am Fenster; ein wirklicher Dienst, der hängt. **Grenze:** die Probe
+    zeigt einen Nachbarfall, den der Schritt nicht behebt (Punkt 25). Aufrufe nach der Anmeldung haben
+    weiter keine Frist. Im ersten Linux-Lauf war ein Test aus einem anderen Bereich rot (Punkt 26), im
+    zweiten keiner.
 22. [Claude-prüfbar] **Scheitert die Annahmeschleife an etwas anderem, bleibt der Dienst taub stehen**
     (niedrig; am Lauf gesehen für den Fehler aus Schritt 14, für andere nur gelesen).
     `src/TirNaNog.Dienst/HubServer.cs`, `RunAsync`. Wirft das Warten auf eine Verbindung oder das Anlegen
@@ -435,6 +454,30 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     etwas dazu. Zuerst messen, was die Laufzeit dabei festhält (Fäden, Handles); Behebung dann je nach
     Befund – etwa die Ausgabe in Dateien statt in Leitungen lenken.
 
+### Offen aus Schritt 21
+
+25. [Claude-prüfbar] **Eine Pipe, die es gibt, die aber keinen Client annimmt, gilt als fehlender Dienst**
+    (niedrig; an der Native-AOT-Datei gesehen). `src/TirNaNog.Protocol/LocalPipeClient.cs`,
+    `ConnectAsync`. Unter Windows lässt sich eine Pipe nicht öffnen, wenn keine ihrer Instanzen frei ist;
+    die Laufzeit wartet dann wie bei einer fehlenden Pipe und meldet nach der Frist dasselbe. So steht es
+    um einen Dienst, der nichts mehr annimmt (Punkt 22): der erste Client bekommt seit Schritt 21 „belegt,
+    aber dort antwortet kein Dienst", jeder weitere „kein Dienst da" – `serve --stop` meldet „Es läuft kein
+    Dienst" mit Exitcode 0, ein Befehl startet einen Dienst, der die Pipe nicht belegen kann, und meldet
+    nach 15 s „hat aber seine Pipe nicht geöffnet". Behebung: beim Öffnen unterscheiden, ob es die Pipe
+    gibt (unter Windows etwa über `WaitNamedPipe` oder die Liste unter `\\.\pipe\`, ohne dabei selbst eine
+    Verbindung aufzubauen), und eine besetzte Pipe wie eine stumme melden. Punkt 22 nimmt dem Fall den
+    häufigsten Anlass, behebt ihn aber nicht für ein fremdes Programm unter demselben Namen.
+26. [Claude-prüfbar] **Tests, die unter Linux ein Skript schreiben und sofort starten, scheitern
+    gelegentlich an „Text file busy"** (niedrig; betrifft nur die Tests). Gesehen einmal, im ersten der
+    beiden Linux-Läufe zu Schritt 21, an `HostCommandTests.A_command_tells_its_exit_code_and_its_output`:
+    der Start gab nach 20 ms kein Ergebnis; in den Läufen der Schritte davor nicht. Ursache ist die Vorrichtung, nicht der Dienst: spaltet ein anderer Test in dem
+    Augenblick einen Prozess ab, in dem das Skript noch zum Schreiben offen ist, hält dessen Kind die Datei
+    kurz offen, und Linux verweigert den Start (`ETXTBSY`). Probe im Container: allein 0 von 3000 Starts,
+    neben sechs Fäden, die Prozesse starten, 792 von 3000. Dieselbe Stelle haben `ReleaseScriptsTests` (das
+    nachgestellte `tirnanog` für `tnn`) und jede Klasse, die so vorgeht. Behebung in der Vorrichtung: das
+    Skript von einem Kindprozess schreiben lassen (`sh -c`), dessen Dateizugriff kein anderer Test erbt,
+    oder den Start bei genau diesem Fehler kurz wiederholen – an einer gemeinsamen Stelle für alle Klassen.
+
 ## Risiken
 
 - Die Befunde 7 bis 12 und 14 stammen aus einem Lesen des Codes, nicht aus einem Lauf. Einer oder mehrere
@@ -459,5 +502,6 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 6. Beim ersten Tag `v*` den Lauf des Release-Workflows ansehen (Punkt 20).
 7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0001 (Nachtrag vom
    2026-12-13 zur Kurzform je Plattform), Vertrag 0002 (Zeile `-32603`
-   unter „Fehler"), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 und N47, Vertrag 0006 N30 bis N35, Vertrag 0009
+   unter „Fehler"; Nachtrag vom 2026-12-13 zur Frist der Anmeldung, mit der Abweichung für
+   `serve --stop`), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 und N47, Vertrag 0006 N30 bis N35, Vertrag 0009
    N29 a bis f.

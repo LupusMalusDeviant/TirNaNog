@@ -183,6 +183,12 @@ public partial class MainWindow : Window
             Disconnected(MismatchText(e));
             return;
         }
+        catch (HubNotAnsweringException)
+        {
+            Disconnected("Die Pipe des Dienstes ist belegt, aber dort antwortet kein Dienst. "
+                + "Hängt ein Dienst, muss sein Prozess (tirnanog.exe) beendet werden.");
+            return;
+        }
         catch (TimeoutException)
         {
             Disconnected(starter is null

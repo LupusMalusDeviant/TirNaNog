@@ -319,6 +319,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Hielt jemand die Pipe des Dienstes, ohne auf die Anmeldung zu antworten – ein Dienst, der hängt, oder ein
+  fremdes Programm unter demselben Namen –, warteten jeder Befehl und die Oberfläche ohne Ende. Die Antwort
+  auf `hub.hello` hat jetzt eine Frist. Läuft sie ab, melden Befehle und Oberfläche „Die Pipe … ist belegt,
+  aber dort antwortet kein Dienst" und starten keinen zweiten Dienst; `tirnanog serve --stop` endet dann mit
+  1 statt mit „Es läuft kein Dienst" (Vertrag 0002, Nachtrag vom 2026-12-13; Plan 0006, Schritt 21).
 - `tnn.cmd`, die Kurzform für die Windows-Eingabeaufforderung, lag auch im Ordner und im Archiv für Linux.
   Sie geht jetzt nur mit, wenn für Windows gebaut wird; sonst liegt das Shell-Skript `tnn` neben dem
   Programm, das auch über einen Verweis aus einem anderen Ordner das Programm neben sich ruft (Vertrag

@@ -13,13 +13,18 @@ public static class HubLauncher
     /// <summary>So lange darf ein laufender Dienst für die Verbindung brauchen, bevor er als fehlend gilt.</summary>
     public static readonly TimeSpan ProbeTimeout = TimeSpan.FromMilliseconds(400);
 
-    /// <summary>So lange hat ein frisch gestarteter Dienst, um seine Pipe zu öffnen.</summary>
+    /// <summary>
+    /// So lange hat ein frisch gestarteter Dienst, um seine Pipe zu öffnen, und so lange einer, dessen Pipe
+    /// schon offen ist, für seine Antwort auf die Anmeldung.
+    /// </summary>
     public static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(15);
 
     /// <summary>
     /// Verbindet und meldet an. Antwortet kein Dienst und ist <paramref name="startService"/> gegeben, wird er
     /// damit gestartet und die Verbindung erneut versucht. Ohne Dienst endet der Aufruf mit
-    /// <see cref="TimeoutException"/>.
+    /// <see cref="TimeoutException"/>. Öffnet sich die Pipe, ist jemand da: er hat für seine Antwort so
+    /// lange Zeit wie ein Dienst, der gerade startet, und bleibt sie aus, wird kein zweiter gestartet – der
+    /// Aufruf endet mit <see cref="HubNotAnsweringException"/> (Vertrag 0002, Nachtrag vom 2026-12-13).
     /// </summary>
     public static async Task<HubClient> ConnectAsync(
         string pipeName,
@@ -30,10 +35,11 @@ public static class HubLauncher
     {
         try
         {
-            return await HubClient.ConnectAsync(pipeName, clientName, ProbeTimeout, onNotification, cancellationToken)
+            return await HubClient
+                .ConnectAsync(pipeName, clientName, ProbeTimeout, StartTimeout, onNotification, cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (TimeoutException) when (startService is not null)
+        catch (TimeoutException e) when (e is not HubNotAnsweringException && startService is not null)
         {
             // Kein Dienst da: selbst starten.
         }

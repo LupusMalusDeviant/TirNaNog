@@ -93,6 +93,11 @@ internal static class Serve
                     + "Sie stehen beim nächsten Start als „Dienst beendet“ in der Liste.");
             return ExitCode.Ok;
         }
+        catch (HubNotAnsweringException)
+        {
+            // Die Pipe hält jemand: „kein Dienst" wäre falsch, und beendet ist damit nichts.
+            error.WriteLine($"serve: {NobodyAnswers(host)}");
+        }
         catch (TimeoutException)
         {
             output.WriteLine($"Es läuft kein Dienst (Pipe {host.PipeName}).");
@@ -136,11 +141,19 @@ internal static class Serve
         }
         catch (Exception e) when (e is TimeoutException or IOException)
         {
-            error.WriteLine($"serve: Die Pipe {host.PipeName} ist belegt, aber dort antwortet kein Dienst.");
+            error.WriteLine($"serve: {NobodyAnswers(host)}");
         }
 
         return ExitCode.Failed;
     }
+
+    /// <summary>
+    /// Was der Nutzer liest, wenn jemand die Pipe hält und auf die Anmeldung nicht antwortet (Vertrag 0002,
+    /// Nachtrag vom 2026-12-13): ein Dienst, der hängt, oder ein fremdes Programm unter demselben Namen.
+    /// </summary>
+    internal static string NobodyAnswers(CliHost host) =>
+        $"Die Pipe {host.PipeName} ist belegt, aber dort antwortet kein Dienst. "
+        + $"Hängt ein Dienst, muss sein Prozess ({Cli.Name}) beendet werden.";
 
     private static async Task<HelloResult> HelloAsync(CliHost host)
     {
