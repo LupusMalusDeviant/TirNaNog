@@ -37,8 +37,24 @@ public sealed class StoredProfileTests
     private static async Task<Profile> OnlyAsync(HubClient client, string profileId) =>
         (await client.ListProfilesAsync(Cancel)).Single(p => p.Id == profileId);
 
-    private static string Told(HubFixture hub) =>
-        string.Join('\n', hub.Notifications.All.Select(n => n.Method + " " + n.Params?.GetRawText()));
+    /// <summary>
+    /// Alle Mitteilungen bis hierher. Mitteilungen gehen über eine eigene Warteschlange je Client und können
+    /// nach der Antwort eines Aufrufs ankommen. Deshalb löst die Methode eine letzte aus und wartet auf sie:
+    /// was der Dienst davor geschickt hat, ist dann da.
+    /// </summary>
+    private static async Task<string> ToldAsync(HubFixture hub, HubClient client)
+    {
+        var before = hub.Notifications.All.Count(n => n.Method == Methods.McpChanged);
+        await client.SetMcpAsync(new McpTarget("mcpmcp", "https://gateway.example/mcp"), Cancel);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        timeout.CancelAfter(HubFixture.Limit);
+        while (hub.Notifications.All.Count(n => n.Method == Methods.McpChanged) <= before)
+        {
+            await Task.Delay(20, timeout.Token);
+        }
+
+        return string.Join('\n', hub.Notifications.All.Select(n => n.Method + " " + n.Params?.GetRawText()));
+    }
 
     /// <summary>Alles, was von der Ablage auf der Platte liegt, auch das Protokoll daneben.</summary>
     private static string OnDisk(string dataDir)
@@ -91,7 +107,7 @@ public sealed class StoredProfileTests
         start.Message.ShouldContain(name);
         start.Message.ShouldNotContain(hidden);
         hub.Ptys.Started.ShouldBeEmpty();
-        Told(hub).ShouldNotContain(hidden);
+        (await ToldAsync(hub, client)).ShouldNotContain(hidden);
     }
 
     [Fact]
@@ -134,7 +150,7 @@ public sealed class StoredProfileTests
             session.ProfileId.ShouldBe("alt");
             hub.Ptys.Last.Start.Arguments.ShouldContain("--verbose");
             hub.Ptys.Last.Start.Arguments.ShouldNotContain(ProfileRules.Redacted);
-            Told(hub).ShouldNotContain(hidden);
+            (await ToldAsync(hub, client)).ShouldNotContain(hidden);
         }
 
         // Nach der Änderung steht der Wert auch nicht mehr in der Ablage.
@@ -153,7 +169,7 @@ public sealed class StoredProfileTests
             await client.RemoveProfileAsync("alt", Cancel);
 
             (await client.ListProfilesAsync(Cancel)).ShouldNotContain(p => p.Id == "alt");
-            Told(hub).ShouldNotContain(hidden);
+            (await ToldAsync(hub, client)).ShouldNotContain(hidden);
         }
 
         OnDisk(dataDir).ShouldNotContain(hidden);
@@ -198,8 +214,9 @@ public sealed class StoredProfileTests
         listed.SourceId.ShouldBe("ollama");
         listed.Startable.ShouldBeFalse();
         listed.Reason.ShouldNotBeNull().ShouldContain("--api-key");
-        Told(hub).ShouldContain(Methods.ProfileChanged);
-        Told(hub).ShouldNotContain(hidden);
+        var told = await ToldAsync(hub, client);
+        told.ShouldContain(Methods.ProfileChanged);
+        told.ShouldNotContain(hidden);
     }
 
     [Fact]
