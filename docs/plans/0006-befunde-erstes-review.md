@@ -312,13 +312,22 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 
 ### Offen aus Schritt 8
 
-17. [Claude-prüfbar] **Die Frist eines Befehls ohne Terminal gilt nicht für seine Ausgabe** (niedrig, am
+17. [erledigt] [Claude-prüfbar] **Die Frist eines Befehls ohne Terminal gilt nicht für seine Ausgabe** (niedrig, am
     Code gelesen, nicht am Lauf nachgestellt). `src/TirNaNog.Dienst/SystemHost.cs`, `Run`. Endet der Prozess
     in der Frist, wartet der Dienst höchstens noch einmal so lange auf das Ende der Ausgabe – und liest sie
     danach trotzdem zu Ende. Hält ein Kindprozess die Ausgabe offen (etwa ein Hintergrunddienst, den die
     CLI startet), wartet der Dienst ohne Frist, bei einem `mcp`-Befehl unter der Sperre des Abgleichs.
     Behebung: läuft die zweite Frist ab, nichts zurückgeben; mit einem Test, dessen Skript einen
     Kindprozess zurücklässt.
+    *Ergebnis (2026-12-13):* der Befund stimmt und ist behoben. Nachgestellt an einem wirklichen Skript,
+    dessen Kind die Ausgabe etwa 15 Sekunden hält: `Run` kam erst zurück, als das Kind endete, und gab dann
+    ein Ergebnis. Jetzt gibt der Rechnerzugang nichts zurück, wenn die Ausgabe nach dem Ende des Prozesses
+    nicht noch einmal innerhalb der Frist zu Ende ist; das Kind beendet er nicht. Vertrag 0006, N35 (zur
+    Abnahme). Nachweis: vier neue Testfälle in `HostCommandTests` (drei Formen des Kindes und der Gutfall
+    „das Kind schließt in der Frist"), fünf Läufe je 11 Tests, 0 rot; Gegenprobe mit sechs Veränderungen,
+    vier unter Windows rot, die übrigen zwei (nur auf eine der beiden Ausgaben warten) im Linux-Container
+    rot – unter Windows erbt ein Kind immer beide Leitungen. **Nicht geprüft:** die Native-AOT-Datei, der
+    Weg über den Dienst und eine echte CLI. Daraus offen: Punkte 23 und 24.
 18. [braucht Nutzer/Unreal/Hardware] **Die Exitcodes von `agy mcp add` und `agy mcp remove` sind nicht
     abgelesen.** Die Konfiguration von AGY lässt sich nicht umlegen, eine Probe träfe die echte (Vertrag
     0006, N34 „Was bleibt"). Endet AGY im Erfolg anders als mit 0, meldet der Hub einen Fehler, obwohl der
@@ -393,6 +402,23 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     `serve` endet mit einer Meldung statt mit einem unbehandelten Fehler – der Dienst endet dann sichtbar,
     samt seinen Sitzungen. Ob er stattdessen weiter annehmen soll, wäre vorher zu entscheiden.
 
+### Offen aus Schritt 17
+
+23. [Claude-prüfbar] **Nach einem ändernden Befehl ohne Ergebnis liest der Dienst den Stand nicht neu**
+    (niedrig). `src/TirNaNog.Dienst/McpSync.cs`, `Run`. Gibt der Rechnerzugang nichts zurück – der Befehl
+    überschritt die Frist und wurde beendet, oder sein Kind hielt die Ausgabe offen (N35) –, meldet der Hub
+    „ließ sich nicht starten oder hat nach 15 Sekunden nicht geantwortet" und lässt den gemerkten Stand,
+    wie er war. Der Befehl kann seinen Eintrag trotzdem geschrieben haben. Nach einem Exitcode ungleich 0
+    liest der Dienst neu und sagt, was dasteht (N34 b); hier nicht. Behebung: auch in diesem Fall neu lesen
+    und den Stand in der Meldung nennen. Ob der Rechnerzugang dafür den Exitcode eines Befehls mitgeben
+    soll, dessen Ausgabe nicht zu Ende war, wäre eine Änderung an `IHost` und vorher zu entscheiden.
+24. [Claude-prüfbar] **Das Lesen einer Ausgabe, die ein Kind offen hält, bleibt im Dienst anhängig**
+    (niedrig; nicht gemessen). `src/TirNaNog.Dienst/SystemHost.cs`, `Run`. Der Aufruf kehrt seit Schritt 17
+    zurück, die beiden Leseaufträge enden aber erst, wenn das Kind die Ausgabe schließt. Lässt eine CLI bei
+    jedem Auskunftsbefehl einen Dienst zurück, der nie endet, kommt mit jeder Abfrage (Verbrauch, Fassung)
+    etwas dazu. Zuerst messen, was die Laufzeit dabei festhält (Fäden, Handles); Behebung dann je nach
+    Befund – etwa die Ausgabe in Dateien statt in Leitungen lenken.
+
 ## Risiken
 
 - Die Befunde 7 bis 12 und 14 stammen aus einem Lesen des Codes, nicht aus einem Lauf. Einer oder mehrere
@@ -416,5 +442,5 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
    Markierung für den Push nennt das Review deshalb als übersprungen.
 6. Beim ersten Tag `v*` den Lauf des Release-Workflows ansehen (Punkt 20).
 7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0002 (Zeile `-32603`
-   unter „Fehler"), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 und N47, Vertrag 0006 N30 bis N34, Vertrag 0009
+   unter „Fehler"), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 und N47, Vertrag 0006 N30 bis N35, Vertrag 0009
    N29 a bis f.

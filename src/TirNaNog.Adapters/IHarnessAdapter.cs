@@ -320,7 +320,8 @@ public interface IHost
     /// <summary>
     /// Wie <see cref="Query"/>, mit dem Exitcode: für Befehle, bei denen die Ausgabe allein nicht sagt, ob sie
     /// gelungen sind – die <c>mcp</c>-Befehle, die eine CLI ändern (Vertrag 0006, N34). null, wenn der Befehl
-    /// nicht startete oder in der Frist nicht endete.
+    /// nicht startete, in der Frist nicht endete oder seine Ausgabe danach nicht noch einmal innerhalb der
+    /// Frist zu Ende war, etwa weil ein Kindprozess sie offen hält (N35).
     /// </summary>
     CommandResult? Run(string path, IReadOnlyList<string> arguments, TimeSpan timeout);
 

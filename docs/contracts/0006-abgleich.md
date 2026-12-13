@@ -8,7 +8,8 @@ Nachträge N28 und N29 aus dem Bau des MCP-Teils der Ansicht abgenommen am 2026-
 Vertrag 0008 (abgenommen am 2026-12-11): Ziele des Skill-Abgleichs sind auch beschriebene CLIs;
 abgeschaltete CLIs sind keine Ziele und fehlen in der MCP-Übersicht · Nachträge N30 bis N33 vom 2026-12-12
 (unten, **zur Abnahme**): die Freigabe eines MCP-Eintrags gilt nur dem Gezeigten · Nachtrag N34 vom
-2026-12-13 (unten, **zur Abnahme**): ein gescheiterter `mcp`-Befehl gilt nicht als gelungen
+2026-12-13 (unten, **zur Abnahme**): ein gescheiterter `mcp`-Befehl gilt nicht als gelungen · Nachtrag N35
+vom 2026-12-13 (unten, **zur Abnahme**): die Frist eines Befehls ohne Terminal gilt auch für seine Ausgabe
 
 Deckt Stufe E des Plans 0002 (Schritte 24 bis 27). Grundlage: ADR 0005 (ein MCP-Eintrag für Bifröst, Skills
 als abgeglichene Dateien, führend ist `~/.claude/skills`) und Vertrag 0001, Grenze 3 (dauerhafte Änderungen
@@ -739,3 +740,46 @@ Nachweis:
 - Nicht geprüft: die Meldung in der Ansicht am laufenden Fenster (sie zeigt die Meldung des Dienstes wie
   jede andere); AGY an der echten CLI; eine echte CLI im Fehlerfall über den Hub (die Exitcodes sind an den
   CLIs selbst abgelesen, der Weg durch den Hub an den nachgebauten).
+
+## Nachtrag vom 2026-12-13 – die Frist eines Befehls ohne Terminal gilt auch für seine Ausgabe (N35, zur Abnahme)
+
+Aus Plan 0006, Schritt 17. Ein Befehl ohne Terminal (`IHost.Query`, `IHost.Run`) hat eine Frist. Sie galt
+dem Prozess: endete er in der Frist, wartete der Dienst noch einmal so lange auf das Ende der Ausgabe – und
+las sie danach trotzdem zu Ende, ohne Frist. Ein Kindprozess, den der Befehl zurücklässt, erbt die Ausgabe
+und hält sie offen; der Dienst wartete dann, bis das Kind endete, bei einem `mcp`-Befehl unter der Sperre
+des Abgleichs.
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N35 a | Vertrag 0003, `IHost`; N34 h | **Ist die Ausgabe eines Befehls nach dem Ende seines Prozesses nicht noch einmal innerhalb der Frist zu Ende, gibt es kein Ergebnis** (`Run` und `Query` liefern nichts, wie bei einem Befehl, der in der Frist nicht endet). Ein Befehl kostet damit höchstens die doppelte Frist. Eine Ausgabe, die nicht zu Ende gelesen ist, gibt der Dienst nicht heraus – auch nicht den Teil, der schon da ist. |
+| N35 b | Regel 19 | **Den Kindprozess beendet der Dienst nicht.** Was eine CLI im Hintergrund startet, gehört ihr. Beendet wird wie bisher nur ein Befehl, dessen eigener Prozess die Frist überschreitet, samt seinen Kindern. |
+| N35 c | N34 a | **Für einen Befehl, der eine CLI ändert, heißt das:** er gilt als nicht beantwortet (`-32015`, „ließ sich nicht starten oder hat nach 15 Sekunden nicht geantwortet"), auch wenn sein Prozess mit 0 endete. |
+
+Was bleibt:
+
+- **Der Exitcode geht in diesem Fall verloren, und der Stand wird nicht neu gelesen.** Hat `mcp add` seinen
+  Eintrag geschrieben und ein Kind zurückgelassen, meldet der Hub einen Fehler, obwohl der Eintrag steht;
+  zu sehen ist er beim nächsten Lesen. Dasselbe galt schon für einen Befehl, den der Dienst nach der Frist
+  beendet (Plan 0006, Punkt 23).
+- **Das Lesen selbst bleibt anhängig, bis das Kind die Ausgabe schließt.** Der Aufruf kehrt zurück; was die
+  Laufzeit dafür im Hintergrund festhält, ist nicht gemessen (Plan 0006, Punkt 24).
+- **Unter Windows erbt ein Kind immer beide Leitungen**, auch wenn das Skript eine davon umleitet (gesehen
+  an `cmd` mit `start /b … >nul`). Dass ein Kind nur die Standardausgabe oder nur die Fehlerausgabe hält,
+  kommt dort mit solchen Skripten nicht vor; unter Linux schon.
+- Welche der vier CLIs bei einem Auskunfts- oder `mcp`-Befehl ein Kind zurücklässt, das die Ausgabe hält,
+  ist nicht bekannt; an den echten CLIs ist das nicht nachgestellt.
+
+Nachweis:
+
+- `HostCommandTests` an wirklichen Skripten, deren Kind von selbst nach etwa acht Sekunden endet. Am Stand
+  davor rot: `Run` kam erst zurück, als das Kind endete, und gab dann ein Ergebnis. Jetzt, in drei Formen
+  (das Kind hält beide Ausgaben, nur die Standardausgabe, nur die Fehlerausgabe bei leerer
+  Standardausgabe): `Run` und `Query` geben nichts zurück, beide zusammen in unter sechs Sekunden bei einer
+  Frist von einer Sekunde. Dazu: schließt das Kind die Ausgabe in der Frist, kommt die ganze Ausgabe mit
+  dem Exitcode.
+- Gegenprobe, sechs Veränderungen: nach der zweiten Frist trotzdem zu Ende lesen; ohne Frist warten; gar
+  nicht warten; ein leeres Ergebnis statt keinem – unter Windows jeweils 1 bis 3 der 11 Tests rot. Nur auf
+  die Standardausgabe warten und nur auf die Fehlerausgabe warten bleiben unter Windows grün (siehe oben)
+  und sind im Linux-Container je in genau der Form rot, die sie trifft (1 von 11).
+- Nicht an der Native-AOT-Datei und nicht über den Dienst geprüft: der Nachweis ruft den Rechnerzugang
+  direkt.

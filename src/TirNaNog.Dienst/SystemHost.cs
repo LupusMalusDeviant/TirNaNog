@@ -89,7 +89,14 @@ public sealed class SystemHost : IHost
                 return null;
             }
 
-            Task.WaitAll([output, error], timeout);
+            // Der Prozess ist zu Ende, seine Ausgabe nicht unbedingt: ein Kindprozess, den er zurücklässt, erbt sie
+            // und hält sie offen. Auf sie wartet der Dienst noch einmal so lange und dann nicht mehr – eine
+            // Ausgabe, die nicht zu Ende gelesen ist, gibt er nicht heraus (Vertrag 0006, N35).
+            if (!Task.WaitAll([output, error], timeout))
+            {
+                return null;
+            }
+
             return new CommandResult(output.Result.Length > 0 ? output.Result : error.Result, process.ExitCode);
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException or AggregateException)

@@ -319,6 +319,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Ein Befehl ohne Terminal (Auskunft, `mcp`-Befehle), dessen Prozess in der Frist endete, dessen Ausgabe
+  aber ein zurückgelassener Kindprozess offen hielt, ließ den Dienst ohne Frist warten – bei einem
+  `mcp`-Befehl unter der Sperre des Abgleichs. Ist die Ausgabe nach dem Ende des Prozesses nicht noch
+  einmal innerhalb der Frist zu Ende, gibt es jetzt kein Ergebnis; den Kindprozess beendet der Dienst nicht
+  (Vertrag 0006, N35; Plan 0006, Schritt 17).
 - Ein gespeichertes Profil, dessen Umgebung die Regeln nicht erfüllt – nur durch eine von Hand geänderte
   Ablage möglich –, startete, und `profile.list` gab den Wert jeder Variable an jeden Client zurück. Der
   Dienst misst die Umgebung jetzt wie die Argumente bei jeder Auswertung an den Regeln: ein solches Profil
