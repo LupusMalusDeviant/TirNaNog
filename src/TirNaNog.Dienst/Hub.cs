@@ -195,7 +195,16 @@ public sealed class Hub : IAsyncDisposable
     /// Der Dienst, wie er auf dem Rechner des Nutzers läuft: echte Pseudo-Terminals, die Adapter der ersten
     /// Fassung. Außerhalb von Windows gibt es kein ConPTY: <see cref="PlatformNotSupportedException"/>.
     /// </summary>
-    public static Hub OpenDefault(HubOptions options, string version)
+    public static Hub OpenDefault(HubOptions options, string version) =>
+        OpenDefault(options, version, new SystemHost());
+
+    /// <summary>
+    /// Derselbe Dienst mit einer eigenen Sicht auf den Rechner: welche Programme es gibt, was ein
+    /// Auskunftsbefehl antwortet und welche Variablen gesetzt sind, sagt <paramref name="host"/>. So läuft
+    /// ein Test durch den ganzen Aufbau, ohne die CLIs und die Umgebung des Rechners zu sehen, auf dem er
+    /// läuft.
+    /// </summary>
+    public static Hub OpenDefault(HubOptions options, string version, IHost host)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -206,7 +215,6 @@ public sealed class Hub : IAsyncDisposable
         var probe = new HttpSourceProbe();
         try
         {
-            var host = new SystemHost();
             var hub = Open(
                 options,
                 new ConPtyFactory(),

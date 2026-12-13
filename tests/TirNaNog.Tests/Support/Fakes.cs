@@ -240,6 +240,24 @@ public sealed class FakeHost : IHost
 }
 
 /// <summary>
+/// Der wirkliche Rechner hinter einem Zaun, für Tests mit echtem Pseudo-Terminal: gefunden werden nur die
+/// genannten Programme, kein Auskunftsbefehl läuft, und keine Variable gilt als gesetzt. Der Dienst sieht so
+/// weder die CLIs des Rechners, auf dem die Tests laufen, noch dessen Umgebung.
+/// </summary>
+public sealed class FencedHost(params string[] programs) : IHost
+{
+    public string? Resolve(string program) =>
+        programs.Contains(program, StringComparer.OrdinalIgnoreCase)
+            ? CommandLine.Resolve(
+                program, Environment.GetEnvironmentVariable("PATH"), Environment.GetEnvironmentVariable("PATHEXT"))
+            : null;
+
+    public string? Query(string path, IReadOnlyList<string> arguments, TimeSpan timeout) => null;
+
+    public string? GetVariable(string name) => null;
+}
+
+/// <summary>
 /// Ein Adapter mit Signalen für die Tests des Dienstes: der Ereignisname ist der Zustand ("working", "done"),
 /// die Nutzlast darf ein "detail" und eine "session" tragen.
 /// </summary>

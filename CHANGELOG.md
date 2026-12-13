@@ -319,6 +319,12 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Tests: der End-to-End-Test lief auf dem wirklichen Rechner. Sein Dienst nahm den Benutzerordner und die
+  Variablen des Nutzers, fand dessen CLIs und las deren Sitzungsdateien für den Verbrauch; seine Shell war
+  die PowerShell des Nutzers und schrieb jede getippte Zeile in dessen Verlauf. Der Test bekommt jetzt
+  einen eigenen Benutzerordner und Katalog, sieht vom Rechner nur die Shell und keine Variable, und die
+  Shell startet ohne Profilskript und ohne Verlauf (Befund 14 des Reviews; Plan 0006, Schritt 6).
+  `Hub.OpenDefault` nimmt dafür den Rechner auch als Argument.
 - Steuerkanal und Datenkanal des Dienstes waren unter Windows über den Netzweg `\\rechner\pipe\…`
   erreichbar, für jeden, der sich dort als derselbe Nutzer anmeldet. Beide Pipes nehmen jetzt nur Clients
   von diesem Rechner an (Befund 7 des Reviews; Plan 0006, Schritt 1; Vertrag 0002, Nachtrag vom 2026-12-12).

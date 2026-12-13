@@ -1,4 +1,6 @@
 using System.Text;
+using System.Text.RegularExpressions;
+using TirNaNog.Adapters;
 using TirNaNog.Dienst;
 using TirNaNog.Protocol;
 using TirNaNog.Tests.Support;
@@ -8,9 +10,18 @@ namespace TirNaNog.Tests;
 /// <summary>
 /// Der ganze Weg ohne Attrappen: Dienst, echtes Pseudo-Terminal, echte Shell. Das ist der Beweis für das
 /// Prinzip aus ADR 0001: der Hub tippt in ein Terminal und liest, was dort erscheint.
+/// Echt heißt nicht: auf dem Rechner des Nutzers zu Hause. Der Dienst bekommt einen eigenen Benutzerordner
+/// und einen eigenen Katalog, sieht von den Programmen des Rechners nur die Shell und keine Variable, und die
+/// Shell lädt weder ein Profil noch den Verlauf des Nutzers (Plan 0006, Schritt 6).
 /// </summary>
-public sealed class EndToEndTests
+public sealed partial class EndToEndTests
 {
+    /// <summary>
+    /// Ohne Profilskript und ohne PSReadLine: beides gehört dem Nutzer, und PSReadLine schriebe jede Zeile,
+    /// die der Test tippt, in dessen Verlauf.
+    /// </summary>
+    private static readonly string[] OwnShell = ["-NoProfile", "-NonInteractive"];
+
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -21,23 +32,31 @@ public sealed class EndToEndTests
         try
         {
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
-            var options = new HubOptions(dataDir, HubFixture.NewPipeName());
-            await using (var hub = Hub.OpenDefault(options, "0.1.0-test"))
+            var options = HubFixture.Relocated(dataDir, HubFixture.NewPipeName());
+            await using (var hub = Hub.OpenDefault(options, "0.1.0-test", new FencedHost("powershell")))
             {
                 var running = hub.RunAsync(stop.Token);
                 await using (var client = await HubClient.ConnectAsync(options.PipeName, "test", HubFixture.Limit, null, Cancel))
                 {
+                    var shell = await client.CreateProfileAsync(
+                        new ProfileCreateParams("Shell des Tests", AdapterCatalog.GenericId, Arguments: OwnShell), Cancel);
                     var session = await client.CreateSessionAsync(
-                        new SessionCreateParams("generic-shell", dataDir, 120, 30), Cancel);
+                        new SessionCreateParams(shell.Id, dataDir, 120, 30), Cancel);
                     var attached = await client.AttachAsync(session.Id, 120, 30, Cancel);
                     await using var data = await HubClient.OpenDataPipeAsync(attached.DataPipe, HubFixture.Limit, Cancel);
 
                     // Zusammengesetzt, damit das Echo der getippten Zeile nicht schon als Antwort zählt.
                     await client.SendTextAsync(session.Id, "echo ('tirnanog' + '=lebt')", submit: true, Cancel);
-                    var seen = await ReadUntilAsync(data, "tirnanog=lebt");
+                    var seen = await ReadUntilAsync(data, Alive());
+                    await client.SendTextAsync(
+                        session.Id, "echo ('verlauf' + '=' + [bool](Get-Module PSReadLine))", submit: true, Cancel);
+                    var history = await ReadUntilAsync(data, History());
+                    var installed = (await client.ListHarnessesAsync(Cancel)).Where(h => h.Installed).Select(h => h.Id);
                     var stopped = await client.StopAsync(session.Id, StopMode.Kill, Cancel);
 
                     seen.ShouldContain("tirnanog=lebt");
+                    history.ShouldContain("verlauf=False");
+                    installed.ShouldBe([AdapterCatalog.GenericId]);
                     stopped.EndedAt.ShouldNotBeNull();
                     stopped.Pid.ShouldBeNull();
                 }
@@ -53,13 +72,19 @@ public sealed class EndToEndTests
         }
     }
 
-    private static async Task<string> ReadUntilAsync(Stream stream, string marker)
+    [GeneratedRegex("tirnanog=lebt")]
+    private static partial Regex Alive();
+
+    [GeneratedRegex("verlauf=(True|False)")]
+    private static partial Regex History();
+
+    private static async Task<string> ReadUntilAsync(Stream stream, Regex marker)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         var text = new StringBuilder();
         var buffer = new byte[4096];
-        while (!text.ToString().Contains(marker, StringComparison.Ordinal))
+        while (!marker.IsMatch(text.ToString()))
         {
             var read = await stream.ReadAsync(buffer, timeout.Token);
             if (read == 0)

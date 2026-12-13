@@ -35,16 +35,7 @@ public sealed class HubFixture : IAsyncDisposable
     {
         OwnsDataDir = dataDir is null;
         DataDir = dataDir ?? Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
-        Options = new HubOptions(DataDir, pipeName ?? NewPipeName())
-        {
-            // Nichts aus der Umgebung des Rechners, auf dem die Tests laufen.
-            SignalProgram = Path.Combine(DataDir, "bin", "tirnanog.exe"),
-            HomeDir = Path.Combine(DataDir, "home"),
-            SkillSource = Path.Combine(DataDir, "home", ".claude", "skills"),
-            SkillTarget = Path.Combine(DataDir, "home", ".agents", "skills"),
-            CliCatalog = Path.Combine(DataDir, "clis"),
-            RecordSignals = recordSignals,
-        };
+        Options = Relocated(DataDir, pipeName ?? NewPipeName(), recordSignals);
         Host = host ?? new FakeHost().Install("claude", "2.1.340 (Claude Code)").Install("powershell", "5.1");
         Signals = signals ?? new SignalAdapter();
         Probe = probe ?? new FakeSourceProbe();
@@ -56,6 +47,23 @@ public sealed class HubFixture : IAsyncDisposable
 
     /// <summary>Endet, sobald der Dienst nicht mehr läuft, etwa nach hub.shutdown.</summary>
     public Task Stopped => _running;
+
+    /// <summary>
+    /// Die Optionen eines Dienstes im Test: nichts aus der Umgebung des Rechners, auf dem die Tests laufen.
+    /// Benutzerordner, Skills, Katalog und das Programm für die Hooks liegen im Datenordner des Tests, und
+    /// aufgezeichnet wird nur, wenn der Test es sagt. Wer einen Dienst im Test öffnet, nimmt diese Optionen;
+    /// die Vorgaben von <see cref="HubOptions"/> zeigen auf den wirklichen Rechner.
+    /// </summary>
+    public static HubOptions Relocated(string dataDir, string pipeName, bool recordSignals = false) =>
+        new(dataDir, pipeName)
+        {
+            SignalProgram = Path.Combine(dataDir, "bin", "tirnanog.exe"),
+            HomeDir = Path.Combine(dataDir, "home"),
+            SkillSource = Path.Combine(dataDir, "home", ".claude", "skills"),
+            SkillTarget = Path.Combine(dataDir, "home", ".agents", "skills"),
+            CliCatalog = Path.Combine(dataDir, "clis"),
+            RecordSignals = recordSignals,
+        };
 
     /// <summary>Ein Pipe-Name, den es nur in diesem Test gibt.</summary>
     public static string NewPipeName() => "tirnanog-test-" + Guid.NewGuid().ToString("N");

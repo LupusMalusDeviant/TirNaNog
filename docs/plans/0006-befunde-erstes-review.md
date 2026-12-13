@@ -107,10 +107,42 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
    allen anderen Name und Art. Die Aufzeichnung liest sich weiter als Testdatei. Der Befehl `signal` ist
    unverändert: er reicht die Nutzlast an den Dienst, der sie deutet und nirgends festhält. Regeln, Tests,
    Gegenprobe und Probe stehen im Nachtrag vom 2026-12-13 in Vertrag 0003.
-6. [Claude-prüfbar] **Befund 14 – der End-to-End-Test unter Windows öffnet den Hub mit dem wirklichen
+6. [erledigt] [Claude-prüfbar] **Befund 14 – der End-to-End-Test unter Windows öffnet den Hub mit dem wirklichen
    Home-Ordner** (mittel). `tests/TirNaNog.Tests/EndToEndTests.cs`, `src/TirNaNog.Dienst/UsageManager.cs`.
    Läuft der Zeitgeber für den Verbrauch, könnte er wirkliche Dateien der CLIs lesen. Home, Variablen und
    Katalog des Tests verlegen.
+   *Ergebnis (2026-12-13):* der Befund stimmt, und er reichte weiter als beschrieben.
+   - **Gelesen:** der Test öffnete den Dienst mit den Vorgaben von `HubOptions`, also mit dem wirklichen
+     Benutzerordner, dem Katalog neben dem Testprogramm und den Variablen des Rechners. Der Dienst fand die
+     installierten CLIs (auf dem Rechner des Nutzers alle vier), rief ihre `--version` auf und las beim ersten
+     Takt des Zeitgebers das Ende der jüngsten Sitzungsdateien von Codex unter `~\.codex\sessions`. Belegt
+     am Code und daran, dass der Dienst des Tests die CLIs als installiert meldete; das Lesen selbst habe ich
+     nicht beobachtet.
+   - **Geschrieben:** die Shell des Tests war das Profil `generic-shell`, eine PowerShell des Nutzers mit
+     dessen Profilskript und PSReadLine. PSReadLine schrieb die getippte Zeile in den wirklichen Verlauf
+     (`ConsoleHost_history.txt`): dort stehen 40 Zeilen des Tests, die letzte vom Prüflauf zu Schritt 5.
+     Gezählt, nicht gelesen; die Datei ist unverändert geblieben.
+   - **Jetzt:** der Test nimmt verlegte Optionen (`HubFixture.Relocated`: Benutzerordner, Skills, Katalog
+     und das Programm der Hooks im Datenordner des Tests, keine Aufzeichnung aus der Umgebung) und einen
+     Rechner mit Zaun (`FencedHost`): der Dienst findet nur `powershell`, ruft keinen Auskunftsbefehl auf und
+     sieht keine Variable. Dafür nimmt `Hub.OpenDefault` den Rechner jetzt auch als Argument; ohne ihn bleibt
+     alles wie bisher. Die Shell ist ein eigenes Profil mit `-NoProfile -NonInteractive`: kein Profilskript,
+     kein PSReadLine, kein Verlauf. Der Test prüft beides selbst: die Shell meldet, dass PSReadLine nicht
+     geladen ist, und der Dienst nennt außer der Shell keine installierte CLI.
+   - **Nachweis:** `EndToEndTests`, `MachineFenceTests`. Am unveränderten Stand rot (der Benutzerordner des
+     Dienstes war `C:\Users\…` statt des Testordners). Gegenprobe: sechs Stellen einzeln zurückgenommen
+     (Benutzerordner nicht verlegt; Katalog nicht verlegt; der Zaun findet jedes Programm; der Zaun reicht
+     Variablen durch; der Test öffnet den Dienst auf dem wirklichen Rechner; die Aufzeichnung richtet sich
+     nach der Umgebung) – jedes Mal scheitern 1 bis 2 Tests. Nach allen Läufen hat der wirkliche Verlauf
+     dieselbe Zeilenzahl und dieselbe Schreibzeit wie davor.
+   - **Nicht gegengeprüft:** die Schalter der Shell. Ohne `-NonInteractive` schriebe der Lauf wieder in den
+     wirklichen Verlauf; das habe ich nicht absichtlich getan. Für `-NoProfile` gibt es keine Prüfung: auf
+     diesem Rechner liegt kein Profilskript.
+   - **Was bleibt:** die Shell läuft weiter als der angemeldete Nutzer und erbt die Umgebung des Testlaufs;
+     was Windows PowerShell selbst an Startdaten ablegt, liegt außerhalb des Tests. Ein Probedienst
+     (`TIRNANOG_DATA`, `TIRNANOG_PIPE`) verlegt nur Daten und Pipe – eine Sitzung des Profils `generic-shell`
+     darin schreibt weiter in den Verlauf des Nutzers; so kam bei der Probe zu Schritt 5 eine Zeile hinein.
+     Das steht jetzt im Runbook. Die 41 Zeilen im Verlauf habe ich nicht angefasst.
 7. [Claude-prüfbar] **Aus der zweiten Runde – gespeicherte Profile mit Zugangsdaten in den Argumenten**
    (mittel). `src/TirNaNog.Dienst/ProfileManager.cs`, `src/TirNaNog.Adapters/CliAdapter.cs`. N45 prüft
    beim Anlegen und Ändern; ein Profil, das schon so in der Ablage liegt, startet weiter, und

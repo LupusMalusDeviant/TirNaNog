@@ -253,6 +253,13 @@ $env:TIRNANOG_DATA = "$env:TEMP\tirnanog-probe"; $env:TIRNANOG_PIPE = 'tirnanog-
 
 Alles, was danach aus dieser Konsole gestartet wird, benutzt den Probe-Dienst.
 
+Verlegt sind damit nur der Datenordner und die Pipe. Der Probe-Dienst sieht weiter den wirklichen
+Benutzerordner, die installierten CLIs und die Umgebung dieser Konsole. Eine Sitzung des Profils „PowerShell"
+ist darin die eigene PowerShell mit Profilskript und Verlauf: was dort getippt oder mit `tirnanog send`
+geschickt wird, steht danach in `ConsoleHost_history.txt`. Wer das nicht will, legt für die Probe ein Profil
+mit den Argumenten `-NoProfile -NonInteractive` an; dann lädt die Shell weder das Profilskript noch
+PSReadLine.
+
 ## Fallstricke
 
 - **`dist\` lässt sich nicht überschreiben, solange der Dienst daraus läuft.** `publish.ps1` bricht dann mit
