@@ -16,13 +16,16 @@ public sealed class HubFixture : IAsyncDisposable
 
     private readonly CancellationTokenSource _stop = new();
     private readonly List<HubClient> _clients = [];
-    private readonly Task _running;
+    private Task _running = Task.CompletedTask;
 
     /// <param name="signals">Der Signal-Adapter, falls der Test ihn vor dem Start des Dienstes einrichten muss.</param>
     /// <param name="feeds">Der Ereignisstrom; ohne ihn hört der Dienst keinem zu.</param>
     /// <param name="recordSignals">Signale aufzeichnen, als wäre TIRNANOG_RECORD_SIGNALS gesetzt.</param>
     /// <param name="probe">Was die Quellen antworten; ein zweiter Dienst im selben Test teilt sie mit dem ersten.</param>
     /// <param name="processes">Die Prozesse der Quellen; sie überleben den Dienst wie die wirklichen (E3 a).</param>
+    /// <param name="start">
+    /// Ohne das belegt der Dienst nur seine Pipe und nimmt noch nichts an, bis der Test <see cref="Start"/> ruft.
+    /// </param>
     public HubFixture(
         string? dataDir = null,
         FakeHost? host = null,
@@ -31,7 +34,8 @@ public sealed class HubFixture : IAsyncDisposable
         FakeFeedTransport? feeds = null,
         bool recordSignals = false,
         FakeSourceProbe? probe = null,
-        FakeSourceProcesses? processes = null)
+        FakeSourceProcesses? processes = null,
+        bool start = true)
     {
         OwnsDataDir = dataDir is null;
         DataDir = dataDir ?? Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
@@ -42,11 +46,17 @@ public sealed class HubFixture : IAsyncDisposable
         Processes = processes ?? new FakeSourceProcesses(Time);
         IReadOnlyList<IHarnessAdapter> adapters = [.. AdapterCatalog.Create(Host), Signals];
         Hub = Hub.Open(Options, Ptys, adapters, Time, "0.1.0-test", feeds, new SourceServices(Probe, Processes, Host));
-        _running = Task.Run(() => Hub.RunAsync(_stop.Token));
+        if (start)
+        {
+            Start();
+        }
     }
 
     /// <summary>Endet, sobald der Dienst nicht mehr läuft, etwa nach hub.shutdown.</summary>
     public Task Stopped => _running;
+
+    /// <summary>Lässt den Dienst Verbindungen annehmen; nur nötig, wenn der Test ohne Start gebaut hat.</summary>
+    public void Start() => _running = Task.Run(() => Hub.RunAsync(_stop.Token));
 
     /// <summary>
     /// Die Optionen eines Dienstes im Test: nichts aus der Umgebung des Rechners, auf dem die Tests laufen.

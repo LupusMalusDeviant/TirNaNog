@@ -319,6 +319,13 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Der Dienst nahm keine Verbindung mehr an, wenn ein Client die Pipe öffnete und wieder schloss, bevor der
+  Dienst auf dieser Instanz wartete: kurz nach dem Start oder zwischen zwei Verbindungen. Windows meldet
+  das beim Warten als Fehler („Die Pipe wird gerade geschlossen"), und die Annahmeschleife fing nur den
+  Abbruch. Der Prozess lief danach weiter und hielt die Pipe, war aber für Oberfläche und Befehlszeile
+  nicht mehr zu erreichen – auch nicht für `serve --stop`; seine Sitzungen ließen sich nur noch mit dem
+  Prozess beenden. Der Dienst verwirft eine solche Verbindung jetzt, legt einen neuen Zuhörer an und nimmt
+  weiter an; in `dienst.log` steht das einmal je Lauf (Plan 0006, Schritt 14).
 - Der Release-Workflow hätte nichts Brauchbares gebaut: er suchte das Programm unter dem Namen
   `tir-na-nog` statt `tirnanog`, rief `publish.ps1` mit einem Parameter auf, den es nicht gibt (das Skript
   nahm ihn stillschweigend hin und baute nach `dist\`), und hätte eine einzelne Datei ohne

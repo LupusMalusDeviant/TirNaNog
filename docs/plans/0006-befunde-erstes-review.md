@@ -316,7 +316,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 
 ### Aus dem Prüflauf vom 2026-12-13
 
-14. [Claude-prüfbar] **Der Dienst endet, wenn ein Client verbindet und wieder geht, bevor der Dienst auf ihn
+14. [erledigt] [Claude-prüfbar] **Der Dienst endet, wenn ein Client verbindet und wieder geht, bevor der Dienst auf ihn
     wartet** (niedrig; ein Test scheitert dadurch gelegentlich). `src/TirNaNog.Dienst/HubServer.cs`,
     `RunAsync`. `WaitForConnectionAsync` wirft dann eine `IOException` („Die Pipe wird gerade geschlossen"),
     die Annahmeschleife fängt nur den Abbruch, und der Dienst endet. Das Fenster ist kurz: vor dem ersten
@@ -325,6 +325,49 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     der die Pipe öffnet und sofort schließt; in 40 einzelnen Läufen danach nicht. Behebung: eine solche
     Verbindung verwerfen, einen neuen Zuhörer anlegen und weiter annehmen; mit einem Test, der die Lücke
     gezielt trifft.
+    *Ergebnis (2026-12-13):* der Befund stimmt und ist behoben; in zwei Punkten lag er anders. **Der Dienst
+    endete nicht, er wurde taub:** `RunAsync` wartet nach dem Fehler auf den Sekundentakt, und der endet nur
+    mit dem Abbruch. Nachgestellt an der Native-AOT-Datei des Standes davor mit einem Probe-Dienst (eigene
+    Pipe, eigener Datenordner): nach den ersten Verbindungen, die sofort wieder gingen, lief der Prozess
+    weiter und hielt die Pipe, nahm aber nichts mehr an – `ls` meldete „hat aber seine Pipe nicht
+    geöffnet", `serve --stop` meldete „Es läuft kein Dienst", im Protokoll stand kein Ende. **Und die Lücke
+    ist nicht selten:** kommen mehrere solche Clients zugleich, treffen sie sie fast jedes Mal (798 bis 800
+    von 800 Verbindungen je Lauf), weil ein wartender Client die neue Instanz in dem Augenblick belegt, in
+    dem sie entsteht. Jetzt: die Annahmeschleife erkennt genau diesen Fehler (`ERROR_NO_DATA`), legt erst
+    den neuen Zuhörer an, schließt dann die verbrauchte Instanz und nimmt weiter an; in `dienst.log` steht
+    das einmal je Lauf. Andere Fehler beim Warten behandelt der Schritt nicht (Punkt 22). Am Vertrag 0002
+    ändert sich nichts: er sagt schon, dass der Dienst weiterläuft, wenn ein Client abbricht. Nachweis:
+    zwei Tests in `HubServiceTests` – einer trifft die Lücke vor dem ersten Warten gezielt (der Dienst
+    belegt die Pipe, nimmt aber erst nach dem Kommen und Gehen des Clients an), einer die Lücke zwischen
+    zwei Verbindungen mit 8 mal 100 Clients zugleich. Am Stand davor beide rot (3 von 3 und 10 von 10
+    Läufen, „Die Pipe wird gerade geschlossen"), danach je 20 von 20 grün; Gegenprobe mit 9 Veränderungen,
+    8 davon rot. Die neunte – die verbrauchte Instanz wird nicht geschlossen – bleibt grün: das Schließen
+    und die Reihenfolge „erst neu, dann schließen" deckt kein Test, sie sind nur gelesen. Probe an der
+    neuen Native-AOT-Datei: 400 Verbindungen, die sofort wieder gingen, danach `ls` und `serve --stop` mit
+    Exitcode 0, eine Zeile im Protokoll. **Nicht geprüft:** der Datenkanal eines Terminals hat dieselbe
+    Stelle, dort endet nur der eine Kanal (so gewollt: eine Instanz, ein Client); unter Linux gibt es den
+    Fehler nicht, dort zeigen die Tests nur, dass der Dienst solche Clients aushält. Offen bleiben die
+    Punkte 21 und 22.
+
+### Offen aus Schritt 14
+
+21. [Claude-prüfbar] **Der Client wartet ohne Frist auf die Antwort auf `hub.hello`** (niedrig).
+    `src/TirNaNog.Protocol/HubClient.cs`, `ConnectAsync`. Die Frist gilt nur für das Öffnen der Pipe. Hält
+    jemand die Pipe, ohne zu antworten – ein Dienst, der hängt, oder ein fremdes Programm unter demselben
+    Namen –, wartet jeder Befehl und die Oberfläche ohne Ende; `serve` meldet dann auch nicht „belegt, aber
+    dort antwortet kein Dienst". Gesehen in der Gegenprobe zu Schritt 14: unter einer Veränderung, die den
+    Dienst still enden ließ und die Pipe offen hielt, hing der Test, bis er von Hand beendet wurde.
+    Behebung: dieselbe Frist auch für die Antwort auf `hub.hello`; läuft sie ab, eine `TimeoutException`.
+22. [Claude-prüfbar] **Scheitert die Annahmeschleife an etwas anderem, bleibt der Dienst taub stehen**
+    (niedrig; am Lauf gesehen für den Fehler aus Schritt 14, für andere nur gelesen).
+    `src/TirNaNog.Dienst/HubServer.cs`, `RunAsync`. Wirft das Warten auf eine Verbindung oder das Anlegen
+    des nächsten Zuhörers einen anderen Fehler, verlässt der Dienst die Schleife und wartet im `finally` auf
+    den Sekundentakt, der nur mit dem Abbruch endet: der Prozess läuft weiter, hält die Pipe und nimmt
+    nichts an; `serve --stop` meldet dann „Es läuft kein Dienst", ein zweiter `serve` „belegt, aber dort
+    antwortet kein Dienst". Welcher Fehler das außer dem behobenen auslöst, ist nicht bekannt. Behebung:
+    im `finally` erst abbrechen, dann auf den Takt warten, die Art des Fehlers ins Protokoll schreiben, und
+    `serve` endet mit einer Meldung statt mit einem unbehandelten Fehler – der Dienst endet dann sichtbar,
+    samt seinen Sitzungen. Ob er stattdessen weiter annehmen soll, wäre vorher zu entscheiden.
 
 ## Risiken
 

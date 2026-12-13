@@ -572,6 +572,59 @@ public sealed class HubServiceTests
     }
 
     [Fact]
+    public async Task A_client_that_left_before_the_service_waited_for_it_does_not_end_the_service()
+    {
+        // Die Pipe ist belegt, der Dienst wartet aber noch nicht auf ihr: genau die Lücke.
+        await using var hub = new HubFixture(start: false);
+        await ComeAndGoAsync(hub);
+
+        hub.Start();
+
+        var client = await hub.ConnectAsync();
+        client.Hub.Pid.ShouldBe(Environment.ProcessId);
+        hub.Stopped.IsCompleted.ShouldBeFalse();
+        if (OperatingSystem.IsWindows())
+        {
+            // Nur Windows meldet den gegangenen Client als Fehler; die Zeile belegt, dass der Test die Lücke traf.
+            var log = await File.ReadAllTextAsync(Path.Combine(hub.DataDir, "logs", "dienst.log"), Cancel);
+            log.ShouldContain("Verbindung verworfen");
+        }
+    }
+
+    [Fact]
+    public async Task Clients_that_come_and_go_in_a_hurry_do_not_end_the_service()
+    {
+        await using var hub = new HubFixture();
+
+        // Nach jeder angenommenen Verbindung gibt es die Lücke wieder, bis der nächste Zuhörer wartet.
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(
+            async () =>
+            {
+                for (var i = 0; i < 100; i++)
+                {
+                    await ComeAndGoAsync(hub);
+                }
+            },
+            Cancel)));
+
+        var client = await hub.ConnectAsync();
+        client.Hub.Pid.ShouldBe(Environment.ProcessId);
+        hub.Stopped.IsCompleted.ShouldBeFalse();
+
+        // Wie oft die Lücke auch getroffen wurde: im Protokoll steht das höchstens einmal.
+        var log = await File.ReadAllTextAsync(Path.Combine(hub.DataDir, "logs", "dienst.log"), Cancel);
+        System.Text.RegularExpressions.Regex.Count(log, "Verbindung verworfen").ShouldBeLessThanOrEqualTo(1);
+    }
+
+    /// <summary>Ein Client, der die Pipe öffnet und sofort wieder schließt, ohne ein Wort.</summary>
+    private static async Task ComeAndGoAsync(HubFixture hub)
+    {
+        await using var gone = new System.IO.Pipes.NamedPipeClientStream(
+            ".", hub.Options.PipeName, System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous);
+        await gone.ConnectAsync(HubFixture.Limit, Cancel);
+    }
+
+    [Fact]
     public async Task Sessions_ended_by_the_service_come_back_as_failed_and_can_be_resumed()
     {
         var dataDir = Directory.CreateTempSubdirectory("tirnanog-test-").FullName;

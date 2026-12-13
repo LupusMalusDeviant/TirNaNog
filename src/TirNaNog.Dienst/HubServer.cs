@@ -33,6 +33,12 @@ public sealed class HubAlreadyRunningException : Exception
 /// </summary>
 public sealed class HubServer : IAsyncDisposable
 {
+    /// <summary>
+    /// ERROR_NO_DATA als HRESULT („Die Pipe wird gerade geschlossen“): so meldet Windows beim Warten auf eine
+    /// Verbindung einen Client, der schon verbunden hatte und wieder gegangen ist.
+    /// </summary>
+    private const int ClientAlreadyGone = unchecked((int)0x800700E8);
+
     private readonly HubOptions _options;
     private readonly SessionManager _sessions;
     private readonly ProjectManager _projects;
@@ -50,6 +56,7 @@ public sealed class HubServer : IAsyncDisposable
     private readonly ConcurrentDictionary<Client, byte> _clients = new();
     private readonly CancellationTokenSource _shutdown = new();
     private NamedPipeServerStream _listener;
+    private bool _discardLogged;
 
     /// <param name="listener">Die mit <see cref="Claim"/> belegte Pipe; sie gehört von nun an dem Server.</param>
     public HubServer(
@@ -162,7 +169,28 @@ public sealed class HubServer : IAsyncDisposable
             while (!cancellationToken.IsCancellationRequested)
             {
                 var pipe = _listener;
-                await pipe.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await pipe.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (IOException e) when (e.HResult == ClientAlreadyGone)
+                {
+                    // Ein Client hat verbunden und ist gegangen, bevor der Dienst auf dieser Instanz wartete –
+                    // vor dem ersten Warten nach dem Start oder zwischen zwei Verbindungen. Die Instanz ist
+                    // damit verbraucht. Der Dienst läuft weiter: erst der neue Zuhörer, dann das Schließen,
+                    // damit die Pipe nie unbesetzt ist.
+                    _listener = CreateListener(_options.PipeName, first: false);
+                    await pipe.DisposeAsync().ConfigureAwait(false);
+                    if (!_discardLogged)
+                    {
+                        // Einmal je Lauf: ein Client, der das in einer Schleife tut, füllt das Protokoll nicht.
+                        _discardLogged = true;
+                        _log.Write("Verbindung verworfen: ein Client ging, bevor der Dienst auf ihn wartete. "
+                            + "Weitere solche Verbindungen stehen in diesem Lauf nicht mehr hier.");
+                    }
+
+                    continue;
+                }
 
                 // Der nächste Zuhörer steht, bevor diese Verbindung bedient wird: die Pipe ist nie unbesetzt.
                 _listener = CreateListener(_options.PipeName, first: false);
