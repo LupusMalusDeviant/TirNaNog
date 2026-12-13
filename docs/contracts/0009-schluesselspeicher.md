@@ -4,7 +4,8 @@ Status: **Angenommen** · 2026-12-12 · V1: b), überall ein Passwort · V2 bis 
 Entscheidung: `docs/adr/0008-schluessel-der-quellen-im-hub.md` · Bau: `docs/plans/0004-schluesselspeicher.md` ·
 offen: die Nachträge N1 bis N6 aus dem Bau von Schritt 2, N7 bis N11 aus dem Bau von Schritt 3, N12 bis
 N15 aus dem Bau von Schritt 4, N16 bis N19 aus dem Bau von Schritt 5, N20 bis N27 aus dem Bau von
-Schritt 6, N28 aus dem Review vor dem ersten Push und N29 aus Plan 0006, Schritt 4 (zur Abnahme, unten)
+Schritt 6, N28 aus dem Review vor dem ersten Push und N29 aus Plan 0006, Schritt 4 – mit N29 f aus
+Schritt 15 – (zur Abnahme, unten)
 
 ## Zweck
 
@@ -587,6 +588,13 @@ Was jetzt gilt:
   blieb jeder Fehler, der keiner des Protokolls ist, ohne Antwort, und der Aufrufer wartete, bis seine
   Verbindung endete. Jetzt antwortet der Dienst mit `-32603`; die Meldung und sein Protokoll nennen die
   Methode und die Art des Fehlers, nicht dessen Text. Das gilt für jede Methode (Vertrag 0002, „Fehler").
+- **N29 f – was an der Anfrage falsch ist, geht dem Stand des Speichers vor** (ergänzt am 2026-12-13, Plan
+  0006, Schritt 15, zur Abnahme). `source.key.set` und `source.key.clear` prüfen erst die Quelle – `set`
+  danach die Form des Schlüssels – und lesen erst dann, unter derselben Sperre, den Stand des Speichers.
+  Antwortet der Speicher nicht (etwa weil seine Tabelle in der Ablage fehlt), bekommt eine unbekannte oder
+  nicht passende Quelle weiter `-32011` mit ihrem Feld und nicht `-32603`; bisher fragte der Dienst den
+  Stand zuerst. Für eine Quelle, die einen Schlüssel haben kann, bleibt es bei `-32603`, und der Fehler
+  kommt, bevor etwas gespeichert oder gelöscht ist.
 - Beide Schritte in **einem** Zug der Ablage gibt es weiterhin nicht: Quellen und Schlüssel liegen in
   derselben Datei, gehören aber zwei Modulen mit je eigener Verbindung. Die Reihenfolge macht den Abbruch
   ungefährlich, nicht unmöglich.
@@ -625,6 +633,13 @@ Nachweis:
   die Quelle steht nicht in der Liste.
 - Gegenprobe: jede der fünf Änderungen zu N29 d und e einzeln zurückgenommen – 3, 2, 1, 1 und 1 der elf
   Tests scheitern.
+- Zu N29 f, drei Tests in `SecretServiceTests` über die wirkliche Pipe, mit einer Ablage, der im Lauf die
+  Tabelle `secret_vault` genommen wird: eine Quelle der Art Ollama und eine unbekannte bekommen bei `set`
+  und `clear` `-32011`; ein Schlüssel in falscher Form bekommt `-32011` mit `field: "key"`; eine Quelle mit
+  gespeichertem Schlüssel bekommt bei beiden `-32603`, und ihr Schlüssel liegt danach unverändert in der
+  Ablage. Am Stand davor die ersten beiden rot (`-32603` statt `-32011`). Gegenprobe mit sechs
+  Veränderungen (Stand vor der Prüfung der Quelle, vor der Prüfung des Schlüssels, nach dem Löschen, gar
+  nicht gelesen), jede rot.
 - Native AOT: die Befehlszeile aus dem Arbeitsstand, mit `scripts\publish.ps1 -Out` in einen Scratch-Ordner
   gebaut (signiert, „Valid"), als Dienst mit eigenem Datenordner und eigener Pipe; Passwort und Schlüssel
   erfunden, zur Laufzeit erzeugt und nie ausgegeben. Der gewöhnliche Weg: das Protokoll nennt „Schlüssel der

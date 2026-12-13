@@ -427,6 +427,106 @@ public sealed class SecretServiceTests
     }
 
     [Fact]
+    public async Task A_source_that_takes_no_key_is_refused_as_such_even_when_the_store_is_damaged()
+    {
+        // Was an der Anfrage falsch ist, sagt der Dienst, bevor er den Speicher fragt: sonst hieße es
+        // „innerer Fehler", und der Aufrufer wüsste nicht, dass seine Quelle gar keinen Schlüssel nimmt.
+        var folder = Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
+        try
+        {
+            await using var hub = Service(folder);
+            var client = await hub.ConnectAsync();
+            var ollama = await client.AddSourceAsync(new SourceAddParams("ollama", "Ollama", "http://127.0.0.1:11434"), Cancel);
+            Damage(folder);
+
+            var set = await FailsAsync(() => client.SetSourceKeyAsync(ollama.Id, Value(), Cancel));
+            var clear = await FailsAsync(() => client.ClearSourceKeyAsync(ollama.Id, Cancel));
+            var unknownSet = await FailsAsync(() => client.SetSourceKeyAsync("gibt-es-nicht", Value(), Cancel));
+            var unknownClear = await FailsAsync(() => client.ClearSourceKeyAsync("gibt-es-nicht", Cancel));
+
+            Field(set).ShouldBe("sourceId");
+            Field(clear).ShouldBe("sourceId");
+            unknownSet.Code.ShouldBe(ErrorCodes.SourceInvalid);
+            unknownClear.Code.ShouldBe(ErrorCodes.SourceInvalid);
+        }
+        finally
+        {
+            Drop(folder);
+        }
+    }
+
+    [Fact]
+    public async Task A_key_in_the_wrong_form_is_refused_as_such_even_when_the_store_is_damaged()
+    {
+        var folder = Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
+        try
+        {
+            await using var hub = Service(folder);
+            var client = await hub.ConnectAsync();
+            var source = await client.AddSourceAsync(Compatible(), Cancel);
+            Damage(folder);
+
+            var failure = await FailsAsync(() => client.SetSourceKeyAsync(source.Id, "   ", Cancel));
+
+            Field(failure).ShouldBe("key");
+        }
+        finally
+        {
+            Drop(folder);
+        }
+    }
+
+    [Fact]
+    public async Task A_damaged_store_is_an_inner_error_for_a_source_that_takes_a_key_and_costs_no_key()
+    {
+        var folder = Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
+        try
+        {
+            await using var hub = Service(folder);
+            var client = await hub.ConnectAsync();
+            var source = await client.AddSourceAsync(Compatible(), Cancel);
+            await client.SetSecretsPasswordAsync(Word(), null, Cancel);
+            await client.SetSourceKeyAsync(source.Id, Value(), Cancel);
+            var stored = StoredKeys(folder);
+            Damage(folder);
+
+            var set = await FailsAsync(() => client.SetSourceKeyAsync(source.Id, Value(), Cancel));
+            var clear = await FailsAsync(() => client.ClearSourceKeyAsync(source.Id, Cancel));
+
+            set.Code.ShouldBe(ErrorCodes.InternalError);
+            clear.Code.ShouldBe(ErrorCodes.InternalError);
+
+            // Der Fehler kam, bevor etwas geschah: der gespeicherte Schlüssel ist weder ersetzt noch gelöscht.
+            stored.ShouldNotBeEmpty();
+            StoredKeys(folder).ShouldBe(stored);
+        }
+        finally
+        {
+            Drop(folder);
+        }
+    }
+
+    /// <summary>Nimmt dem Speicher seine Tabelle weg, während der Dienst läuft: jede Frage nach seinem Stand scheitert.</summary>
+    private static void Damage(string folder) => Sql(folder, "DROP TABLE secret_vault");
+
+    /// <summary>Was unter den Quellen gespeichert ist, verschlüsselt wie in der Ablage; ändert sich mit jedem Speichern.</summary>
+    private static string StoredKeys(string folder) =>
+        Sql(folder, "SELECT COALESCE(group_concat(source_id || ':' || hex(value), ' '), '') FROM source_keys");
+
+    private static string Sql(string folder, string sql)
+    {
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(folder, "tirnanog.db"),
+            Pooling = false,
+        }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        return command.ExecuteScalar() as string ?? string.Empty;
+    }
+
+    [Fact]
     public async Task Emptying_needs_the_confirmation_and_then_takes_keys_and_password()
     {
         await using var hub = Service();

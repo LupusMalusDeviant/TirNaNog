@@ -319,6 +319,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- `source.key.set` und `source.key.clear` antworteten für eine unbekannte Quelle, eine Quelle, die keinen
+  Schlüssel haben kann, und einen Schlüssel in falscher Form mit `-32603` („innerer Fehler") statt mit
+  `-32011`, wenn der Schlüsselspeicher seinen Stand nicht nennen konnte, etwa weil seine Tabelle in der
+  Ablage fehlt. Der Dienst prüft jetzt erst die Anfrage und liest den Stand danach, unter derselben Sperre
+  und bevor er etwas speichert oder löscht (Vertrag 0009, N29 f; Plan 0006, Schritt 15).
 - Der Dienst nahm keine Verbindung mehr an, wenn ein Client die Pipe öffnete und wieder schloss, bevor der
   Dienst auf dieser Instanz wartete: kurz nach dem Start oder zwischen zwei Verbindungen. Windows meldet
   das beim Warten als Fehler („Die Pipe wird gerade geschlossen"), und die Annahmeschleife fing nur den

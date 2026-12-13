@@ -271,11 +271,23 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     Vertrag 0009, N29 hält bisher fest, dass es den nicht gibt und die Reihenfolge den Abbruch ungefährlich
     macht („Was bleibt"). Ob der gemeinsame Zug gebaut wird, entscheidet der Nutzer.
 
-15. [Claude-prüfbar] **`source.key.set` und `source.key.clear` fragen den Stand des Speichers, bevor sie die
+15. [erledigt] [Claude-prüfbar] **`source.key.set` und `source.key.clear` fragen den Stand des Speichers, bevor sie die
     Quelle prüfen** (niedrig, aus der dritten Runde des Reviews vom 2026-12-13).
     `src/TirNaNog.Dienst/SecretManager.cs`. Ist die Ablage des Speichers beschädigt (etwa die Tabelle
     `secret_vault` fehlt), antwortet der Aufruf für eine unbekannte oder nicht passende Quelle mit `-32603`
     statt mit `-32011`. Behebung: den Stand erst unter der Sperre lesen, nach der Prüfung der Quelle.
+    *Ergebnis (2026-12-13):* der Befund stimmt und ist behoben. Nachgestellt über die wirkliche Pipe mit
+    einer Ablage, der im Lauf die Tabelle `secret_vault` genommen wird: eine Quelle der Art Ollama, eine
+    unbekannte Quelle und ein Schlüssel in falscher Form bekamen `-32603`. Jetzt prüfen beide Methoden erst
+    die Quelle (`set` danach die Form des Schlüssels) und lesen den Stand des Speichers erst dann, unter
+    derselben Sperre und vor dem Speichern oder Löschen; die Reihenfolge der Sperren (erst Quellen, dann
+    Speicher) ist dieselbe wie beim Speichern selbst. Für eine Quelle, die einen Schlüssel haben kann,
+    bleibt es bei `-32603`, und ihr gespeicherter Schlüssel liegt danach unverändert da. Vertrag 0009, N29 f
+    (zur Abnahme). Nachweis: drei Tests in `SecretServiceTests`, am Stand davor zwei rot; Gegenprobe mit
+    sechs Veränderungen, jede rot (eine erst, nachdem der dritte Test auch prüft, dass der Schlüssel nicht
+    ersetzt wurde). **Nicht geprüft:** `source.remove` liest den Stand beim Löschen des Schlüssels weiter
+    zuerst (`Forget`); dort ist die Quelle schon geprüft. Kein Lauf an der Native-AOT-Datei: die Änderung
+    stellt zwei Aufrufe um und berührt weder Serialisierung noch Reflexion.
 
 ### Offen aus Schritt 7
 
@@ -391,3 +403,6 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 5. Wissen: die Korrekturen aus der zweiten Runde (Commit nach `bfca98b`) hat kein Review mehr gesehen; die
    Markierung für den Push nennt das Review deshalb als übersprungen.
 6. Beim ersten Tag `v*` den Lauf des Release-Workflows ansehen (Punkt 20).
+7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0002 (Zeile `-32603`
+   unter „Fehler"), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46, Vertrag 0006 N30 bis N34, Vertrag 0009
+   N29 a bis f.

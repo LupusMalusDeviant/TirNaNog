@@ -53,16 +53,24 @@ public sealed class SecretManager : IDisposable
     /// <summary>Speichert den Schlüssel einer Quelle der Art <c>compatible</c>; zurück kommt die Quelle, nie der Wert.</summary>
     public ModelSource SetKey(string sourceId, string? key)
     {
-        var before = _store.Status();
+        SecretStoreStatus before;
         try
         {
             // Geprüft wird die Quelle einmal, unter der Sperre, und dort wird auch gespeichert: der Schlüssel
             // geht an die geprüfte Quelle – nicht an eine, die inzwischen unter ihrer Kennung entstanden ist
-            // (N29 d).
-            _sources.WhileKeyed(sourceId, _ =>
-                SecretRules.NormalizeKey(key, out var problem) is null
-                    ? throw InvalidKey(problem)
-                    : _store.SetKey(sourceId, key));
+            // (N29 d). Den Stand des Speichers liest der Dienst erst danach: was an der Anfrage falsch ist,
+            // erfährt der Aufrufer auch dann, wenn der Speicher nicht antwortet.
+            before = _sources.WhileKeyed(sourceId, _ =>
+            {
+                if (SecretRules.NormalizeKey(key, out var problem) is null)
+                {
+                    throw InvalidKey(problem);
+                }
+
+                var status = _store.Status();
+                _store.SetKey(sourceId, key);
+                return status;
+            });
         }
         catch (SecretStoreException e)
         {
@@ -77,8 +85,13 @@ public sealed class SecretManager : IDisposable
     /// <summary>Löscht den gespeicherten Schlüssel einer Quelle; ohne einen ändert sich nichts.</summary>
     public ModelSource ClearKey(string sourceId)
     {
-        var before = _store.Status();
-        var (source, cleared) = _sources.WhileKeyed(sourceId, found => (found, _store.ClearKey(sourceId)));
+        // Der Stand des Speichers erst nach der Prüfung der Quelle, aber vor dem Löschen: scheitert das Lesen,
+        // ist noch nichts gelöscht.
+        var (source, before, cleared) = _sources.WhileKeyed(sourceId, found =>
+        {
+            var status = _store.Status();
+            return (found, status, _store.ClearKey(sourceId));
+        });
         if (!cleared)
         {
             return source;
