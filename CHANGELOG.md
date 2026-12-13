@@ -319,6 +319,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- `tnn.cmd`, die Kurzform für die Windows-Eingabeaufforderung, lag auch im Ordner und im Archiv für Linux.
+  Sie geht jetzt nur mit, wenn für Windows gebaut wird; sonst liegt das Shell-Skript `tnn` neben dem
+  Programm, das auch über einen Verweis aus einem anderen Ordner das Programm neben sich ruft (Vertrag
+  0001, Nachtrag vom 2026-12-13; Plan 0006, Schritt 19).
 - Ein Befehl ohne Terminal (Auskunft, `mcp`-Befehle), dessen Prozess in der Frist endete, dessen Ausgabe
   aber ein zurückgelassener Kindprozess offen hielt, ließ den Dienst ohne Frist warten – bei einem
   `mcp`-Befehl unter der Sperre des Abgleichs. Ist die Ausgabe nach dem Ende des Prozesses nicht noch

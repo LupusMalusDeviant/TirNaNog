@@ -18,8 +18,13 @@
       <ILCompilerPackVersion Condition="'%(KnownILCompilerPack.TargetFramework)' == 'net10.0' and $([MSBuild]::VersionLessThan('%(KnownILCompilerPack.ILCompilerPackVersion)', '10.0.14'))">10.0.14</ILCompilerPackVersion>
     </KnownILCompilerPack>
     <InternalsVisibleTo Include="TirNaNog.Tests" />
-    <!-- Kurzform tnn neben dem Programm (Vertrag 0001). -->
-    <None Include="tnn.cmd" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Kurzform tnn neben dem Programm (Vertrag 0001), je Plattform eine: tnn.cmd für die
+         Windows-Eingabeaufforderung, sonst das Shell-Skript tnn. Für Windows gebaut wird mit einer Plattform
+         win-* oder, ohne Angabe, auf einem Windows-Rechner (Plan 0006, Schritt 19). -->
+    <None Include="tnn.cmd" CopyToOutputDirectory="PreserveNewest"
+          Condition="$(RuntimeIdentifier.StartsWith('win')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows')))" />
+    <None Include="tnn" CopyToOutputDirectory="PreserveNewest"
+          Condition="!($(RuntimeIdentifier.StartsWith('win')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows'))))" />
     <!-- Der mitgelieferte Katalog der CLIs (Vertrag 0008, Regel 2): je CLI eine Datei clis\<id>.json neben dem Programm. -->
     <None Include="clis\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

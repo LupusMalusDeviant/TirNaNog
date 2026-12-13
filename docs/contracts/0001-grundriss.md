@@ -4,6 +4,8 @@ Status: **Abgenommen** · 2026-12-09 · offene Punkte 1 und 3 entschieden am 202
 erweitert durch Vertrag 0004 (abgenommen am 2026-12-09) · Grenze 4 erweitert durch Vertrag 0006 (abgenommen
 am 2026-12-10) · Grenzen 3 und 4 und der Begriff „Modell-Quelle" erweitert durch Vertrag 0008 (abgenommen
 am 2026-12-11) · Nachtrag vom 2026-12-12 (unten, **zur Abnahme**): Argumente an ein Skript kommen wörtlich an
+· Nachtrag vom 2026-12-13 (unten, **zur Abnahme**): die Kurzform gibt es je Plattform einmal, `tnn.cmd` unter
+Windows und das Shell-Skript `tnn` sonst
 
 Das Projekt beginnt mit diesem Vertrag, nicht mit Code. Er legt fest, was TirNaNog tut und wo die Grenzen
 seiner Module liegen. Jede spätere Schnittstelle bekommt einen eigenen Vertrag (`brokkr add contract <Name>`).
@@ -140,7 +142,8 @@ Oberfläche.
   Stufe B). Auch die Oberfläche (`TirNaNog.App`)
   baut unter Linux mit (`EnableWindowsTargeting`); gestartet wird sie dort nicht. Ihre Logik ohne Fenster
   (Posteingang, Benennungen) übersetzt das Testprojekt als Quelltext mit und prüft sie auf beiden Systemen.
-- **Zu 2, Befehlsname – erledigt.** Das Programm heißt `tirnanog`, daneben liegt `tnn.cmd` als Kurzform.
+- **Zu 2, Befehlsname – erledigt.** Das Programm heißt `tirnanog`, daneben liegt `tnn.cmd` als Kurzform
+  (seit dem Nachtrag vom 2026-12-13 nur unter Windows, sonst das Shell-Skript `tnn`; siehe unten).
 - **Neu: nicht mehr eine einzelne Datei.** SQLite bringt `e_sqlite3.dll` mit; sie liegt neben `tirnanog.exe`.
 - **Neu: der Beispielbefehl `greet` der Vorlage ist entfernt;** er steht in keinem Vertrag.
 
@@ -237,3 +240,55 @@ Nachweis:
   die Fassungen von Codex und OpenCode, die beide über ihr `.cmd` gefragt werden. Keine Sitzung lief.
 - Nicht geprüft: eine wirkliche Sitzung von Codex oder OpenCode über ihr Skript (die startet nur der
   Nutzer) und ein `mcp`-Befehl einer CLI mit einer Adresse, die `&` trägt.
+
+## Nachtrag vom 2026-12-13 – die Kurzform gibt es je Plattform einmal (zur Abnahme)
+
+Aus Plan 0006, Schritt 19. `tnn.cmd` ist ein Skript für die Windows-Eingabeaufforderung und ruft
+`tirnanog.exe`. Das Projekt der Befehlszeile legte es für jede Plattform neben das Programm, auch in den
+Ordner und das Archiv für Linux; dort nützt es nichts. Der Nutzer hat am 2026-12-13 entschieden, dass
+Linux dafür ein eigenes Skript `tnn` bekommt.
+
+- **Unter Windows** liegt wie bisher `tnn.cmd` neben dem Programm, und nur dort: sie geht mit, wenn für
+  Windows gebaut wird – mit einer Plattform `win-*`, ohne Angabe einer Plattform auf einem Windows-Rechner.
+- **Sonst (Linux, macOS)** liegt das Shell-Skript `tnn` neben dem Programm (`src/TirNaNog/tnn`, für
+  `/bin/sh`). Es ruft `tirnanog` aus seinem eigenen Ordner und reicht jedes Argument wörtlich durch.
+- **Ein Verweis auf `tnn` aus einem anderen Ordner** (etwa `~/bin/tnn`) führt zum Programm neben dem
+  Skript, nicht neben dem Verweis: das Skript folgt Verweisen, auch einem Verweis auf einen Verweis und
+  einem mit einem Pfad, der vom Ordner des Verweises aus gemeint ist. `tnn.cmd` kennt das nicht und braucht
+  es nicht (unter Windows steht der Programmordner im Suchpfad).
+- **Im Archiv ist `tnn` ausführbar**, gleich wie die Datei ausgecheckt wurde: `scripts/publish.sh` setzt
+  die Rechte, verlangt die Datei und prüft, dass sie dieselbe Fassung nennt wie das Programm. Im Repository
+  steht sie als ausführbar (`100755`).
+- **Was das Skript nicht ändert:** der Dienst läuft unter Linux noch nicht (Plan 0006, Punkt 11). `tnn`
+  nennt dort wie `tirnanog` Fassung und Hilfe und sagt bei allem anderen, dass der Dienst nur unter Windows
+  läuft.
+
+Nachweis:
+
+- Auswertung des Projekts je Plattform (`dotnet msbuild -getItem:None`), vorher: `tnn.cmd` geht für jede
+  mit. Jetzt: ohne Angabe (auf diesem Windows-Rechner), `win-x64` und `win-arm64` nur `tnn.cmd`;
+  `linux-x64`, `linux-arm64`, `linux-musl-x64` und `osx-arm64` nur `tnn`. Der Katalog geht überall mit
+  (sechs Dateien).
+- `ReleaseScriptsTests`, sechs neue Testfälle. Im Ordner des Testlaufs liegt der Katalog und von den beiden
+  Kurzformen genau die für den Rechner, unter Linux ausführbar; jedes der beiden Skripte zum Bauen verlangt
+  die Kurzform seiner Plattform. Das Shell-Skript selbst, unter Linux an einem Ordner wie dem
+  ausgelieferten mit einem Programm, das nur seine Argumente zeigt: direkt, über einen Verweis mit ganzem
+  Pfad, über einen mit einem Pfad von dort und über einen Verweis auf einen Verweis kommen sechs Argumente
+  wörtlich an (darunter eines mit Leerzeichen, eines mit Anführungszeichen, `$HOME` und `*`). Unter Windows
+  sind diese vier Fälle übersprungen. Im Linux-Container am Stand vor dem Schritt rot (1 von 23), jetzt
+  27 Tests, 0 rot.
+- Linux-Container, `scripts/publish.sh linux-x64` mit Archiv, nachdem dem Skript im Quelltext die
+  Ausführbarkeit genommen war: im Archiv liegen das Programm, `tnn` (beide `rwxr-xr-x`), die
+  SQLite-Bibliothek und sechs Katalogdateien, keine `tnn.cmd`. Aus dem entpackten Archiv nennen `tirnanog
+  --version`, `tnn --version` und `tnn --version` über einen Verweis im Suchpfad dieselbe Fassung.
+- Windows, `scripts\publish.ps1 -Out` in einen Scratch-Ordner: `tnn.cmd` liegt im Ordner und `tnn` nicht,
+  beide Programme „Valid", `tnn.cmd --version` nennt die Fassung.
+- Gegenprobe unter Linux, sechs Veränderungen (das Skript folgt keinem Verweis; die Argumente stehen ohne
+  Anführungszeichen; ein Pfad von dort wird vom Arbeitsordner aus gelesen; das Skript ruft einen anderen
+  Namen; `tnn` geht nicht mit; `tnn.cmd` geht ohne Bedingung mit) – jedes Mal 1 bis 5 der 27 Tests rot.
+- Gegenprobe unter Windows, acht Veränderungen der beiden Bedingungen: fünf macht der Test rot (`tnn.cmd`
+  nie, umgekehrt, nur nach der Plattform; `tnn` immer, umgekehrt); drei zeigt dort nur die Auswertung je
+  Plattform (`tnn.cmd` nur nach dem Rechner, `tnn.cmd` ohne Bedingung, `tnn` nie) – die letzten zwei sind
+  unter Linux rot, die erste fiele nur bei einem Bau für Linux auf einem Windows-Rechner auf.
+- Nicht geprüft: ein Bau und ein Lauf unter macOS (dort ist nur die Auswertung des Projekts gezeigt), eine
+  andere Shell als die des Containers (`dash`) und der Release-Workflow selbst (Plan 0006, Punkt 20).

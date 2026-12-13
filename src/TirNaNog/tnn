@@ -1,0 +1,12 @@
+#!/bin/sh
+# Kurzform von tirnanog (Vertrag 0001): reicht alle Argumente durch.
+# Das Programm liegt neben diesem Skript, auch wenn es über einen Verweis aufgerufen wird (etwa aus ~/bin).
+self="$0"
+while [ -L "$self" ]; do
+  target="$(readlink "$self")"
+  case "$target" in
+    /*) self="$target" ;;
+    *) self="$(dirname "$self")/$target" ;;
+  esac
+done
+exec "$(dirname "$self")/tirnanog" "$@"

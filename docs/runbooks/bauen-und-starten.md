@@ -28,9 +28,11 @@ WebView2-Bibliothek, `web\`, `clis\`), `tirnanog.exe --version` läuft und beide
 Hauses tragen. Mit `-PackOnly` baut und signiert es nichts und packt den Ordner, wie er ist.
 
 Unter Linux baut `sh scripts/publish.sh linux-x64 artifacts/tirnanog-0.1.0-linux-x64.tar.gz` die
-Befehlszeile mit SQLite-Bibliothek und Katalog (braucht `clang` und `zlib1g-dev`). Der Dienst läuft dort
-noch nicht: das Programm nennt Fassung und Hilfe und sagt bei allem anderen, dass der Dienst nur unter
-Windows läuft.
+Befehlszeile mit SQLite-Bibliothek, Katalog und der Kurzform `tnn` (braucht `clang` und `zlib1g-dev`). Der
+Dienst läuft dort noch nicht: das Programm nennt Fassung und Hilfe und sagt bei allem anderen, dass der
+Dienst nur unter Windows läuft. Die Kurzform ist dort ein Shell-Skript; `tnn.cmd` liegt nur im
+Windows-Ordner. Ein Verweis auf `tnn` aus einem Ordner im Suchpfad (`ln -s <ordner>/tnn ~/bin/tnn`) genügt,
+um es von überall zu rufen.
 
 Auf einem Tag `v<Version>` tut `.github/workflows/release.yml` dasselbe je Plattform und hängt die Archive
 an einen Release-Entwurf; veröffentlicht wird der von Hand. Was das Signieren dort braucht, steht in

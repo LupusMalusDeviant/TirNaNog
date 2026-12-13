@@ -336,10 +336,26 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 
 ### Offen aus Schritt 9
 
-19. [Claude-prüfbar] **Im Linux-Ordner liegt `tnn.cmd`** (niedrig). `src/TirNaNog/TirNaNog.csproj` legt
+19. [erledigt] [Claude-prüfbar] **Im Linux-Ordner liegt `tnn.cmd`** (niedrig). `src/TirNaNog/TirNaNog.csproj` legt
     die Kurzform für die Windows-Eingabeaufforderung auf jeder Plattform neben das Programm; unter Linux
     nützt sie nichts. Behebung: nur für `win-*` mitgeben, unter Linux ein Verweis `tnn` oder nichts –
     sinnvoll zusammen mit Punkt 11.
+    *Ergebnis (2026-12-13):* der Befund stimmt und ist behoben. Die Auswertung des Projekts zeigte
+    `tnn.cmd` für jede Plattform, und im Linux-Container lag sie neben dem gebauten Programm. Jetzt geht
+    sie nur mit, wenn für Windows gebaut wird (Plattform `win-*`, ohne Angabe auf einem Windows-Rechner).
+    Sonst liegt an ihrer Stelle das Shell-Skript `tnn` (Entscheidung des Nutzers vom 2026-12-13): es ruft
+    das Programm neben sich, reicht die Argumente wörtlich durch und folgt Verweisen, damit ein Verweis
+    aus `~/bin` genügt. `scripts/publish.sh` verlangt es, macht es ausführbar und prüft, dass es dieselbe
+    Fassung nennt wie das Programm. Vertrag 0001, Nachtrag vom 2026-12-13 (zur Abnahme). Nachweis: sechs
+    neue Testfälle in `ReleaseScriptsTests` (im Linux-Container am Stand vor dem Schritt 1 von 23 rot,
+    jetzt 27 Tests, 0 rot; unter Windows sind die vier Fälle zum Shell-Skript übersprungen); das
+    Linux-Archiv im Container gebaut, gelistet und entpackt (Programm, `tnn`, SQLite-Bibliothek, sechs
+    Katalogdateien; `tnn --version` direkt und über einen Verweis im Suchpfad); der Windows-Ordner in den
+    Scratch gebaut (`tnn.cmd` liegt da und läuft, `tnn` liegt nicht da, beide Programme „Valid");
+    Gegenprobe unter Linux mit sechs Veränderungen, jede rot, und unter Windows mit acht Veränderungen der
+    Bedingungen – fünf macht der Test rot, drei zeigt dort nur die Auswertung je Plattform. **Nicht
+    geprüft:** ein Bau und ein Lauf unter macOS, eine andere Shell als `dash` und der Workflow selbst
+    (Punkt 20). `dist\` ist nicht neu gebaut worden.
 20. [braucht Nutzer/Unreal/Hardware] **Der Release-Workflow ist nie gelaufen.** Er läuft nur auf einem Tag
     `v*`. Geprüft sind die Skripte, die er aufruft, und am Quelltext, dass er sie richtig aufruft; nicht
     geprüft ist, was nur der Runner zeigt: ob `windows-latest` die C++-Werkzeuge für Native AOT und die
@@ -441,6 +457,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 5. Wissen: die Korrekturen aus der zweiten Runde (Commit nach `bfca98b`) hat kein Review mehr gesehen; die
    Markierung für den Push nennt das Review deshalb als übersprungen.
 6. Beim ersten Tag `v*` den Lauf des Release-Workflows ansehen (Punkt 20).
-7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0002 (Zeile `-32603`
+7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0001 (Nachtrag vom
+   2026-12-13 zur Kurzform je Plattform), Vertrag 0002 (Zeile `-32603`
    unter „Fehler"), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 und N47, Vertrag 0006 N30 bis N35, Vertrag 0009
    N29 a bis f.

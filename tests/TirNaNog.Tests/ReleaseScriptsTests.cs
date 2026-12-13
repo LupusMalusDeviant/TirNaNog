@@ -159,6 +159,107 @@ public sealed class ReleaseScriptsTests
             .ShouldBe(Regex.Match(Text("scripts/sign.ps1"), @"\$Thumbprint = '([0-9A-F]{40})'").Groups[1].Value);
     }
 
+    /// <summary>
+    /// Plan 0006, Schritt 19: die Kurzform gibt es je Plattform einmal – <c>tnn.cmd</c> für die
+    /// Windows-Eingabeaufforderung, sonst das Shell-Skript <c>tnn</c>. Geprüft am Ordner dieses Testlaufs: das
+    /// Projekt der Befehlszeile legt hierher, was es neben das Programm legt – den Katalog überall, von den
+    /// beiden Kurzformen genau die für diesen Rechner.
+    /// </summary>
+    [Fact]
+    public void The_short_form_next_to_the_program_is_the_one_for_the_platform()
+    {
+        var folder = AppContext.BaseDirectory;
+
+        Directory.EnumerateFiles(Path.Combine(folder, "clis"), "*.json").ShouldNotBeEmpty();
+        File.Exists(Path.Combine(folder, "tnn.cmd")).ShouldBe(OperatingSystem.IsWindows());
+        File.Exists(Path.Combine(folder, "tnn")).ShouldBe(!OperatingSystem.IsWindows());
+        if (!OperatingSystem.IsWindows())
+        {
+            // Ein Skript, das sich nicht ausführen lässt, ist keine Kurzform.
+            (File.GetUnixFileMode(Path.Combine(folder, "tnn")) & UnixFileMode.UserExecute).ShouldBe(UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
+    public void Each_script_asks_for_the_short_form_of_its_platform()
+    {
+        Text("scripts/publish.ps1").ShouldContain("'tnn.cmd'");
+        Text("scripts/publish.sh").ShouldNotContain("tnn.cmd");
+        Text("scripts/publish.sh").ShouldContain("SHORT=\"$OUT/tnn\"");
+        Text("scripts/publish.sh").ShouldContain("\"$BIN\" \"$SHORT\"");
+    }
+
+    /// <summary>
+    /// Das Shell-Skript selbst, an einem Ordner wie dem ausgelieferten: es ruft das Programm neben sich und
+    /// reicht jedes Argument wörtlich durch – auch über einen Verweis aus einem anderen Ordner, wie man ihn in
+    /// <c>~/bin</c> legt. Gestartet wird ein Skript, das nur seine Argumente zeigt, nie das wirkliche Programm.
+    /// </summary>
+    [Theory]
+    [InlineData("direkt")]
+    [InlineData("verweis-mit-ganzem-pfad")]
+    [InlineData("verweis-mit-pfad-von-dort")]
+    [InlineData("verweis-auf-einen-verweis")]
+    public void The_shell_short_form_calls_the_program_next_to_it_with_the_arguments_as_they_are(string way)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Das Shell-Skript tnn gibt es nur außerhalb von Windows.");
+
+        // Für die Analyse: nach dem Überspringen kommt hier unter Windows nichts mehr an.
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var root = Directory.CreateTempSubdirectory("tirnanog-tnn-").FullName;
+        try
+        {
+            var home = Directory.CreateDirectory(Path.Combine(root, "ein ordner")).FullName;
+            var links = Directory.CreateDirectory(Path.Combine(root, "bin")).FullName;
+            var shortForm = Path.Combine(home, "tnn");
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "tnn"), shortForm);
+            var program = Path.Combine(home, "tirnanog");
+            File.WriteAllText(program, "#!/bin/sh\nfor a in \"$@\"; do printf '[%s]\\n' \"$a\"; done\n");
+            File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+            var called = shortForm;
+            if (way != "direkt")
+            {
+                called = Path.Combine(links, "tnn");
+                var first = way == "verweis-auf-einen-verweis" ? Path.Combine(links, "erster") : called;
+                File.CreateSymbolicLink(first, way == "verweis-mit-ganzem-pfad" ? shortForm : "../ein ordner/tnn");
+                if (first != called)
+                {
+                    File.CreateSymbolicLink(called, "erster");
+                }
+            }
+
+            string[] arguments = ["send", "zwei worte", "a\"b", "$HOME", "*", "-x=1"];
+            var start = new System.Diagnostics.ProcessStartInfo(called)
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                WorkingDirectory = root,
+            };
+            foreach (var argument in arguments)
+            {
+                start.ArgumentList.Add(argument);
+            }
+
+            using var process = System.Diagnostics.Process.Start(start).ShouldNotBeNull();
+            var output = process.StandardOutput.ReadToEnd();
+            var error = process.StandardError.ReadToEnd();
+            process.WaitForExit(30_000).ShouldBeTrue();
+
+            error.ShouldBeEmpty();
+            process.ExitCode.ShouldBe(0);
+            output.Split('\n', StringSplitOptions.RemoveEmptyEntries).ShouldBe([.. arguments.Select(a => $"[{a}]")]);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static string RepoRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
