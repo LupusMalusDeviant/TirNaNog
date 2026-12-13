@@ -646,9 +646,7 @@ public static class HarnessDescriptionRules
                 continue;
             }
 
-            var cut = argument.IndexOf('=', StringComparison.Ordinal);
-            var name = cut < 0 ? argument : argument[..cut];
-            var value = cut >= 0 ? argument[(cut + 1)..] : (i + 1 < arguments.Count ? arguments[i + 1] : null);
+            var (name, value) = ProfileRules.Split(argument, i + 1 < arguments.Count ? arguments[i + 1] : null);
 
             if (SubscriptionGuard.HeadlessSwitches.Contains(name, StringComparer.Ordinal))
             {

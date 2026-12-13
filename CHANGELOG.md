@@ -319,6 +319,16 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Ein Profil, das schon mit einem Schalter für Zugangsdaten in der Ablage lag (älter als die Regel N45),
+  startete weiter, und `profile.list` gab den Wert zurück. Ein gespeichertes Profil wird jetzt bei jeder
+  Auswertung an den Regeln für Argumente gemessen und startet nicht, solange es sie verletzt; der Wert
+  hinter einem solchen Schalter steht in Antworten und Mitteilungen als `***`. Das Profil bleibt, bis du es
+  änderst oder löschst. Nach dem Ändern oder Löschen überschreibt die Ablage den freigegebenen Platz; bisher
+  blieb der Wert in der Datei lesbar (Plan 0006, Schritt 7; Vertrag 0004, N46).
+- Meldungen zu Argumenten nennen einen Schalter nur noch bis zum Gleichheitszeichen oder ersten Leerraum;
+  `--dangerously-… wert` in einer Zeile wiederholte bisher den Wert. `--print wert`, `--settings wert`,
+  `--model wert` und `--permission-mode bypassPermissions` als ein Argument werden jetzt wie der Schalter
+  selbst abgewiesen, auch in einer Beschreibung (Vertrag 0004, N46 e).
 - Tests: der End-to-End-Test lief auf dem wirklichen Rechner. Sein Dienst nahm den Benutzerordner und die
   Variablen des Nutzers, fand dessen CLIs und las deren Sitzungsdateien für den Verbrauch; seine Shell war
   die PowerShell des Nutzers und schrieb jede getippte Zeile in dessen Verlauf. Der Test bekommt jetzt

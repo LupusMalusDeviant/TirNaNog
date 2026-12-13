@@ -74,6 +74,76 @@ public sealed class ProfileRulesTests
         problem.ShouldNotContain("wert-im-klartext");
     }
 
+    [Theory]
+    [InlineData("ohne Terminal", "--print", "--print wert-im-klartext")]
+    [InlineData("ohne Terminal", "--prompt", "--prompt wert-im-klartext")]
+    [InlineData("Anfangstext", "--prompt-interactive", "--prompt-interactive wert-im-klartext")]
+    [InlineData("Zustimmung", "--dangerously-etwas-neues", "--dangerously-etwas-neues wert-im-klartext")]
+    [InlineData("Zustimmung", "--dangerously-etwas-neues", "--dangerously-etwas-neues wert=wert-im-klartext")]
+    [InlineData("Zustimmung", "--yolo", "--yolo\u00a0wert-im-klartext")]
+    [InlineData("Konfiguration", "--settings", "--settings wert-im-klartext")]
+    [InlineData("Konfiguration", "-c", "-c wert-im-klartext")]
+    [InlineData("Modell", "--model", "--model wert-im-klartext")]
+    public void A_switch_with_a_value_in_the_same_line_is_refused_like_the_switch_and_the_value_is_not_repeated(
+        string hint, string name, string argument)
+    {
+        // Eine Zeile der Oberfläche ist ein Argument: „--schalter wert“ kommt als eines an (Vertrag 0004, N46).
+        var problem = ProfileRules.ArgumentProblem(["--verbose", argument]).ShouldNotBeNull();
+
+        problem.ShouldContain(hint, Case.Insensitive);
+        problem.ShouldContain(name);
+        problem.ShouldNotContain("wert-im-klartext");
+    }
+
+    [Fact]
+    public void A_value_that_skips_consent_is_found_behind_its_switch_in_the_same_line_too()
+    {
+        ProfileRules.ArgumentProblem(["--permission-mode bypassPermissions"]).ShouldNotBeNull().ShouldContain("Zustimmung");
+        ProfileRules.ArgumentProblem(["--ask-for-approval   never"]).ShouldNotBeNull().ShouldContain("Zustimmung");
+
+        ProfileRules.ArgumentProblem(["--permission-mode plan"]).ShouldBeNull();
+        ProfileRules.ArgumentProblem([@"--add-dir X:\zwei"]).ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_switch_is_split_at_the_equals_sign_or_the_first_blank()
+    {
+        ProfileRules.Split("--schalter", "danach").ShouldBe(("--schalter", "danach"));
+        ProfileRules.Split("--schalter", null).ShouldBe(("--schalter", null));
+        ProfileRules.Split("--schalter=a b", "danach").ShouldBe(("--schalter", "a b"));
+        ProfileRules.Split("--schalter= a", "danach").ShouldBe(("--schalter", " a"));
+        ProfileRules.Split("--schalter   a=b ", "danach").ShouldBe(("--schalter", "a=b"));
+    }
+
+    [Fact]
+    public void Arguments_without_a_credential_switch_come_back_as_they_are()
+    {
+        IReadOnlyList<string> arguments = ["--verbose", "--max-tokens", "4000", "--add-dir", @"X:\zwei", "--key-bindings=vim"];
+
+        ProfileRules.Redact(arguments).ShouldBeSameAs(arguments);
+        ProfileRules.Redact([]).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void The_value_behind_a_credential_switch_is_blacked_out_and_nothing_else()
+    {
+        const string X = ProfileRules.Redacted;
+
+        ProfileRules.Redact(["--api-key", "wert-im-klartext"]).ShouldBe(["--api-key", X]);
+        ProfileRules.Redact(["--api-key=wert-im-klartext"]).ShouldBe(["--api-key=" + X]);
+        ProfileRules.Redact(["--api-key wert-im-klartext"]).ShouldBe(["--api-key " + X]);
+        ProfileRules.Redact(["--api-key   wert im klartext"]).ShouldBe(["--api-key " + X]);
+        ProfileRules.Redact(["--api-key="]).ShouldBe(["--api-key=" + X]);
+        ProfileRules.Redact(["--verbose", "--hf_token", "wert-im-klartext", "--add-dir", @"X:\zwei"])
+            .ShouldBe(["--verbose", "--hf_token", X, "--add-dir", @"X:\zwei"]);
+        ProfileRules.Redact(["--password=a", "--client-secret", "b", "--auth-token c"])
+            .ShouldBe(["--password=" + X, "--client-secret", X, "--auth-token " + X]);
+
+        // Ein Wert kann mit einem Strich beginnen; hinter dem Schalter am Ende steht keiner.
+        ProfileRules.Redact(["--api-key", "-wert-im-klartext"]).ShouldBe(["--api-key", X]);
+        ProfileRules.Redact(["--verbose", "--api-key"]).ShouldBe(["--verbose", "--api-key"]);
+    }
+
     [Fact]
     public void A_switch_that_only_sounds_like_credentials_is_fine()
     {

@@ -8,7 +8,9 @@ namespace TirNaNog.Dienst;
 /// <summary>
 /// Ablage der eigenen Profile in <c>DataDir\tirnanog.db</c>. Abgelegt wird, was der Nutzer festgelegt hat,
 /// und die zuletzt gesehene Abrechnung; ob ein Profil startbar ist, rechnet der Dienst jedes Mal neu.
-/// Zugangsdaten stehen nie darin: die Regeln lassen sie nicht in ein Profil (Vertrag 0004, Regel 23).
+/// Zugangsdaten gehören nicht hinein: die Regeln lassen sie nicht in ein Profil (Vertrag 0004, Regel 23).
+/// Ein Profil, das älter ist als eine Regel, kann trotzdem welche tragen; der Dienst gibt sie nicht heraus
+/// und startet nichts damit (N46).
 /// </summary>
 public sealed class SqliteProfileStore : IDisposable
 {
@@ -25,6 +27,11 @@ public sealed class SqliteProfileStore : IDisposable
         }.ToString());
         _connection.Open();
         using var command = _connection.CreateCommand();
+
+        // Was ein Profil einmal enthielt, soll mit dem Ändern oder Löschen aus der Datei verschwinden, nicht
+        // als Rest in einer freien Seite liegen bleiben (Vertrag 0004, N46).
+        command.CommandText = "PRAGMA secure_delete = ON";
+        command.ExecuteNonQuery();
         command.CommandText = "CREATE TABLE IF NOT EXISTS profiles (id TEXT PRIMARY KEY, json TEXT NOT NULL)";
         command.ExecuteNonQuery();
     }

@@ -8,6 +8,8 @@ jeweils a) · F3 bleibt bis zur Abnahme in Schritt 20 offen · geändert durch V
 2026-12-11): eine vierte Art von Quelle (`compatible`) darf im Netz liegen und einen Schlüssel brauchen,
 von dem der Hub nur den Namen der Variable kennt; dafür gelten dort die Regeln 19 bis 25 statt der Regeln
 12, 13 und 20 hier, und die Regeln 19 und 21 hier sind ergänzt; die offenen Punkte 2 und 4 sind beantwortet
+· Nachtrag N45 vom 2026-12-12 und Nachtrag N46 vom 2026-12-13 (ein schon gespeichertes Profil, das die
+Regeln für Argumente nicht erfüllt) zur Abnahme, unten
 
 Deckt Stufe C des Plans 0002 (Schritte 16 bis 20). Entscheidung dahinter: ADR 0004 (Profile aus CLI mal
 Modell-Quelle). Der Nutzer hat den Vertrag am 2026-12-09 abgenommen, mit den Änderungen an den Verträgen
@@ -510,8 +512,64 @@ Zeile der Oberfläche ist ein Argument und gilt wie `--password` (zweite Runde d
 Nachweis: `ProfileRulesTests`, sieben Formen (`--schalter wert` als zwei Argumente und als eines,
 `--schalter=wert`, hinter anderen Argumenten, mit Unterstrich), jeweils ohne den Wert in der Meldung.
 
-Offen, in Plan 0006: ein Profil, das schon mit solchen Argumenten gespeichert ist, startet weiter und kommt
-mit `profile.list` zurück.
+Ein Profil, das schon mit solchen Argumenten gespeichert ist, behandelt N46.
+
+## Nachtrag vom 2026-12-13 – ein gespeichertes Profil, das die Regeln für Argumente nicht erfüllt (N46, zur Abnahme)
+
+Aus Plan 0006, Schritt 7 (zweite Runde des Reviews vor dem ersten Push). N45 prüft beim Anlegen und Ändern.
+Ein Profil, das älter ist als die Regel, lag weiter mit `--api-key <wert>` in der Ablage: es startete, und
+`profile.list` gab den Wert an jeden Client zurück.
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N46 a | Regel 20, Regel 22 | **Ein gespeichertes Profil wird bei jeder Auswertung an Regel 22 gemessen**, nicht nur beim Anlegen und Ändern. Erfüllen seine Argumente sie nicht, ist es nicht startbar; der Grund lautet „Dieses Profil startet nicht, bis seine Argumente geändert sind:" und dann die Meldung der Regel. Dieser Grund geht allen anderen vor. Das gilt für jede Regel zu Argumenten – Zugangsdaten, Headless-Schalter, übersprungene Zustimmung, Konfiguration, Anfangstext, Modell –, gleich ob das Profil älter ist als die Regel oder die Ablage von Hand geändert wurde. `session.create` antwortet mit `-32003` und diesem Grund; gestartet wird nichts. |
+| N46 b | Datentyp `Profile` | **Der Wert hinter einem Schalter für Zugangsdaten verlässt den Dienst nicht.** In jeder Antwort und Mitteilung (`profile.list`, `profile.changed`, die Antwort auf `profile.update`) steht an seiner Stelle `***`: im selben Argument hinter dem Gleichheitszeichen oder dem Leerraum (`--api-key=***`, `--api-key ***`), sonst das ganze nächste Argument – auch wenn es mit einem Strich beginnt. Der Schalter selbst bleibt stehen, damit der Nutzer sieht, was er entfernen muss; alle anderen Argumente bleiben, wie sie sind. |
+| N46 c | Regel 22 | **Der Hub ändert das Profil nicht von selbst** (wie N45): in der Ablage bleibt es, wie es ist, bis der Nutzer es ändert oder löscht. `profile.update` ohne `arguments` prüft die gespeicherten Argumente mit und wird abgewiesen; mit den geschwärzten Argumenten zurückgeschickt ebenso (der Schalter steht noch darin). Erst mit Argumenten ohne den Schalter ist das Profil wieder startbar. |
+| N46 d | Ablage | **Was ein Profil enthielt, ist nach dem Ändern oder Löschen aus der Datei verschwunden.** Die Ablage der Profile überschreibt freigegebenen Platz (`PRAGMA secure_delete`); ohne das blieb der Wert nach `profile.remove` in einer freien Seite von `tirnanog.db` lesbar. |
+| N46 e | Regel 22; Vertrag 0008, N94 | **Der Name eines Schalters endet in jeder Meldung am Gleichheitszeichen oder am ersten Leerraum**, nicht nur bei Zugangsdaten. Bisher wiederholte die Meldung zu `--dangerously-… wert` in einer Zeile den Wert. Folge: `--print wert`, `--settings wert`, `--model wert` und `--permission-mode bypassPermissions` als ein Argument gelten jetzt wie der Schalter selbst und werden abgewiesen. Dasselbe gilt für die Argumente einer Beschreibung. |
+
+Was bleibt:
+
+- **Der Wert liegt weiter im Klartext in der Ablage, bis der Nutzer das Profil ändert oder löscht.** Der Hub
+  zeigt ihn nicht mehr und startet nichts damit; entfernen muss ihn der Nutzer. Verworfen: das Profil beim
+  Start des Dienstes von selbst bereinigen – der Hub schriebe dann ungefragt um, was der Nutzer festgelegt
+  hat (N45).
+- **Geschwärzt wird nur hinter Schaltern, die N45 erkennt.** Ein Wert hinter einem Schalter mit anderem Namen
+  oder ein Wert ohne Schalter davor bleibt sichtbar; die Meldung „… steht ohne Schalter davor" nennt die
+  ersten 40 Zeichen eines solchen Arguments.
+- **Die Umgebung eines Profils wird nicht geschwärzt.** Regel 23 gilt seit dem ersten Bau; ein Profil mit
+  Zugangsdaten in der Umgebung kann nur durch eine von Hand geänderte Ablage entstehen. Es startet dann
+  weiter – die Umgebung wird bei der Auswertung nicht noch einmal geprüft.
+- `secure_delete` gilt für die Tabelle der Profile. Was vor diesem Nachtrag gelöscht wurde, kann noch in
+  freien Seiten der Datei stehen, bis SQLite sie neu beschreibt.
+- Die Oberfläche zeigt den Grund und die geschwärzten Argumente wie jedes andere Profil; ein eigener Hinweis
+  im Dialog ist nicht gebaut und nicht am Fenster geprüft.
+
+Nachweis:
+
+- `StoredProfileTests`, über die echte Pipe mit einer Ablage, in der das Profil schon liegt. Am unveränderten
+  Stand rot: das Profil startete, und der erfundene Wert stand in der Antwort. Jetzt, in fünf Formen des
+  Schalters: nicht startbar, Grund und Fehler nennen den Schalter und nie den Wert, kein Pseudo-Terminal
+  startet, und keine Mitteilung nennt den Wert – auch nicht, wenn eine Quelle sich meldet, die das Profil
+  nennt. Dazu: nur der Wert ist geschwärzt; eine Änderung ohne saubere Argumente wird abgewiesen, eine mit
+  ihnen macht das Profil startbar; nach dem Ändern und nach dem Löschen steht der Wert in keiner Datei des
+  Datenordners; vier andere Regelverstöße sperren den Start ebenso; ein Profil, das die Regeln erfüllt,
+  bleibt unberührt.
+- `ProfileRulesTests` und `HarnessDescriptionTests`: neun und fünf Formen von „Schalter und Wert in einer
+  Zeile", die Meldung nennt jeweils den Schalter und nicht den Wert; das Trennen von Name und Wert; das
+  Schwärzen in allen Formen.
+- Gegenprobe: acht Schutzstellen einzeln zurückgenommen (keine Prüfung bei der Auswertung; `profile.list`
+  ungeschwärzt; `profile.changed` ungeschwärzt; kein `secure_delete`; der Wert im nächsten Argument bleibt;
+  der Wert im selben Argument bleibt; der Name endet nur am Gleichheitszeichen; ein Wert mit Strich vorn
+  gilt nicht als Wert) – jedes Mal scheitern 1 bis 14 der 286 Tests.
+- Native AOT: ein Scratch-Bau von vor N45 (`4c969d3`, heute `674a88f`) legte in einem Probedienst mit eigenem
+  Datenordner zwei Profile der Shell mit `--api-key <wert>` und `--password=<wert>` an; der Wert stand danach
+  in der Ablage. Die Fassung aus dem Arbeitsstand (signiert, „Valid") öffnete denselben Datenordner:
+  `profile ls` nennt beide als nicht startbar mit dem Schalter im Grund, `profile.list` über die Pipe gibt
+  `--api-key | ***` und `--password=***` zurück, `tirnanog new --profile alt-eins` wird abgewiesen und
+  `ls --all` zeigt keine Sitzung. Umbenennen ohne Argumente: `-32010`. Mit sauberen Argumenten: startbar.
+  Das zweite Profil gelöscht. Danach steht der Wert in keiner der zwei Dateien des Datenordners. In keiner
+  Antwort, Mitteilung oder Ausgabe stand der Wert. Es wurde keine Sitzung gestartet.
 
 ## Befund zur Bindung je CLI – abgenommen am 2026-12-09
 

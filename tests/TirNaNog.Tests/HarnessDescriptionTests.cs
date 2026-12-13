@@ -369,6 +369,22 @@ public sealed class HarnessDescriptionTests
     }
 
     [Theory]
+    [InlineData("launch", "--dangerously-etwas-neues wert-im-klartext", "--dangerously-etwas-neues")]
+    [InlineData("launch", "--dangerously-etwas-neues wert=wert-im-klartext", "--dangerously-etwas-neues")]
+    [InlineData("resume", "--print wert-im-klartext", "--print")]
+    [InlineData("launch", "--prompt-interactive wert-im-klartext", "--prompt-interactive")]
+    [InlineData("launch", "--yolo wert-im-klartext", "--yolo")]
+    public void A_switch_with_a_value_in_the_same_line_is_refused_like_the_switch_and_the_value_is_not_repeated(
+        string field, string argument, string name)
+    {
+        var problem = Problem(With($$"""  "{{field}}": { "arguments": ["{{argument}}"] }  """));
+
+        problem.ShouldStartWith(field + ".arguments:");
+        problem.ShouldContain(name);
+        problem.ShouldNotContain("wert-im-klartext");
+    }
+
+    [Theory]
     [InlineData("\"--version\"")]
     [InlineData("\"-v\"")]
     [InlineData("\"-V\"")]

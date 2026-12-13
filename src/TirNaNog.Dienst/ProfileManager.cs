@@ -71,7 +71,7 @@ public sealed class ProfileManager
             .ToList();
         foreach (var stored in own.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id, StringComparer.Ordinal))
         {
-            var profile = Evaluate(stored, harnesses, sources);
+            var profile = Shown(Evaluate(stored, harnesses, sources));
             profiles.Add(profile);
 
             // Was dieser Aufruf Neues ergibt, sollen auch die anderen Clients erfahren.
@@ -299,6 +299,20 @@ public sealed class ProfileManager
         $"Die Variable {variable} mit dem Schlüssel der Quelle {sourceName} ist nicht gesetzt. Setze sie und starte den Dienst neu: "
         + "er kennt nur, was bei seinem Start gesetzt war.";
 
+    /// <summary>Der Grund, wenn die gespeicherten Argumente eines Profils die Regeln nicht erfüllen (Vertrag 0004, N46).</summary>
+    public static string BrokenArguments(string problem) =>
+        $"Dieses Profil startet nicht, bis seine Argumente geändert sind: {problem}";
+
+    /// <summary>
+    /// Ein Profil, wie es den Dienst verlässt (Vertrag 0004, N46): der Wert hinter einem Schalter für
+    /// Zugangsdaten in seinen Argumenten ist geschwärzt. In der Ablage und im Speicher bleibt es, wie es ist.
+    /// </summary>
+    private static Profile Shown(Profile profile)
+    {
+        var shown = ProfileRules.Redact(profile.Arguments);
+        return ReferenceEquals(shown, profile.Arguments) ? profile : profile with { Arguments = shown };
+    }
+
     private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     private static RpcException Invalid(string? field, string reason) => new(
@@ -432,6 +446,13 @@ public sealed class ProfileManager
         IReadOnlyList<(IHarnessAdapter Adapter, HarnessInfo Info)> harnesses,
         IReadOnlyList<ModelSource> sources)
     {
+        // N46: geprüft wird beim Anlegen und Ändern – ein Profil kann aber älter sein als eine Regel, oder die
+        // Ablage wurde von Hand geändert. Was heute nicht mehr anzulegen wäre, startet auch nicht.
+        if (ProfileRules.ArgumentProblem(stored.Arguments) is { } broken)
+        {
+            return stored with { Startable = false, Reason = BrokenArguments(broken) };
+        }
+
         var (adapter, info) = harnesses.FirstOrDefault(h => h.Adapter.Id == stored.HarnessId);
         if (adapter is null)
         {
@@ -559,12 +580,14 @@ public sealed class ProfileManager
             _store.Save(profile);
         }
 
-        if (Remember(profile) || always)
+        // Ab hier verlässt das Profil den Dienst.
+        var shown = Shown(profile);
+        if (Remember(shown) || always)
         {
-            OnProfileChanged?.Invoke(profile);
+            OnProfileChanged?.Invoke(shown);
         }
 
-        return profile;
+        return shown;
     }
 
     /// <summary>Merkt sich, was die Clients nun von dem Profil wissen; true, wenn es etwas Neues ist.</summary>

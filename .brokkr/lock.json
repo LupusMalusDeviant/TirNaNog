@@ -210,6 +210,7 @@
     "tests/TirNaNog.Tests/StateMachineTests.cs": "sha256:2fa9754fd2444f081a3eba91ad1627c7a33e8e9208d49808031259ca706833d1",
     "tests/TirNaNog.Tests/StatuslineCommandTests.cs": "sha256:8a13936452a55ff78f3a1347dfc1c386ddfffe72d9940cdb873193851c0af153",
     "tests/TirNaNog.Tests/StopCommandTests.cs": "sha256:1c4e38bf4f83a44a882d7e85168a91cff6a42e9b21630705ff22c984d72d1d09",
+    "tests/TirNaNog.Tests/StoredProfileTests.cs": "sha256:e5c9b8e1e7c21f24a71cc88b4f4f30c8036207222f086c41b0e3defc054d19d2",
     "tests/TirNaNog.Tests/StreamSignalsTests.cs": "sha256:7296d7c3230ffa57e38adfd016072b0cc6ac83f1486530492d3755cef23c9b34",
     "tests/TirNaNog.Tests/SubscriptionGuardTests.cs": "sha256:06ad8ab67718550ec6fe2e066791e40ebbae656833647749bf21b944129b532e",
     "tests/TirNaNog.Tests/SyncBoardTests.cs": "sha256:dda1158ce997bc0dff696928f3c62359ad7f36a2e1f8e71e11b2a376760c751f",
@@ -711,6 +712,11 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "MachineFence"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "StoredProfile"
     }
   ],
   "resolvedCatalog": [

@@ -19,6 +19,12 @@ public static class ProfileRules
     /// <summary>Längster Text eines Arguments oder eines Variablenwerts.</summary>
     public const int MaxTextLength = 2000;
 
+    /// <summary>
+    /// Was in einer Antwort an der Stelle eines Wertes steht, den der Dienst nicht herausgibt: der Wert hinter
+    /// einem Schalter für Zugangsdaten in den Argumenten eines gespeicherten Profils (Vertrag 0004, N46).
+    /// </summary>
+    public const string Redacted = "***";
+
     /// <summary>Die leere Umgebung; ein gemeinsames Exemplar, damit zwei Profile ohne Umgebung gleich sind.</summary>
     public static IReadOnlyDictionary<string, string?> NoEnvironment { get; } =
         ReadOnlyDictionary<string, string?>.Empty;
@@ -147,9 +153,7 @@ public static class ProfileRules
                 continue;
             }
 
-            var cut = argument.IndexOf('=', StringComparison.Ordinal);
-            var name = cut < 0 ? argument : argument[..cut];
-            var value = cut >= 0 ? argument[(cut + 1)..] : (i + 1 < arguments.Count ? arguments[i + 1] : null);
+            var (name, value) = Split(argument, i + 1 < arguments.Count ? arguments[i + 1] : null);
 
             if (SubscriptionGuard.HeadlessSwitches.Contains(name, StringComparer.Ordinal))
             {
@@ -193,6 +197,62 @@ public static class ProfileRules
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Der Name eines Schalters und sein Wert. Der Name endet am Gleichheitszeichen oder am ersten Leerraum
+    /// (<see cref="SourceRules.SwitchEnd"/>); der Wert steht dahinter oder im nächsten Argument. Eine Meldung
+    /// nennt so nie mit, was jemand hinter einen Schalter in dieselbe Zeile geschrieben hat.
+    /// </summary>
+    public static (string Name, string? Value) Split(string argument, string? next)
+    {
+        var cut = SourceRules.SwitchEnd(argument);
+        if (cut == argument.Length)
+        {
+            return (argument, next);
+        }
+
+        var value = argument[(cut + 1)..];
+        return (argument[..cut], argument[cut] == '=' ? value : value.Trim());
+    }
+
+    /// <summary>
+    /// Die Argumente eines Profils, wie der Dienst sie herausgibt (Vertrag 0004, N46): der Wert hinter einem
+    /// Schalter für Zugangsdaten ist durch <see cref="Redacted"/> ersetzt – im selben Argument hinter dem
+    /// Gleichheitszeichen oder dem Leerraum, sonst das ganze nächste Argument. Der Schalter selbst bleibt
+    /// stehen, damit der Nutzer sieht, was er entfernen muss. Ohne solchen Schalter kommt dieselbe Liste zurück.
+    /// </summary>
+    public static IReadOnlyList<string> Redact(IReadOnlyList<string> arguments)
+    {
+        List<string>? shown = null;
+        for (var i = 0; i < arguments.Count; i++)
+        {
+            var argument = arguments[i];
+            if (SourceRules.FindSecretArgument([argument]) is not { } name)
+            {
+                shown?.Add(argument);
+                continue;
+            }
+
+            shown ??= [.. arguments.Take(i)];
+            if (name.Length < argument.Length)
+            {
+                shown.Add(name + argument[name.Length] + Redacted);
+            }
+            else
+            {
+                shown.Add(argument);
+
+                // Auch ein Wert, der mit einem Strich beginnt, ist ein Wert.
+                if (i + 1 < arguments.Count)
+                {
+                    shown.Add(Redacted);
+                    i++;
+                }
+            }
+        }
+
+        return shown ?? arguments;
     }
 
     /// <summary>

@@ -367,15 +367,8 @@ public static class SourceRules
                 continue;
             }
 
-            // Der Name endet am Gleichheitszeichen oder am ersten Leerraum: wer „--password wert“ in eine
-            // Zeile schreibt, hat ein Argument mit beidem darin. Zurück geht nur der Name, nie der Wert.
-            var cut = 0;
-            while (cut < argument.Length && argument[cut] != '=' && !char.IsWhiteSpace(argument[cut]))
-            {
-                cut++;
-            }
-
-            var name = argument[..cut];
+            // Zurück geht nur der Name, nie der Wert.
+            var name = argument[..SwitchEnd(argument)];
             var bare = name.TrimStart('-').Replace('_', '-').ToLowerInvariant();
             if (bare.StartsWith("api-key", StringComparison.Ordinal) || bare.StartsWith("apikey", StringComparison.Ordinal))
             {
@@ -393,6 +386,22 @@ public static class SourceRules
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Wo der Name eines Schalters endet: am Gleichheitszeichen oder am ersten Leerraum, sonst am Ende des
+    /// Arguments. Wer „--password wert“ in eine Zeile schreibt, hat ein Argument mit beidem darin; eine
+    /// Meldung nennt nur, was davor steht.
+    /// </summary>
+    public static int SwitchEnd(string argument)
+    {
+        var cut = 0;
+        while (cut < argument.Length && argument[cut] != '=' && !char.IsWhiteSpace(argument[cut]))
+        {
+            cut++;
+        }
+
+        return cut;
     }
 
     private static readonly string[] SecretWords = ["token", "secret", "password", "passwd", "key"];

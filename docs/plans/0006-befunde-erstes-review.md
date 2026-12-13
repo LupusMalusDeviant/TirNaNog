@@ -143,13 +143,23 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
      (`TIRNANOG_DATA`, `TIRNANOG_PIPE`) verlegt nur Daten und Pipe – eine Sitzung des Profils `generic-shell`
      darin schreibt weiter in den Verlauf des Nutzers; so kam bei der Probe zu Schritt 5 eine Zeile hinein.
      Das steht jetzt im Runbook. Die 41 Zeilen im Verlauf habe ich nicht angefasst.
-7. [Claude-prüfbar] **Aus der zweiten Runde – gespeicherte Profile mit Zugangsdaten in den Argumenten**
+7. [erledigt] [Claude-prüfbar] **Aus der zweiten Runde – gespeicherte Profile mit Zugangsdaten in den Argumenten**
    (mittel). `src/TirNaNog.Dienst/ProfileManager.cs`, `src/TirNaNog.Adapters/CliAdapter.cs`. N45 prüft
    beim Anlegen und Ändern; ein Profil, das schon so in der Ablage liegt, startet weiter, und
    `profile.list` gibt die Argumente zurück. Vorschlag des Reviews: das Profil behalten, die Argumente in
    Antworten schwärzen und den Start sperren, bis es geändert ist. Dazu: die übrigen Meldungen zu
    Argumenten nennen den Schalter bis zum Gleichheitszeichen; steht in derselben Zeile dahinter ein
    Leerraum und ein Wert, wiederholen sie ihn.
+   *Ergebnis (2026-12-13):* beides stimmt und ist behoben, nach dem Vorschlag des Reviews. Ein gespeichertes
+   Profil wird bei jeder Auswertung an den Regeln für Argumente gemessen und startet nicht, solange es sie
+   verletzt – nicht nur bei Zugangsdaten, auch bei einem Headless-Schalter oder übersprungener Zustimmung.
+   Der Wert hinter einem Schalter für Zugangsdaten steht in keiner Antwort und Mitteilung mehr (`***`); das
+   Profil selbst bleibt in der Ablage, bis der Nutzer es ändert oder löscht. Der Name eines Schalters endet
+   in jeder Meldung am Gleichheitszeichen oder am ersten Leerraum, auch bei den Argumenten einer
+   Beschreibung. Dabei gefunden: nach `profile.remove` blieb der Wert in einer freien Seite von
+   `tirnanog.db` lesbar; die Ablage der Profile überschreibt freigegebenen Platz jetzt. Regeln, Tests,
+   Gegenprobe und Probe an der AOT-Fassung stehen in Vertrag 0004, Nachtrag N46 (zur Abnahme). Offen
+   bleibt Punkt 16.
 
 ### Richtigkeit
 
@@ -237,6 +247,15 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     `src/TirNaNog.Dienst/SecretManager.cs`. Ist die Ablage des Speichers beschädigt (etwa die Tabelle
     `secret_vault` fehlt), antwortet der Aufruf für eine unbekannte oder nicht passende Quelle mit `-32603`
     statt mit `-32011`. Behebung: den Stand erst unter der Sperre lesen, nach der Prüfung der Quelle.
+
+### Offen aus Schritt 7
+
+16. [Claude-prüfbar] **Die Umgebung eines gespeicherten Profils wird bei der Auswertung nicht geprüft und
+    nicht geschwärzt** (niedrig). `src/TirNaNog.Dienst/ProfileManager.cs`. N46 misst die Argumente eines
+    gespeicherten Profils bei jeder Auswertung an den Regeln; für die Umgebung (Regel 23) geschieht das nur
+    beim Anlegen und Ändern. Regel 23 gilt seit dem ersten Bau, erreichbar ist der Fall also nur über eine
+    von Hand geänderte Ablage. Behebung: `EnvironmentProblem` in derselben Stelle prüfen und den Wert einer
+    Variable, die nach Zugangsdaten aussieht, in Antworten schwärzen.
 
 ### Aus dem Prüflauf vom 2026-12-13
 
