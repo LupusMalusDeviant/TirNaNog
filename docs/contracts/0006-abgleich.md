@@ -7,7 +7,8 @@ bis N18 aus dem Bau der Ansicht abgenommen am 2026-12-10 · Nachträge N19 bis N
 Nachträge N28 und N29 aus dem Bau des MCP-Teils der Ansicht abgenommen am 2026-12-10 · ergänzt durch
 Vertrag 0008 (abgenommen am 2026-12-11): Ziele des Skill-Abgleichs sind auch beschriebene CLIs;
 abgeschaltete CLIs sind keine Ziele und fehlen in der MCP-Übersicht · Nachträge N30 bis N33 vom 2026-12-12
-(unten, **zur Abnahme**): die Freigabe eines MCP-Eintrags gilt nur dem Gezeigten
+(unten, **zur Abnahme**): die Freigabe eines MCP-Eintrags gilt nur dem Gezeigten · Nachtrag N34 vom
+2026-12-13 (unten, **zur Abnahme**): ein gescheiterter `mcp`-Befehl gilt nicht als gelungen
 
 Deckt Stufe E des Plans 0002 (Schritte 24 bis 27). Grundlage: ADR 0005 (ein MCP-Eintrag für Bifröst, Skills
 als abgeglichene Dateien, führend ist `~/.claude/skills`) und Vertrag 0001, Grenze 3 (dauerhafte Änderungen
@@ -645,3 +646,96 @@ Nachweis:
   Korrektur rot); jetzt `-32013`, kein Befehl. Umstieg, am Probedienst des alten Baus (`dist\`, Fassung 1)
   mit der neuen Befehlszeile: `ls`, `serve --stop` und `serve` melden „Protokollfassung passt nicht",
   Exitcode 1, der Dienst läuft weiter; die alte Befehlszeile beendet ihn.
+
+## Nachtrag vom 2026-12-13 – ein gescheiterter Befehl gilt nicht als gelungen (N34, zur Abnahme)
+
+Aus Plan 0006, Schritt 8 (Befund 11 des ersten Reviews). Der Dienst führte `mcp add` und `mcp remove` über
+`IHost.Query` aus, und das gab nur die Ausgabe zurück: ob der Befehl mit einem Fehler endete, erfuhr
+niemand. Aufgefangen hat das nur das Lesen danach – und nur dort, wo es etwas entschied.
+
+Was galt, und was daran falsch war (nachgestellt an der ausgelieferten Fassung, mit zwei nachgebauten CLIs,
+deren ändernde Befehle mit 1 enden):
+
+- **OpenCode**, dessen Stand der Hub nie liest (Regel 18): `tirnanog mcp apply opencode --replace --yes`
+  meldete „Ausgeführt. Der Stand ist nicht lesbar", Exitcode 0 – obwohl der Befehl gescheitert war.
+- **`mcp.remove`** prüfte danach nur, ob der Eintrag noch `present` ist. War der Stand nach dem Befehl nicht
+  lesbar (`unknown`), galt das als Erfolg: `tirnanog mcp remove codex --yes` meldete „Entfernt.", Exitcode 0.
+- **Ersetzen in Claude Code** (N21: erst `mcp remove`, dann `mcp add`): scheiterte das Entfernen, lief das
+  Eintragen trotzdem.
+
+Was jetzt gilt:
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N34 a | Regel 19, N21, N22 | **Ein Befehl, der eine CLI ändert, ist nur mit dem Exitcode 0 gelungen.** Endet `mcp add` oder `mcp remove` anders, antwortet der Dienst mit `-32015`: „Der Befehl von <CLI> ist gescheitert (Exitcode n); seine Ausgabe zeigt der Hub nicht." und dahinter, was der Befehl hinterlassen hat. Das gilt auch, wenn der Eintrag danach dasteht: gemeldet wird, was die CLI gemeldet hat, und der Bericht zeigt den Stand. |
+| N34 b | N21, N24 | **Nach einem gescheiterten Befehl liest der Dienst den Stand neu** und merkt ihn sich. Die Meldung nennt ihn („steht danach da", „steht danach nicht da", „ein Eintrag mit einer anderen Adresse", „nicht lesbar"), und `mcp.get` zeigt ihn. Nach einem Befehl, der nicht startete oder in der Frist nicht endete, liest er nicht noch einmal (die CLI antwortet dann vermutlich auch darauf nicht). |
+| N34 c | N21 | **Scheitert das Entfernen vor dem Ersetzen, läuft das Eintragen nicht.** |
+| N34 d | N22 | **`mcp.remove` ist nur gelungen, wenn der Stand danach lesbar ist** und der Eintrag nicht mehr dasteht. Ist er nach einem Befehl mit Exitcode 0 `unknown`: `-32015`, „… lief, aber der Stand danach ist nicht lesbar; ob der Eintrag entfernt ist, weiß der Hub nicht." |
+| N34 e | N21 | **`mcp.apply`** meldet nach einem Befehl mit Exitcode 0 und einem Stand `unknown` dasselbe („ob der Eintrag steht, weiß der Hub nicht") statt „steht danach nicht da". Wo der Hub nie liest (OpenCode), bleibt es bei „Ausgeführt. Der Stand ist nicht lesbar" – der Exitcode ist dort das einzige Zeichen, und er wird jetzt gelesen. |
+| N34 f | Regel 21, `-32015` | **Die Ausgabe eines gescheiterten Befehls verlässt den Dienst nicht:** sie steht in keiner Meldung, keinem Bericht und keinem Protokoll. Im Protokoll steht eine Zeile `mcp.run: <cli> exit <n>, danach <stand>`. |
+| N34 g | Regel 17 | **Der Exitcode eines Lesebefehls entscheidet nichts.** Claude Code beantwortet `mcp get <name>` für einen Namen, den es nicht gibt, mit dem Exitcode 1 und der Liste der vorhandenen; gedeutet wird weiter die Ausgabe (Regel 17: `unknown`, wenn sie nicht zu deuten ist). |
+| N34 h | Vertrag 0003, `IHost` | `IHost.Run` führt einen Befehl aus wie `IHost.Query` (ohne Terminal, ohne Schlüsselvariablen, mit Frist) und liefert Ausgabe und Exitcode; `Query` ist dasselbe ohne den Exitcode. `McpSync` nimmt für ändernde Befehle `Run`, für Lesebefehle `Query`. Auskunftsbefehle (Fassung, Verbrauch, neueste Fassung eines Pakets) bleiben bei `Query`. |
+
+Abgelesen an den echten CLIs am 2026-12-13, jede gegen eine Wegwerf-Konfiguration (`CLAUDE_CONFIG_DIR`,
+`CODEX_HOME`, `XDG_*`):
+
+| Befehl | Exitcode |
+|---|---|
+| `claude mcp get <fehlt>` | 1 |
+| `claude mcp add …` (neu) / (Name vergeben) | 0 / 1 |
+| `claude mcp remove …` (da) / (fehlt) | 0 / 1 |
+| `codex mcp list --json` | 0 |
+| `codex mcp add …` (neu oder vorhanden) / (ohne Wert hinter `--url`) | 0 / 2 |
+| `codex mcp remove …` (da) / (fehlt) | 0 / 0 |
+| `opencode mcp add --global …` / (ohne Wert hinter `--url`) | 0 / 1 |
+
+Was bleibt:
+
+- **Der Exitcode ist das Wort der CLI.** Eine CLI, die scheitert und trotzdem mit 0 endet, erkennt der Hub
+  nur am Lesen danach – bei OpenCode also gar nicht. Codex endet auf `mcp remove` für einen Namen, den es
+  nicht gibt, mit 0; der Hub ruft das nicht (N22: er entfernt nur bei `present`).
+- **AGY ist nicht abgelesen** (seine Konfiguration lässt sich nicht umlegen). Endet sein `mcp add` oder
+  `mcp remove` im Erfolg anders als mit 0, meldete der Hub einen Fehler, obwohl der Eintrag steht; die
+  Meldung sagte dann „steht danach da".
+- **Clients hören von einem gescheiterten Befehl nicht über `mcp.changed`.** Der Stand ist neu gelesen und
+  steht in `mcp.get`; die Ansicht holt ihn nach jeder Fehlermeldung. Ein zweites Fenster sieht ihn erst
+  beim nächsten Lesen. Das war vorher bei `-32015` schon so.
+- **Nach einem Ersetzen in Claude Code, bei dem das Entfernen gelingt und das Eintragen scheitert,** ist der
+  alte Eintrag weg und der neue nicht da. Die Meldung sagt das („steht danach nicht da"); zurückgeholt
+  wird der alte nicht.
+
+Nachweis:
+
+- Nachstellung am unveränderten Stand: `McpSyncTests`, ein Entfernen, nach dem der Stand nicht lesbar ist,
+  kam als Erfolg zurück (rot). An der ausgelieferten Fassung (Scratch-Bau mit dem Stand von `779e5a1`) mit den zwei
+  nachgebauten CLIs: die beiden Meldungen oben, jeweils Exitcode 0.
+- `McpSyncTests` über die echte Pipe, zehn neue Tests: ein Eintragsbefehl mit Exitcode 1 scheitert bei
+  OpenCode (Stand nie lesbar), bei Codex (Eintrag steht nicht da) und auch dann, wenn der Eintrag dasteht;
+  die Ausgabe des Befehls steht weder in Meldung noch Bericht noch Protokoll; scheitert das Entfernen vor
+  dem Ersetzen, läuft kein Eintragen; ein Lesebefehl mit Exitcode 1 wird gedeutet; ein unlesbarer Stand
+  nach Eintragen und nach Entfernen ist ein Fehler mit eigener Meldung; ein Entfernbefehl mit Exitcode 1
+  scheitert, mit lesbarem und mit unlesbarem Stand danach. Die nachgebaute Claude-CLI der Tests endet jetzt
+  wie die echte mit 1, wenn der Name vergeben ist oder der gefragte fehlt.
+- `HostCommandTests` an wirklichen Skripten, unter Windows und Linux: `Run` nennt den Exitcode (0, 1, 3) und
+  die Ausgabe, auch wenn sie nur auf der Fehlerausgabe steht; `Query` gibt die Ausgabe unabhängig vom
+  Exitcode; ein Programm, das es nicht gibt, und ein Befehl über der Frist geben nichts zurück.
+- Gegenprobe: acht Stellen einzeln zurückgenommen (der Exitcode zählt nicht; unlesbar nach dem Entfernen
+  gilt als Erfolg; der Rechnerzugang meldet immer 0; unlesbar nach dem Eintragen heißt „steht nicht da";
+  kein neues Lesen nach dem Scheitern; auch Lesebefehle nur mit 0; die Meldung wiederholt die Ausgabe; das
+  Eintragen läuft nach gescheitertem Entfernen) – jedes Mal scheitern 1 bis 7 der 72 Tests.
+- Native AOT, Fehlerfall: die Befehlszeile aus dem Arbeitsstand (`scripts\publish.ps1 -Out`, signiert,
+  „Valid") als Dienst mit eigenem Datenordner und einem Suchpfad, der nur die zwei nachgebauten CLIs und
+  Windows nennt. `mcp apply opencode --replace --yes`: „… gescheitert (Exitcode 1) … Der Stand danach ist
+  nicht lesbar.", Exitcode 1. `mcp apply codex --yes`: „… gescheitert (Exitcode 1) … steht danach nicht da.",
+  Exitcode 1. `mcp remove codex --yes` bei einem Stand, der danach nicht lesbar ist: „… gescheitert
+  (Exitcode 1) … nicht lesbar.", Exitcode 1. Der erfundene Wert aus der Ausgabe der Skripte stand in keiner
+  Zeile und in keiner der zwei Dateien des Datenordners.
+- Native AOT, Gutfall an den echten CLIs mit Wegwerf-Konfigurationen: Codex eintragen („Eingetragen."),
+  noch einmal („Nichts zu tun"), entfernen („Entfernt."); Claude Code eintragen, mit anderer Adresse
+  ersetzen (entfernen, dann eintragen), entfernen; OpenCode eintragen („Ausgeführt. Der Stand ist nicht
+  lesbar") – jedes Mal Exitcode 0. Die echten Konfigurationen von Codex und OpenCode haben vorher und
+  nachher dieselbe Prüfsumme, die Probe-Adresse steht nicht in der von Claude Code. AGY wurde nicht
+  eingetragen und nicht entfernt. `dist\` ist nicht neu gebaut worden.
+- Nicht geprüft: die Meldung in der Ansicht am laufenden Fenster (sie zeigt die Meldung des Dienstes wie
+  jede andere); AGY an der echten CLI; eine echte CLI im Fehlerfall über den Hub (die Exitcodes sind an den
+  CLIs selbst abgelesen, der Weg durch den Hub an den nachgebauten).

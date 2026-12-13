@@ -163,9 +163,19 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
 
 ### Richtigkeit
 
-8. [Claude-prüfbar] **Befund 11 – gescheiterte MCP-Befehle gelten als gelungen** (mittel).
+8. [erledigt] [Claude-prüfbar] **Befund 11 – gescheiterte MCP-Befehle gelten als gelungen** (mittel).
    `src/TirNaNog.Dienst/SystemHost.cs` (`Query`), `src/TirNaNog.Dienst/McpSync.cs`. Der Exit-Code wird
    nicht gelesen; ein unlesbarer Stand danach zählt als Erfolg. Vertrag 0006.
+   *Ergebnis (2026-12-13):* der Befund stimmt und ist behoben. Nachgestellt an der ausgelieferten Fassung
+   mit zwei nachgebauten CLIs, deren Befehle mit 1 enden: `mcp apply opencode` meldete „Ausgeführt.",
+   `mcp remove codex` bei danach unlesbarem Stand „Entfernt.", beide mit Exitcode 0. Der Rechnerzugang
+   gibt jetzt auch den Exitcode zurück (`IHost.Run`); ein Befehl, der eine CLI ändert, ist nur mit 0
+   gelungen, und nach einem Scheitern liest der Dienst den Stand neu und nennt ihn in der Meldung.
+   `mcp.remove` verlangt danach einen lesbaren Stand. Scheitert das Entfernen vor dem Ersetzen in Claude
+   Code, läuft das Eintragen nicht. Der Exitcode eines Lesebefehls entscheidet weiter nichts: Claude Code
+   beantwortet die Frage nach einem fehlenden Namen mit 1. Die Exitcodes der echten CLIs sind an
+   Wegwerf-Konfigurationen abgelesen (ohne AGY). Regeln, Tests, Gegenprobe und Proben an der AOT-Fassung
+   stehen in Vertrag 0006, Nachtrag N34 (zur Abnahme). Offen bleiben die Punkte 17 und 18.
 
 ### Vor dem ersten Release
 
@@ -256,6 +266,21 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     beim Anlegen und Ändern. Regel 23 gilt seit dem ersten Bau, erreichbar ist der Fall also nur über eine
     von Hand geänderte Ablage. Behebung: `EnvironmentProblem` in derselben Stelle prüfen und den Wert einer
     Variable, die nach Zugangsdaten aussieht, in Antworten schwärzen.
+
+### Offen aus Schritt 8
+
+17. [Claude-prüfbar] **Die Frist eines Befehls ohne Terminal gilt nicht für seine Ausgabe** (niedrig, am
+    Code gelesen, nicht am Lauf nachgestellt). `src/TirNaNog.Dienst/SystemHost.cs`, `Run`. Endet der Prozess
+    in der Frist, wartet der Dienst höchstens noch einmal so lange auf das Ende der Ausgabe – und liest sie
+    danach trotzdem zu Ende. Hält ein Kindprozess die Ausgabe offen (etwa ein Hintergrunddienst, den die
+    CLI startet), wartet der Dienst ohne Frist, bei einem `mcp`-Befehl unter der Sperre des Abgleichs.
+    Behebung: läuft die zweite Frist ab, nichts zurückgeben; mit einem Test, dessen Skript einen
+    Kindprozess zurücklässt.
+18. [braucht Nutzer/Unreal/Hardware] **Die Exitcodes von `agy mcp add` und `agy mcp remove` sind nicht
+    abgelesen.** Die Konfiguration von AGY lässt sich nicht umlegen, eine Probe träfe die echte (Vertrag
+    0006, N34 „Was bleibt"). Endet AGY im Erfolg anders als mit 0, meldet der Hub einen Fehler, obwohl der
+    Eintrag steht. Beim ersten wirklichen `tirnanog mcp apply agy` des Nutzers zeigt sich das an der Meldung
+    („gescheitert (Exitcode n) … steht danach da").
 
 ### Aus dem Prüflauf vom 2026-12-13
 

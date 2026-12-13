@@ -160,18 +160,22 @@ public sealed class McpSync
                         $"Der Stand von {name} ist nicht lesbar. Mit replace trägt der Hub trotzdem ein; ein vorhandener Eintrag „{target.Name}“ wird dabei ersetzt.");
                 }
 
+                // Scheitert das Entfernen, läuft das Eintragen nicht mehr.
                 if (state == McpState.Differs && !binding.AddReplaces && binding.Remove(target.Name) is { } remove)
                 {
-                    Run(harness, remove);
+                    Run(harness, remove, target);
                 }
 
-                Run(harness, add.Arguments);
+                Run(harness, add.Arguments, target);
                 var after = Read(harness, target);
                 _log.Write($"mcp.apply: {harnessId} {Label(after)}");
                 if (binding.Unreadable is null && after != McpState.Present)
                 {
                     throw new RpcException(
-                        ErrorCodes.SyncFailed, $"Der Befehl von {name} lief, aber der Eintrag steht danach nicht da.");
+                        ErrorCodes.SyncFailed,
+                        after == McpState.Unknown
+                            ? $"Der Befehl von {name} lief, aber der Stand danach ist nicht lesbar; ob der Eintrag steht, weiß der Hub nicht."
+                            : $"Der Befehl von {name} lief, aber der Eintrag steht danach nicht da.");
                 }
             }
 
@@ -238,13 +242,21 @@ public sealed class McpSync
                         + "lass dir den Stand neu zeigen.");
                 }
 
-                Run(harness, remove);
+                Run(harness, remove, target);
                 var after = Read(harness, target);
                 _log.Write($"mcp.remove: {harnessId} {Label(after)}");
                 if (after == McpState.Present)
                 {
                     throw new RpcException(
                         ErrorCodes.SyncFailed, $"Der Befehl von {name} lief, aber der Eintrag steht danach noch da.");
+                }
+
+                // Ein Stand, den niemand lesen kann, ist kein Beleg dafür, dass der Eintrag weg ist.
+                if (after == McpState.Unknown)
+                {
+                    throw new RpcException(
+                        ErrorCodes.SyncFailed,
+                        $"Der Befehl von {name} lief, aber der Stand danach ist nicht lesbar; ob der Eintrag entfernt ist, weiß der Hub nicht.");
                 }
             }
 
@@ -316,15 +328,38 @@ public sealed class McpSync
         return seen is null ? McpState.Unknown : McpRules.Decide(target, seen);
     }
 
-    /// <summary>Ein Befehl, der die CLI ändert: nur nach Freigabe, ohne Terminal, mit Frist. Seine Ausgabe wird verworfen.</summary>
-    private void Run((IHarnessAdapter Adapter, HarnessInfo Info) harness, IReadOnlyList<string> arguments)
+    /// <summary>
+    /// Ein Befehl, der die CLI ändert: nur nach Freigabe, ohne Terminal, mit Frist. Gelungen ist er nur mit dem
+    /// Exitcode 0 (N34); seine Ausgabe wird verworfen, auch wenn er scheitert. Nach einem Exitcode ungleich 0
+    /// liest der Dienst den Stand neu, damit Meldung und Bericht sagen, was der Befehl hinterlassen hat.
+    /// </summary>
+    private void Run((IHarnessAdapter Adapter, HarnessInfo Info) harness, IReadOnlyList<string> arguments, McpTarget target)
     {
-        if (_host is null || harness.Info.Path is not { } path || _host.Query(path, arguments, Limit) is null)
+        var name = harness.Adapter.Name;
+        if (_host is null || harness.Info.Path is not { } path || _host.Run(path, arguments, Limit) is not { } result)
         {
             throw new RpcException(
                 ErrorCodes.SyncFailed,
-                $"Der Befehl von {harness.Adapter.Name} ließ sich nicht starten oder hat nach {Limit.TotalSeconds:0} Sekunden nicht geantwortet.");
+                $"Der Befehl von {name} ließ sich nicht starten oder hat nach {Limit.TotalSeconds:0} Sekunden nicht geantwortet.");
         }
+
+        if (result.ExitCode == 0)
+        {
+            return;
+        }
+
+        var after = Read(harness, target);
+        _log.Write($"mcp.run: {harness.Adapter.Id} exit {result.ExitCode}, danach {Label(after)}");
+        var left = after switch
+        {
+            McpState.Present => $"Der Eintrag „{target.Name}“ steht danach da.",
+            McpState.Absent => $"Der Eintrag „{target.Name}“ steht danach nicht da.",
+            McpState.Differs => $"Unter dem Namen „{target.Name}“ steht danach ein Eintrag mit einer anderen Adresse.",
+            _ => "Der Stand danach ist nicht lesbar.",
+        };
+        throw new RpcException(
+            ErrorCodes.SyncFailed,
+            $"Der Befehl von {name} ist gescheitert (Exitcode {result.ExitCode}); seine Ausgabe zeigt der Hub nicht. {left}");
     }
 
     private McpReport Report()

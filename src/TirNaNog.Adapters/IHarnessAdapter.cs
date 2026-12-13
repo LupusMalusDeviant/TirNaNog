@@ -317,5 +317,17 @@ public interface IHost
     /// </summary>
     string? Query(string path, IReadOnlyList<string> arguments, TimeSpan timeout);
 
+    /// <summary>
+    /// Wie <see cref="Query"/>, mit dem Exitcode: für Befehle, bei denen die Ausgabe allein nicht sagt, ob sie
+    /// gelungen sind – die <c>mcp</c>-Befehle, die eine CLI ändern (Vertrag 0006, N34). null, wenn der Befehl
+    /// nicht startete oder in der Frist nicht endete.
+    /// </summary>
+    CommandResult? Run(string path, IReadOnlyList<string> arguments, TimeSpan timeout);
+
     string? GetVariable(string name);
 }
+
+/// <summary>Was ein Befehl ohne Terminal hinterlassen hat.</summary>
+/// <param name="Output">Die Standardausgabe; ist sie leer, die Fehlerausgabe.</param>
+/// <param name="ExitCode">0, wenn der Befehl sich als gelungen meldet.</param>
+public sealed record CommandResult(string Output, int ExitCode);

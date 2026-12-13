@@ -319,6 +319,13 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- MCP-Abgleich: ein `mcp add` oder `mcp remove` einer CLI, das mit einem Fehler endete, galt als gelungen,
+  wo der Stand danach nichts entschied – `tirnanog mcp apply opencode` meldete „Ausgeführt.", und
+  `tirnanog mcp remove` meldete „Entfernt.", wenn der Stand danach nicht lesbar war. Der Dienst liest jetzt
+  den Exitcode: ein solcher Befehl ist nur mit 0 gelungen, die Meldung nennt den Exitcode und was der
+  Befehl hinterlassen hat (nie seine Ausgabe), und nach dem Entfernen muss der Stand lesbar sein. Scheitert
+  in Claude Code das Entfernen vor dem Ersetzen, läuft das Eintragen nicht mehr (Befund 11 des Reviews;
+  Plan 0006, Schritt 8; Vertrag 0006, N34).
 - Ein Profil, das schon mit einem Schalter für Zugangsdaten in der Ablage lag (älter als die Regel N45),
   startete weiter, und `profile.list` gab den Wert zurück. Ein gespeichertes Profil wird jetzt bei jeder
   Auswertung an den Regeln für Argumente gemessen und startet nicht, solange es sie verletzt; der Wert

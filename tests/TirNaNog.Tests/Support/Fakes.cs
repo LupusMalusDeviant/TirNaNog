@@ -205,7 +205,10 @@ public sealed class FakeHost : IHost
 
     public string? Resolve(string program) => Programs.GetValueOrDefault(program);
 
-    public string? Query(string path, IReadOnlyList<string> arguments, TimeSpan timeout)
+    public string? Query(string path, IReadOnlyList<string> arguments, TimeSpan timeout) =>
+        Run(path, arguments, timeout)?.Output;
+
+    public CommandResult? Run(string path, IReadOnlyList<string> arguments, TimeSpan timeout)
     {
         lock (Queries)
         {
@@ -215,10 +218,13 @@ public sealed class FakeHost : IHost
         OnQuery?.Invoke(path, string.Join(' ', arguments));
 
         // Erst die Antwort auf genau diesen Aufruf, sonst die auf --version.
-        return Answers.TryGetValue($"{path} {string.Join(' ', arguments)}", out var answer)
-            ? answer
-            : Versions.GetValueOrDefault(path);
+        var call = $"{path} {string.Join(' ', arguments)}";
+        var output = Answers.TryGetValue(call, out var answer) ? answer : Versions.GetValueOrDefault(path);
+        return output is null ? null : new CommandResult(output, ExitCodes.GetValueOrDefault(call));
     }
+
+    /// <summary>Womit ein Befehl endet, nach Pfad und Argumenten; ohne Angabe mit 0.</summary>
+    public Dictionary<string, int> ExitCodes { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Gerufen bei jedem Befehl, bevor er antwortet: so kann ein Test nachstellen, dass ein Befehl den Rechner
@@ -253,6 +259,8 @@ public sealed class FencedHost(params string[] programs) : IHost
             : null;
 
     public string? Query(string path, IReadOnlyList<string> arguments, TimeSpan timeout) => null;
+
+    public CommandResult? Run(string path, IReadOnlyList<string> arguments, TimeSpan timeout) => null;
 
     public string? GetVariable(string name) => null;
 }

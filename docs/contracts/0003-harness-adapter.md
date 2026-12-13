@@ -71,7 +71,8 @@ public interface IHarnessAdapter
 
     /// Ist die CLI installiert, wo, in welcher Fassung? Darf nur Auskunftsbefehle ausführen.
     /// (Die `mcp`-Befehle einer CLI führt nicht der Adapter aus, sondern nach Freigabe der Dienst über
-    /// `IHost`; der Adapter nennt nur ihre Befehlszeilen – Vertrag 0006, Nachtrag N25, abgenommen am 2026-12-10.)
+    /// `IHost`; der Adapter nennt nur ihre Befehlszeilen – Vertrag 0006, Nachtrag N25, abgenommen am 2026-12-10.
+    /// Für die ändernden Befehle nimmt er `IHost.Run`, das auch den Exitcode liefert – Vertrag 0006, N34.)
     HarnessInfo Detect();
 
     /// Programm, Argumente, Umgebung für eine neue interaktive Sitzung.

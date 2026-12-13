@@ -652,6 +652,175 @@ public sealed class McpSyncTests
         error.Message.ShouldContain("steht danach noch da");
     }
 
+    // ---- Ein gescheiterter Befehl gilt nicht als gelungen (Befund 11 des Reviews) -------------------
+
+    [Fact]
+    public async Task Where_the_state_cannot_be_read_a_command_that_exits_with_an_error_still_fails_the_apply()
+    {
+        // OpenCode: der Stand ist dort nie lesbar, der Exitcode ist also das einzige Zeichen.
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Failing.Add("opencode");
+
+        var error = await FailsAsync(() => ApplyAsync(client, "opencode", replace: true));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("Exitcode 1");
+        error.Message.ShouldContain("nicht lesbar");
+        machine.Changes().ShouldBe([$"mcp add --global mcpmcp --url {Url}"]);
+    }
+
+    [Fact]
+    public async Task An_add_command_that_exits_with_an_error_fails_the_apply_and_the_error_says_what_it_left()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Failing.Add("codex");
+
+        var error = await FailsAsync(() => ApplyAsync(client, "codex", replace: false));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("Exitcode 1");
+        error.Message.ShouldContain("steht danach nicht da");
+        Entry(await client.McpAsync(Cancel), "codex").State.ShouldBe(McpState.Absent);
+    }
+
+    [Fact]
+    public async Task An_add_command_that_wrote_the_entry_and_exits_with_an_error_fails_too_and_the_report_shows_the_entry()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Sloppy.Add("codex");
+
+        var error = await FailsAsync(() => ApplyAsync(client, "codex", replace: false));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("Exitcode 1");
+        error.Message.ShouldContain("steht danach da");
+        Entry(await client.McpAsync(Cancel), "codex").State.ShouldBe(McpState.Present);
+    }
+
+    [Fact]
+    public async Task What_a_failed_command_prints_reaches_neither_error_nor_report_nor_log()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Failing.Add("codex");
+        machine.Failing.Add("opencode");
+
+        var errors = new[]
+        {
+            await FailsAsync(() => ApplyAsync(client, "codex", replace: false)),
+            await FailsAsync(() => ApplyAsync(client, "opencode", replace: true)),
+        };
+
+        foreach (var error in errors)
+        {
+            error.Message.ShouldNotContain("abgelehnt");
+            error.Message.ShouldNotContain("KOPFWERT");
+            (error.Data?.GetRawText() ?? string.Empty).ShouldNotContain("KOPFWERT");
+        }
+
+        JsonSerializer.Serialize(await client.McpAsync(Cancel), ProtocolJson.Default.McpReport).ShouldNotContain("KOPFWERT");
+        var log = await File.ReadAllTextAsync(Path.Combine(hub.DataDir, "logs", "dienst.log"), Cancel);
+        log.ShouldNotContain("KOPFWERT");
+        log.ShouldContain("mcp.run: codex exit 1, danach absent");
+    }
+
+    [Fact]
+    public async Task When_removing_before_a_replacement_fails_the_add_command_does_not_run()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["claude"]["mcpmcp"] = Elsewhere;
+        machine.Failing.Add("claude");
+
+        var error = await FailsAsync(() => ApplyAsync(client, "claude", replace: true));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("Exitcode 1");
+        error.Message.ShouldContain("anderen Adresse");
+        machine.Changes().ShouldBe(["mcp remove mcpmcp --scope user"]);
+        machine.Entries["claude"]["mcpmcp"].ShouldBe(Elsewhere);
+    }
+
+    [Fact]
+    public async Task A_read_command_may_exit_with_an_error_and_its_output_still_counts()
+    {
+        // Claude Code beantwortet die Frage nach einem Namen, den es nicht gibt, mit dem Exitcode 1 und der
+        // Liste der vorhandenen. Der Exitcode eines Lesebefehls entscheidet nichts.
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["claude"]["anderer"] = Elsewhere;
+
+        var report = await client.CheckMcpAsync("claude", Cancel);
+
+        machine.Host.ExitCodes.Where(code => code.Key.Contains(" mcp get ", StringComparison.Ordinal)).ShouldAllBe(code => code.Value == 1);
+        Entry(report, "claude").State.ShouldBe(McpState.Absent);
+        Entry(report, "claude").Others.ShouldBe(["anderer"]);
+    }
+
+    [Fact]
+    public async Task An_add_command_after_which_the_state_cannot_be_read_fails_and_says_so()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Blinded.Add("codex");
+
+        var error = await FailsAsync(() => ApplyAsync(client, "codex", replace: false));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("nicht lesbar");
+        error.Message.ShouldNotContain("steht danach nicht da");
+    }
+
+    [Fact]
+    public async Task A_remove_command_that_exits_with_an_error_fails_even_when_the_state_cannot_be_read_afterwards()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["codex"]["mcpmcp"] = Url;
+        machine.Failing.Add("codex");
+        machine.Blinded.Add("codex");
+
+        var error = await FailsAsync(() => RemoveAsync(client, "codex"));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("Exitcode 1");
+        error.Message.ShouldContain("nicht lesbar");
+    }
+
+    [Fact]
+    public async Task A_remove_command_that_exits_with_an_error_fails_and_the_error_says_the_entry_is_still_there()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["codex"]["mcpmcp"] = Url;
+        machine.Failing.Add("codex");
+
+        var error = await FailsAsync(() => RemoveAsync(client, "codex"));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("Exitcode 1");
+        error.Message.ShouldContain("steht danach da");
+        Entry(await client.McpAsync(Cancel), "codex").State.ShouldBe(McpState.Present);
+    }
+
+    [Fact]
+    public async Task A_remove_command_after_which_the_state_cannot_be_read_fails()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["codex"]["mcpmcp"] = Url;
+        machine.Blinded.Add("codex");
+
+        var error = await FailsAsync(() => RemoveAsync(client, "codex"));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("nicht lesbar");
+        Entry(await client.McpAsync(Cancel), "codex").State.ShouldBe(McpState.Unknown);
+    }
+
     // ---- Die Freigabe gilt dem Gezeigten (Befund 10 des Reviews) ------------------------------------
 
     [Fact]

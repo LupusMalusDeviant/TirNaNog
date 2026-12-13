@@ -36,6 +36,18 @@ internal sealed class McpMachine
     /// <summary>CLIs, deren Lesebefehl etwas ausgibt, das niemand deuten kann.</summary>
     public HashSet<string> Garbled { get; } = [];
 
+    /// <summary>CLIs, deren ändernde Befehle nichts ändern, eine Meldung ausgeben und mit dem Exitcode 1 enden.</summary>
+    public HashSet<string> Failing { get; } = [];
+
+    /// <summary>CLIs, deren ändernde Befehle ändern und trotzdem mit dem Exitcode 1 enden.</summary>
+    public HashSet<string> Sloppy { get; } = [];
+
+    /// <summary>Was ein gescheiterter Befehl ausgibt; nichts davon darf den Dienst verlassen.</summary>
+    public const string Refusal = "abgelehnt: KOPFWERT";
+
+    /// <summary>CLIs, deren Lesebefehl nach dem ersten ändernden Befehl nichts Deutbares mehr ausgibt.</summary>
+    public HashSet<string> Blinded { get; } = [];
+
     /// <summary>Einträge, die in Codex abgeschaltet sind.</summary>
     public HashSet<string> Off { get; } = [];
 
@@ -66,22 +78,34 @@ internal sealed class McpMachine
 
         var words = arguments.Split(' ');
         var changes = words[1] is "add" or "remove";
-        if (changes && !Dead.Contains(program) && !Deaf.Contains(program))
+        var refused = false;
+        if (changes && !Dead.Contains(program) && !Deaf.Contains(program) && !Failing.Contains(program))
         {
-            Change(program, entries, words);
+            refused = !Change(program, entries, words);
         }
 
+        if (changes && Blinded.Contains(program))
+        {
+            Garbled.Add(program);
+        }
+
+        // Wie am 2026-12-13 an den echten CLIs abgelesen: Claude Code endet mit 1, wenn der Name vergeben ist,
+        // und auch auf die Frage nach einem Namen, den es nicht gibt.
+        var failed = changes && (refused || Failing.Contains(program) || Sloppy.Contains(program));
+        var missing = !changes && program == "claude" && !entries.ContainsKey(words[2]);
+        Host.ExitCodes[$"{path} {arguments}"] = failed || missing ? 1 : 0;
         Host.Answers[$"{path} {arguments}"] = changes
-            ? Dead.Contains(program) ? null : "ok"
+            ? Dead.Contains(program) ? null : failed ? Refusal : "ok"
             : Garbled.Contains(program) ? "Segmentation fault" : Read(program, entries, words);
     }
 
-    private static void Change(string program, Dictionary<string, string?> entries, string[] words)
+    /// <returns>false: die CLI hat abgelehnt und nichts geändert.</returns>
+    private static bool Change(string program, Dictionary<string, string?> entries, string[] words)
     {
         if (words[1] == "remove")
         {
             entries.Remove(words[2]);
-            return;
+            return true;
         }
 
         var (name, url) = program switch
@@ -93,10 +117,13 @@ internal sealed class McpMachine
         };
 
         // Claude Code lehnt einen vergebenen Namen ab; die anderen ersetzen.
-        if (program != "claude" || !entries.ContainsKey(name))
+        if (program == "claude" && entries.ContainsKey(name))
         {
-            entries[name] = url;
+            return false;
         }
+
+        entries[name] = url;
+        return true;
     }
 
     private string Read(string program, Dictionary<string, string?> entries, string[] words)

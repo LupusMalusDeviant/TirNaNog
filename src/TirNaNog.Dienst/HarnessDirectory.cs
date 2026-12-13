@@ -408,6 +408,8 @@ public sealed class HarnessDirectory
 
         public string? Query(string path, IReadOnlyList<string> arguments, TimeSpan timeout) => null;
 
+        public CommandResult? Run(string path, IReadOnlyList<string> arguments, TimeSpan timeout) => null;
+
         public string? GetVariable(string name) => null;
     }
 }

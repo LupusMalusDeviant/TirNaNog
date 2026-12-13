@@ -14,7 +14,10 @@ public sealed class SystemHost : IHost
 
     public string? GetVariable(string name) => Environment.GetEnvironmentVariable(name);
 
-    public string? Query(string path, IReadOnlyList<string> arguments, TimeSpan timeout)
+    public string? Query(string path, IReadOnlyList<string> arguments, TimeSpan timeout) =>
+        Run(path, arguments, timeout)?.Output;
+
+    public CommandResult? Run(string path, IReadOnlyList<string> arguments, TimeSpan timeout)
     {
         var start = new ProcessStartInfo
         {
@@ -87,7 +90,7 @@ public sealed class SystemHost : IHost
             }
 
             Task.WaitAll([output, error], timeout);
-            return output.Result.Length > 0 ? output.Result : error.Result;
+            return new CommandResult(output.Result.Length > 0 ? output.Result : error.Result, process.ExitCode);
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException or AggregateException)
         {
