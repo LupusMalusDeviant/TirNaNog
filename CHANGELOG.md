@@ -319,6 +319,18 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Der Release-Workflow hätte nichts Brauchbares gebaut: er suchte das Programm unter dem Namen
+  `tir-na-nog` statt `tirnanog`, rief `publish.ps1` mit einem Parameter auf, den es nicht gibt (das Skript
+  nahm ihn stillschweigend hin und baute nach `dist\`), und hätte eine einzelne Datei ohne
+  SQLite-Bibliothek, Katalog und Oberfläche hochgeladen. Er baut jetzt je Plattform den ganzen Ordner,
+  signiert unter Windows beide Programme und hängt ein Archiv an den Entwurf
+  (`tirnanog-<Version>-win-x64.zip`, `…-linux-x64.tar.gz`, `…-linux-arm64.tar.gz`; die Linux-Archive
+  enthalten nur die Befehlszeile, der Dienst läuft dort noch nicht). `scripts/publish.ps1` weist
+  unbekannte Parameter ab, prüft den Ordner auf Vollständigkeit und packt ihn mit `-Archive` (mit
+  `-PackOnly` ohne zu bauen) – nur, wenn beide Programme die Signatur des Hauses tragen;
+  `scripts/publish.sh` sucht `tirnanog` und packt mit einem zweiten Argument. `ci/release.gitlab-ci.yml`
+  ist mit angeglichen (Befund 6 des Reviews; Plan 0006, Schritt 9). Der Workflow selbst ist noch nie
+  gelaufen.
 - MCP-Abgleich: ein `mcp add` oder `mcp remove` einer CLI, das mit einem Fehler endete, galt als gelungen,
   wo der Stand danach nichts entschied – `tirnanog mcp apply opencode` meldete „Ausgeführt.", und
   `tirnanog mcp remove` meldete „Entfernt.", wenn der Stand danach nicht lesbar war. Der Dienst liest jetzt

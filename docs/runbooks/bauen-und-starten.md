@@ -15,6 +15,27 @@ Hauses (siehe `signing.md`). Am Ende steht je Programm der Stand der Signatur; e
 Voraussetzungen: .NET-10-SDK, die C++-Werkzeuge von Visual Studio (der Linker für Native AOT) und für die
 Oberfläche die .NET-10-Desktop-Laufzeit sowie die WebView2-Laufzeit von Edge.
 
+## Ein Archiv für ein Release
+
+```powershell
+scripts\publish.ps1 -Out artifacts\win-x64 -Archive artifacts\tirnanog-0.1.0-win-x64.zip
+```
+
+baut wie oben, aber nach `artifacts\win-x64`, und packt den Ordner ohne Debug-Dateien in das Zip; darin
+liegt alles in einem Ordner, der wie das Archiv heißt. Entpacken und `TirNaNog.App.exe` starten genügt. Das
+Skript packt nur, wenn der Ordner vollständig ist (beide Programme, `tnn.cmd`, `e_sqlite3.dll`, die
+WebView2-Bibliothek, `web\`, `clis\`), `tirnanog.exe --version` läuft und beide Programme die Signatur des
+Hauses tragen. Mit `-PackOnly` baut und signiert es nichts und packt den Ordner, wie er ist.
+
+Unter Linux baut `sh scripts/publish.sh linux-x64 artifacts/tirnanog-0.1.0-linux-x64.tar.gz` die
+Befehlszeile mit SQLite-Bibliothek und Katalog (braucht `clang` und `zlib1g-dev`). Der Dienst läuft dort
+noch nicht: das Programm nennt Fassung und Hilfe und sagt bei allem anderen, dass der Dienst nur unter
+Windows läuft.
+
+Auf einem Tag `v<Version>` tut `.github/workflows/release.yml` dasselbe je Plattform und hängt die Archive
+an einen Release-Entwurf; veröffentlicht wird der von Hand. Was das Signieren dort braucht, steht in
+`signing.md`. Der Workflow ist bisher nie gelaufen (Plan 0006, Punkt 20).
+
 ## Starten
 
 `dist\TirNaNog.App.exe` starten. Läuft kein Dienst, startet die Oberfläche `tirnanog.exe serve` aus demselben

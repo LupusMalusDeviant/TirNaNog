@@ -1,6 +1,8 @@
 # Release auf Tag v<Version> (eingebunden aus .gitlab-ci.yml).
-# Linux-Dateien baut der Docker-Runner.
-# Die Windows-Datei braucht einen Windows-Runner mit Tag "windows" und Windows SDK (signtool);
+# Je Plattform ein Archiv des ganzen Programmordners, wie im Workflow für GitHub.
+# Das Linux-Archiv baut der Docker-Runner; es enthält nur die Befehlszeile (der Dienst läuft dort noch nicht).
+# Das Windows-Archiv braucht einen Windows-Runner mit Tag "windows", den C++-Werkzeugen von Visual Studio
+# und dem Windows SDK (signtool);
 # SIGN_PFX_BASE64 und SIGN_PFX_PASSWORD als protected + masked Variablen, Tags v* als geschützt markieren.
 
 .release-rules:
@@ -23,9 +25,9 @@ release:linux-x64:
   before_script:
     - apt-get update -qq && apt-get install -y -qq clang zlib1g-dev
   script:
-    - sh scripts/publish.sh linux-x64
+    - sh scripts/publish.sh linux-x64 "artifacts/tirnanog-${CI_COMMIT_TAG#v}-linux-x64.tar.gz"
   artifacts:
-    paths: [artifacts/linux-x64/tir-na-nog]
+    paths: [artifacts/tirnanog-*-linux-x64.tar.gz]
 
 release:win-x64:
   stage: release
@@ -33,7 +35,8 @@ release:win-x64:
   needs: [release:version]
   tags: [windows]
   script:
-    - ./scripts/publish.ps1 -Rid win-x64
-    - ./scripts/sign.ps1 -Files artifacts/win-x64/tir-na-nog.exe
+    - ./scripts/publish.ps1 -Out artifacts/win-x64
+    - ./scripts/sign.ps1 -Files artifacts/win-x64/tirnanog.exe, artifacts/win-x64/TirNaNog.App.exe
+    - ./scripts/publish.ps1 -Out artifacts/win-x64 -Archive "artifacts/tirnanog-$($env:CI_COMMIT_TAG.Substring(1))-win-x64.zip" -PackOnly
   artifacts:
-    paths: [artifacts/win-x64/tir-na-nog.exe]
+    paths: [artifacts/tirnanog-*-win-x64.zip]

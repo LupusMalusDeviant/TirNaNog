@@ -1,18 +1,38 @@
 #!/bin/sh
-# Baut tir-na-nog als Native-AOT-Datei für eine Plattform nach artifacts/<rid>/.
-#   scripts/publish.sh [linux-x64]
+# Baut die Befehlszeile tirnanog als Native-AOT-Programm für eine Plattform nach artifacts/<rid>/ und packt
+# den Ordner auf Wunsch in ein Archiv.
+#   scripts/publish.sh [linux-x64] [artifacts/tirnanog-0.1.0-linux-x64.tar.gz]
 # Braucht clang und zlib (Debian/Ubuntu: apt-get install clang zlib1g-dev).
+# Der Dienst läuft bisher nur unter Windows (ConPTY): unter Linux startet das Programm, nennt Fassung und
+# Hilfe und sagt bei allem anderen, dass der Dienst hier nicht läuft (Plan 0006, Punkt 11).
+# Das Archiv packt GNU tar (--transform); so ruft es der Release-Workflow.
 set -eu
 cd "$(dirname "$0")/.."
 
 RID="${1:-linux-x64}"
-dotnet publish src/TirNaNog/TirNaNog.csproj -c Release -r "$RID" -o "artifacts/$RID" --nologo
-BIN="artifacts/$RID/tir-na-nog"
-[ -f "$BIN" ] || { echo "== publish: ROT ($RID, $BIN fehlt)"; exit 1; }
+ARCHIVE="${2:-}"
+OUT="artifacts/$RID"
+dotnet publish src/TirNaNog/TirNaNog.csproj -c Release -r "$RID" -o "$OUT" --nologo
 
-# Passt die Plattform zum Rechner, muss die Datei auch starten.
+# Was zum Programm gehört: fehlt etwas davon, startet es nicht oder nur halb.
+BIN="$OUT/tirnanog"
+for needed in "$BIN" "$OUT/libe_sqlite3.so"; do
+  [ -f "$needed" ] || { echo "== publish: ROT ($RID, $needed fehlt)"; exit 1; }
+done
+ls "$OUT"/clis/*.json > /dev/null 2>&1 || { echo "== publish: ROT ($RID, $OUT/clis/*.json fehlt)"; exit 1; }
+
+# Passt die Plattform zum Rechner, muss das Programm auch starten.
 HOST_RID="$(dotnet --info | sed -n 's/^ *RID: *//p' | head -n 1)"
 if [ "$RID" = "$HOST_RID" ]; then
-  "$BIN" --version > /dev/null || { echo "== publish: ROT ($BIN startet nicht)"; exit 1; }
+  VERSION="$("$BIN" --version)" || { echo "== publish: ROT ($BIN startet nicht)"; exit 1; }
+  echo "tirnanog meldet die Fassung $VERSION"
 fi
 echo "== publish: $BIN ($(wc -c < "$BIN") Bytes)"
+
+if [ -n "$ARCHIVE" ]; then
+  # Im Archiv liegt alles in einem Ordner, der wie das Archiv heißt; Debug-Dateien bleiben draußen.
+  TOP="$(basename "$ARCHIVE" .tar.gz)"
+  mkdir -p "$(dirname "$ARCHIVE")"
+  tar -czf "$ARCHIVE" --exclude='*.pdb' --exclude='*.dbg' --transform "s,^$RID,$TOP," -C artifacts "$RID"
+  echo "== publish: $ARCHIVE ($(wc -c < "$ARCHIVE") Bytes)"
+fi

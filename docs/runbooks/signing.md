@@ -7,8 +7,13 @@ SmartScreen beruhigt es nicht (dafür bräuchte es ein gekauftes Zertifikat).
 ## Lokal
 
 ```powershell
-scripts/publish.ps1 -Rid win-x64
-scripts/sign.ps1 -Files artifacts/win-x64/<programm>.exe
+scripts\publish.ps1
+```
+
+baut nach `dist\` und signiert `tirnanog.exe` und `TirNaNog.App.exe`. Einzelne Dateien signiert und prüft
+
+```powershell
+scripts\sign.ps1 -Files dist\tirnanog.exe, dist\TirNaNog.App.exe
 ```
 
 Das Zertifikat liegt im Benutzer-Speicher `Cert:\CurrentUser\My`. Fehlt es, das PFX-Backup importieren
@@ -17,7 +22,19 @@ Das Zertifikat liegt im Benutzer-Speicher `Cert:\CurrentUser\My`. Fehlt es, das 
 ## In der CI
 
 Signiert wird nur auf Tags `v*`. Das Skript bricht ab, wenn die Secrets fehlen oder kein Zeitstempeldienst
-antwortet: unsigniert wird nichts ausgeliefert.
+antwortet: unsigniert wird nichts ausgeliefert. Der Workflow baut erst, signiert dann beide Programme und
+packt danach; die Secrets sieht nur der Signierschritt, und `publish.ps1` packt nur Programme, die diese
+Signatur tragen.
+
+**Offen (Plan 0006, Punkt 10):** ob die Secrets hinterlegt werden. Die Hausregel sagt, dass das PFX den
+Rechner nicht verlässt. Ohne die Secrets scheitert der Windows-Job, und der Release-Entwurf bleibt ohne
+Windows-Archiv. Der Weg ohne Secrets: das Archiv am eigenen Rechner bauen (signiert mit dem Zertifikat im
+Benutzer-Speicher) und von Hand an den Entwurf hängen:
+
+```powershell
+scripts\publish.ps1 -Out artifacts\win-x64 -Archive artifacts\tirnanog-<Version>-win-x64.zip
+gh release upload v<Version> artifacts\tirnanog-<Version>-win-x64.zip
+```
 
 | Secret | Inhalt |
 |---|---|

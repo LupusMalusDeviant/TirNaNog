@@ -179,12 +179,31 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
 
 ### Vor dem ersten Release
 
-9. [Claude-prüfbar] **Befund 6 – der Release-Workflow baut nichts Brauchbares** (hoch, stimmt).
+9. [erledigt] [Claude-prüfbar] **Befund 6 – der Release-Workflow baut nichts Brauchbares** (hoch, stimmt).
    `.github/workflows/release.yml`, `scripts/publish.sh`, `scripts/publish.ps1`. Der Workflow sucht
    `tir-na-nog`, das Programm heißt `tirnanog`; er ruft `publish.ps1 -Rid` auf, den Parameter gibt es
    nicht; er erwartet `artifacts/<rid>/`, gebaut wird nach `dist\`; hochgeladen würde eine einzelne Datei
    ohne die SQLite-Bibliothek, den Katalog und die Oberfläche. Er läuft nur bei einem Tag `v*`. Namen,
    Ordner und Parameter angleichen, je Plattform ein Archiv des ganzen Ordners.
+   *Ergebnis (2026-12-13):* der Befund stimmt und ist behoben; in einem Punkt lag er anders. Nachgestellt:
+   `scripts/publish.sh` baute unter Linux alles und meldete dann „ROT … `tir-na-nog` fehlt". Unter Windows
+   scheiterte `publish.ps1 -Rid win-x64` **nicht**: PowerShell nahm den unbekannten Parameter stillschweigend
+   hin, und das Skript baute mit seinen Vorgaben nach `dist\`; der Workflow wäre erst beim Signieren an der
+   fehlenden Datei gescheitert. Jetzt: `publish.ps1` weist einen unbekannten Parameter ab, prüft den
+   gebauten Ordner auf Vollständigkeit und packt ihn mit `-Archive` in ein Zip; mit `-PackOnly` packt es,
+   ohne zu bauen, und ein Archiv gibt es nur von Programmen mit der Signatur des Hauses. `publish.sh` sucht
+   `tirnanog`, prüft SQLite-Bibliothek und Katalog und packt mit einem zweiten Argument ein `tar.gz`. Der
+   Workflow baut unter Windows nach `artifacts/win-x64`, signiert **beide** Programme, packt danach und
+   hängt je Plattform ein Archiv an den Entwurf (`tirnanog-<Version>-<Plattform>.zip` bzw. `.tar.gz`); die
+   Secrets sieht nur der Signierschritt. Die Datei für GitLab (`ci/release.gitlab-ci.yml`) hatte dieselben
+   Fehler und ist mit angeglichen. Nachweis: `ReleaseScriptsTests` (21 Tests am Quelltext, Gegenprobe mit
+   16 Veränderungen, jede rot); beide Archive am 2026-12-13 gebaut – Windows am Rechner (32 Dateien, beide
+   Programme signiert, entpackt und daraus ein Probe-Dienst mit eigenem Datenordner gestartet: Sitzungen,
+   Katalog, `serve --stop`), Linux im Container (Programm, SQLite-Bibliothek, Katalog; `--version` läuft,
+   `serve` sagt, dass der Dienst nur unter Windows läuft). **Nicht geprüft:** der Workflow selbst; er läuft
+   nur auf einem Tag. Die Linux-Archive enthalten bis zu Punkt 11 nur eine Befehlszeile ohne Dienst; der
+   Entwurf des Release sagt das. An Punkt 10 ändert der Schritt nichts: der Workflow erwartet weiter die
+   Secrets, und ohne sie entsteht kein Windows-Archiv. Offen bleiben die Punkte 19 und 20.
 10. [braucht Nutzer/Unreal/Hardware] Entscheiden, wie ein Release unter Windows signiert wird. Der
     Workflow erwartet die `.pfx` als Secret im Repository (`SIGN_PFX_BASE64`, `SIGN_PFX_PASSWORD`); die
     Hausregel sagt, dass die `.pfx` den Rechner nicht verlässt. Entweder signiert der Nutzer das Release
@@ -282,6 +301,19 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     Eintrag steht. Beim ersten wirklichen `tirnanog mcp apply agy` des Nutzers zeigt sich das an der Meldung
     („gescheitert (Exitcode n) … steht danach da").
 
+### Offen aus Schritt 9
+
+19. [Claude-prüfbar] **Im Linux-Ordner liegt `tnn.cmd`** (niedrig). `src/TirNaNog/TirNaNog.csproj` legt
+    die Kurzform für die Windows-Eingabeaufforderung auf jeder Plattform neben das Programm; unter Linux
+    nützt sie nichts. Behebung: nur für `win-*` mitgeben, unter Linux ein Verweis `tnn` oder nichts –
+    sinnvoll zusammen mit Punkt 11.
+20. [braucht Nutzer/Unreal/Hardware] **Der Release-Workflow ist nie gelaufen.** Er läuft nur auf einem Tag
+    `v*`. Geprüft sind die Skripte, die er aufruft, und am Quelltext, dass er sie richtig aufruft; nicht
+    geprüft ist, was nur der Runner zeigt: ob `windows-latest` die C++-Werkzeuge für Native AOT und die
+    Desktop-Teile für die Oberfläche mitbringt, ob `ubuntu-24.04-arm` baut, und der Ablauf mit `gh release`.
+    Beim ersten Tag den Lauf ansehen. Scheitert der Windows-Job (etwa ohne die Secrets aus Punkt 10),
+    bleibt ein Entwurf ohne Windows-Archiv stehen; veröffentlicht wird er nur von Hand.
+
 ### Aus dem Prüflauf vom 2026-12-13
 
 14. [Claude-prüfbar] **Der Dienst endet, wenn ein Client verbindet und wieder geht, bevor der Dienst auf ihn
@@ -309,8 +341,10 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 
 1. Die Nachträge abnehmen, die vor dem Push entstanden sind: Vertrag 0003 (Nachtrag vom 2026-12-12),
    Vertrag 0004 N45, Vertrag 0008 N93 bis N95, Vertrag 0009 N28.
-2. Schritt 10 entscheiden (Signieren eines Release).
-3. Schritt 11 entscheiden (Vertrag „entfernte Rechner").
+2. Schritt 10 entscheiden (Signieren eines Release). Beide Wege stehen in `docs/runbooks/signing.md`.
+3. Schritt 11 entscheiden (Vertrag „entfernte Rechner"). Dazu seit Schritt 9: ob ein Release bis dahin
+   überhaupt Linux-Archive tragen soll – sie enthalten nur eine Befehlszeile ohne Dienst.
 4. Schritt 12 entscheiden (Beispielpfade).
 5. Wissen: die Korrekturen aus der zweiten Runde (Commit nach `bfca98b`) hat kein Review mehr gesehen; die
    Markierung für den Push nennt das Review deshalb als übersprungen.
+6. Beim ersten Tag `v*` den Lauf des Release-Workflows ansehen (Punkt 20).

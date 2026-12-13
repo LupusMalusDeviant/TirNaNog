@@ -189,6 +189,7 @@
     "tests/TirNaNog.Tests/ProjectCommandTests.cs": "sha256:f5bb1e78b69fb2303f64ec1cb7697f250f823cd372bef1a5347b724a75dc1826",
     "tests/TirNaNog.Tests/ProjectRulesTests.cs": "sha256:2650de35c046d63bfd91ed6f740731c8d97f2da771c3747862f35f7bbf373d94",
     "tests/TirNaNog.Tests/ProjectServiceTests.cs": "sha256:f5df86f537923e9754cb5862b8d1b81f890d176cf8eb01cfb320d45b9ecfe632",
+    "tests/TirNaNog.Tests/ReleaseScriptsTests.cs": "sha256:a8e20948f9b7a22c755fb905d5713161c405471d82b82a99c6bd467e2af0a098",
     "tests/TirNaNog.Tests/RpcConnectionTests.cs": "sha256:1e7849ea7f9139895b0fb9d8ea610495df8c81fa9a7b8e945d5b072dd81df284",
     "tests/TirNaNog.Tests/SecretBoardTests.cs": "sha256:b24b60e277bbc5d4fe5a43fb8f7452232b8f3abac37cf40f74fde548ee5077f9",
     "tests/TirNaNog.Tests/SecretLaunchTests.cs": "sha256:bfa00e6be4c5c4b4a6cca753712347bc9b80df2efcb1c5c71b13dccba7cfc1b9",
@@ -723,6 +724,11 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "HostCommand"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "ReleaseScripts"
     }
   ],
   "resolvedCatalog": [
