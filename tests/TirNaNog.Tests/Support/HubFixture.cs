@@ -124,7 +124,15 @@ public sealed class HubFixture : IAsyncDisposable
         }
 
         await _stop.CancelAsync();
-        await _running.WaitAsync(Limit);
+        try
+        {
+            await _running.WaitAsync(Limit);
+        }
+        catch (HubAcceptFailedException)
+        {
+            // Der Test hat den Dienst so enden lassen und sieht es an Stopped; aufgeräumt wird trotzdem.
+        }
+
         await Hub.DisposeAsync();
         _stop.Dispose();
         if (OwnsDataDir)

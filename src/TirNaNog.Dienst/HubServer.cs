@@ -28,6 +28,28 @@ public sealed class HubAlreadyRunningException : Exception
 }
 
 /// <summary>
+/// Der Dienst nimmt keine Verbindungen mehr an und endet deshalb: das Annehmen ist mehrmals in Folge
+/// gescheitert (Vertrag 0002, zweiter Nachtrag vom 2026-12-13).
+/// </summary>
+public sealed class HubAcceptFailedException : Exception
+{
+    public HubAcceptFailedException()
+        : this("Das Annehmen von Verbindungen ist gescheitert.")
+    {
+    }
+
+    public HubAcceptFailedException(string message)
+        : base(message)
+    {
+    }
+
+    public HubAcceptFailedException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}
+
+/// <summary>
 /// Der Steuerkanal des Dienstes (Vertrag 0002): nimmt Verbindungen auf der Named Pipe an, bildet jede
 /// Methode auf die Sitzungsverwaltung ab und schickt Mitteilungen an alle angemeldeten Clients.
 /// </summary>
@@ -38,6 +60,15 @@ public sealed class HubServer : IAsyncDisposable
     /// Verbindung einen Client, der schon verbunden hatte und wieder gegangen ist.
     /// </summary>
     private const int ClientAlreadyGone = unchecked((int)0x800700E8);
+
+    /// <summary>So oft in Folge darf das Annehmen scheitern; beim letzten Mal endet der Dienst.</summary>
+    public const int AcceptAttempts = 5;
+
+    /// <summary>So viele gescheiterte Versuche stehen je Lauf im Protokoll; das Ende des Dienstes steht dort immer.</summary>
+    public const int AcceptLogLines = 10;
+
+    /// <summary>Die Pause nach einem gescheiterten Versuch: ein Fehler, der sofort wiederkommt, dreht den Dienst nicht heiß.</summary>
+    public static readonly TimeSpan AcceptPause = TimeSpan.FromMilliseconds(200);
 
     private readonly HubOptions _options;
     private readonly SessionManager _sessions;
@@ -57,6 +88,7 @@ public sealed class HubServer : IAsyncDisposable
     private readonly CancellationTokenSource _shutdown = new();
     private NamedPipeServerStream _listener;
     private bool _discardLogged;
+    private int _acceptFailuresLogged;
 
     /// <param name="listener">Die mit <see cref="Claim"/> belegte Pipe; sie gehört von nun an dem Server.</param>
     public HubServer(
@@ -77,6 +109,7 @@ public sealed class HubServer : IAsyncDisposable
         NamedPipeServerStream listener)
     {
         _listener = listener;
+        NextListener = () => CreateListener(options.PipeName, first: false);
         _options = options;
         _sessions = sessions;
         _projects = projects;
@@ -166,9 +199,63 @@ public sealed class HubServer : IAsyncDisposable
         var ticker = TickAsync(cancellationToken);
         try
         {
-            while (!cancellationToken.IsCancellationRequested)
+            await AcceptAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Regulärer Halt.
+        }
+        finally
+        {
+            // Erst abbrechen, dann auf den Takt warten: er endet nur mit dem Abbruch. Verlässt die Annahme
+            // ihre Schleife mit einem Fehler, bliebe der Dienst sonst hier stehen – am Leben, taub, und ohne
+            // dass es irgendwo stünde.
+            await stop.CancelAsync().ConfigureAwait(false);
+            await ticker.ConfigureAwait(false);
+            _log.Write("Dienst beendet.");
+        }
+    }
+
+    /// <summary>
+    /// Legt den nächsten Zuhörer an. Im Betrieb bleibt das, wie es ist; ein Test setzt es, um nachzustellen,
+    /// dass das Annehmen scheitert – am Warten (ein Zuhörer, der nicht mehr taugt) oder schon am Anlegen.
+    /// </summary>
+    public Func<NamedPipeServerStream> NextListener { get; set; }
+
+    /// <summary>
+    /// Nimmt Verbindungen an, bis abgebrochen wird. Scheitert das an etwas, das der Dienst nicht kennt, nimmt
+    /// er mit einem neuen Zuhörer weiter an: seine Sitzungen überleben einen einzelnen Fehler. Erst nach
+    /// <see cref="AcceptAttempts"/> Fehlschlägen in Folge – ohne eine Verbindung dazwischen, die er bedient –
+    /// endet er, mit <see cref="HubAcceptFailedException"/> (Vertrag 0002, zweiter Nachtrag vom 2026-12-13).
+    /// </summary>
+    private async Task AcceptAsync(CancellationToken cancellationToken)
+    {
+        // Ob sich auf _listener warten lässt; sonst ist er verbraucht und vor dem nächsten Warten zu ersetzen.
+        var fresh = true;
+
+        // Eine verbrauchte Instanz, die noch dem Server gehört: sie schließt erst, wenn die neue steht.
+        NamedPipeServerStream? spent = null;
+        var failures = 0;
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
             {
+                if (!fresh)
+                {
+                    // Erst der neue Zuhörer, dann das Schließen: die Pipe ist nie unbesetzt.
+                    _listener = NextListener();
+                    fresh = true;
+                    var old = spent;
+                    spent = null;
+                    if (old is not null)
+                    {
+                        await old.DisposeAsync().ConfigureAwait(false);
+                    }
+                }
+
                 var pipe = _listener;
+                fresh = false;
+                spent = pipe;
                 try
                 {
                     await pipe.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
@@ -177,10 +264,7 @@ public sealed class HubServer : IAsyncDisposable
                 {
                     // Ein Client hat verbunden und ist gegangen, bevor der Dienst auf dieser Instanz wartete –
                     // vor dem ersten Warten nach dem Start oder zwischen zwei Verbindungen. Die Instanz ist
-                    // damit verbraucht. Der Dienst läuft weiter: erst der neue Zuhörer, dann das Schließen,
-                    // damit die Pipe nie unbesetzt ist.
-                    _listener = CreateListener(_options.PipeName, first: false);
-                    await pipe.DisposeAsync().ConfigureAwait(false);
+                    // damit verbraucht; der Dienst läuft weiter.
                     if (!_discardLogged)
                     {
                         // Einmal je Lauf: ein Client, der das in einer Schleife tut, füllt das Protokoll nicht.
@@ -192,19 +276,47 @@ public sealed class HubServer : IAsyncDisposable
                     continue;
                 }
 
-                // Der nächste Zuhörer steht, bevor diese Verbindung bedient wird: die Pipe ist nie unbesetzt.
-                _listener = CreateListener(_options.PipeName, first: false);
-                _ = ServeAsync(pipe, cancellationToken);
+                // Die Verbindung gehört von hier an dem, der sie bedient.
+                spent = null;
+                failures = 0;
+                try
+                {
+                    // Der nächste Zuhörer steht, bevor diese Verbindung bedient wird: geht ihr Client sofort
+                    // wieder, ist die Pipe trotzdem nie unbesetzt.
+                    _listener = NextListener();
+                    fresh = true;
+                }
+                finally
+                {
+                    // Bedient wird sie auch dann, wenn sich der nächste Zuhörer nicht anlegen ließ.
+                    _ = ServeAsync(pipe, cancellationToken);
+                }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            // Regulärer Halt.
-        }
-        finally
-        {
-            await ticker.ConfigureAwait(false);
-            _log.Write("Dienst beendet.");
+            catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Das Warten oder das Anlegen des Zuhörers ist an etwas anderem gescheitert. Ins Protokoll
+                // geht die Art des Fehlers, nicht sein Text.
+                failures++;
+                var kind = $"{e.GetType().Name}, 0x{e.HResult:X8}";
+                if (failures >= AcceptAttempts)
+                {
+                    _log.Write($"Annehmen gescheitert ({kind}), zum {failures}. Mal in Folge: der Dienst endet.");
+                    throw new HubAcceptFailedException(
+                        $"Das Annehmen von Verbindungen ist {failures}-mal in Folge gescheitert, zuletzt mit {kind}.", e);
+                }
+
+                if (_acceptFailuresLogged < AcceptLogLines)
+                {
+                    _acceptFailuresLogged++;
+                    _log.Write($"Annehmen gescheitert ({kind}), zum {failures}. Mal in Folge: der Dienst legt einen "
+                        + "neuen Zuhörer an und nimmt weiter an."
+                        + (_acceptFailuresLogged == AcceptLogLines
+                            ? " Weitere solche Fehler stehen in diesem Lauf nicht mehr hier."
+                            : string.Empty));
+                }
+
+                await Task.Delay(AcceptPause, cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 

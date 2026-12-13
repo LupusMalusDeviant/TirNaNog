@@ -426,7 +426,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     zeigt einen Nachbarfall, den der Schritt nicht behebt (Punkt 25). Aufrufe nach der Anmeldung haben
     weiter keine Frist. Im ersten Linux-Lauf war ein Test aus einem anderen Bereich rot (Punkt 26), im
     zweiten keiner.
-22. [Claude-prüfbar] **Scheitert die Annahmeschleife an etwas anderem, bleibt der Dienst taub stehen**
+22. [erledigt] [Claude-prüfbar] **Scheitert die Annahmeschleife an etwas anderem, bleibt der Dienst taub stehen**
     (niedrig; am Lauf gesehen für den Fehler aus Schritt 14, für andere nur gelesen).
     `src/TirNaNog.Dienst/HubServer.cs`, `RunAsync`. Wirft das Warten auf eine Verbindung oder das Anlegen
     des nächsten Zuhörers einen anderen Fehler, verlässt der Dienst die Schleife und wartet im `finally` auf
@@ -436,6 +436,28 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     im `finally` erst abbrechen, dann auf den Takt warten, die Art des Fehlers ins Protokoll schreiben, und
     `serve` endet mit einer Meldung statt mit einem unbehandelten Fehler – der Dienst endet dann sichtbar,
     samt seinen Sitzungen. Ob er stattdessen weiter annehmen soll, wäre vorher zu entscheiden.
+    *Ergebnis (2026-12-14):* der Befund stimmt und ist behoben. Nachgestellt am Stand davor: dem laufenden
+    Dienst wurde der Zuhörer genommen; er lief nach 5 s noch, im Protokoll stand nur die Startzeile, und
+    beim Halt kam eine unbehandelte `IOException` aus `RunAsync`. **Entscheidung des Nutzers vom
+    2026-12-13:** der Dienst nimmt weiter an, statt beim ersten Fehler zu enden. Jetzt schreibt er nach
+    einem Fehlschlag dessen Art ins Protokoll (Typ und Nummer, nie den Text), wartet 200 ms, legt einen
+    neuen Zuhörer an und nimmt weiter an; die Sitzungen laufen weiter. Erst nach fünf Fehlschlägen in Folge
+    – ohne eine bediente Verbindung dazwischen – endet er wie nach `hub.shutdown`, und `serve` meldet das
+    auf der Fehlerausgabe, nennt `dienst.log` und endet mit 1. Im `finally` bricht der Dienst ab, bevor er
+    auf den Takt wartet. Vertrag 0002, zweiter Nachtrag vom 2026-12-13 (zur Abnahme). Nachweis: neun neue
+    Tests (`HubServiceTests` acht, `ServeCommandTests` einer), beide Klassen zusammen 80 Tests, unter
+    Windows und Linux 0 rot; Gegenprobe mit 20 Veränderungen, alle 20 rot. **Unterwegs gefunden:** die
+    erste Fassung legte den nächsten Zuhörer erst nach dem Bedienen an. Kein Test sah das; die Probe an der
+    Native-AOT-Datei schon – von 400 Verbindungen, die sofort wieder gingen, scheiterten in drei Läufen 19,
+    57 und 23, beim Stand davor keine. Die Reihenfolge ist wieder die alte und steht jetzt unter einem
+    Test; am Endstand kamen in drei Läufen je 400 von 400 durch, danach `ls` und `serve --stop` mit
+    Exitcode 0, kein Prozess blieb zurück. **Nicht geprüft:** ein wirklicher Fehler des Betriebssystems
+    beim Annehmen – welcher das außer dem aus Schritt 14 sein kann, ist weiter nicht bekannt. Die Tests
+    stellen ihn an der Stelle nach, an der der Dienst den nächsten Zuhörer anlegt (ein geschlossener
+    Zuhörer, einer, der schon einen Client hat, ein Anlegen, das wirft); an der Programmdatei lässt sich
+    das nicht auslösen, die Probe dort zeigt nur, dass das gewöhnliche Annehmen heil geblieben ist.
+    **Grenze:** lässt sich kein Zuhörer anlegen und geht in der Zeit die letzte Verbindung, steht die Pipe
+    so lange leer.
 
 ### Offen aus Schritt 17
 
@@ -503,5 +525,5 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0001 (Nachtrag vom
    2026-12-13 zur Kurzform je Plattform), Vertrag 0002 (Zeile `-32603`
    unter „Fehler"; Nachtrag vom 2026-12-13 zur Frist der Anmeldung, mit der Abweichung für
-   `serve --stop`), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 und N47, Vertrag 0006 N30 bis N35, Vertrag 0009
+   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 und N47, Vertrag 0006 N30 bis N35, Vertrag 0009
    N29 a bis f.

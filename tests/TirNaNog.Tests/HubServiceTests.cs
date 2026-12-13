@@ -616,6 +616,226 @@ public sealed class HubServiceTests
         System.Text.RegularExpressions.Regex.Count(log, "Verbindung verworfen").ShouldBeLessThanOrEqualTo(1);
     }
 
+    [Theory]
+    [InlineData("warten", "ObjectDisposedException")]
+    [InlineData("anlegen", "IOException")]
+    public async Task A_single_failure_of_accepting_is_logged_and_the_service_keeps_accepting(string how, string kind)
+    {
+        await using var hub = new HubFixture();
+        BreakListeners(hub, how, number => number == 1);
+        var first = await hub.ConnectAsync();
+        var session = await hub.CreateAsync(first);
+
+        // Der Zuhörer nach der ersten Verbindung taugt nicht; der danach nimmt wieder an.
+        var second = await hub.ConnectAsync();
+
+        second.Hub.Pid.ShouldBe(Environment.ProcessId);
+        hub.Stopped.IsCompleted.ShouldBeFalse();
+        (await second.ListSessionsAsync(includeEnded: false, Cancel)).Select(s => s.Id).ShouldContain(session.Id);
+        var log = await ReadLogAsync(hub);
+        AcceptFailures(log).ShouldBe(1);
+        log.ShouldContain(kind);
+        log.ShouldContain("nimmt weiter an");
+
+        // Ins Protokoll geht die Art des Fehlers, nicht sein Text.
+        log.ShouldNotContain(Staged);
+    }
+
+    [Fact]
+    public async Task The_next_listener_stands_before_a_connection_is_served()
+    {
+        await using var hub = new HubFixture();
+        var real = hub.Hub.Server.NextListener;
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var go = new ManualResetEventSlim();
+        hub.Hub.Server.NextListener = () =>
+        {
+            asked.TrySetResult();
+            go.Wait(HubFixture.Limit, Cancel);
+            return real();
+        };
+
+        // Solange der nächste Zuhörer nicht steht, bekommt der Client keine Antwort: wäre es umgekehrt, stünde
+        // die Pipe leer, sobald ein Client sofort wieder geht.
+        var connecting = hub.ConnectAsync();
+        await asked.Task.WaitAsync(HubFixture.Limit, Cancel);
+        var first = await Task.WhenAny(connecting, Task.Delay(TimeSpan.FromMilliseconds(400), Cancel));
+        first.ShouldNotBe(connecting);
+
+        go.Set();
+        var client = await connecting;
+        client.Hub.Pid.ShouldBe(Environment.ProcessId);
+    }
+
+    [Fact]
+    public async Task A_listener_on_which_accepting_failed_is_closed()
+    {
+        await using var hub = new HubFixture();
+
+        // Ein Zuhörer, der schon einen Client hat: das Warten auf ihm scheitert, obwohl er offen ist.
+        var name = HubFixture.NewPipeName();
+        using var taken = new System.IO.Pipes.NamedPipeServerStream(
+            name, System.IO.Pipes.PipeDirection.InOut, 1,
+            System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
+        using var other = new System.IO.Pipes.NamedPipeClientStream(
+            ".", name, System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous);
+        var waiting = taken.WaitForConnectionAsync(Cancel);
+        await other.ConnectAsync(Cancel);
+        await waiting;
+        var handle = taken.SafePipeHandle;
+        var real = hub.Hub.Server.NextListener;
+        var made = 0;
+        hub.Hub.Server.NextListener = () => Interlocked.Increment(ref made) == 1 ? taken : real();
+        await hub.ConnectAsync();
+
+        // Der Dienst nimmt wieder an – und hat den Zuhörer, an dem es scheiterte, nicht offen liegen lassen.
+        var second = await hub.ConnectAsync();
+
+        second.Hub.Pid.ShouldBe(Environment.ProcessId);
+        AcceptFailures(await ReadLogAsync(hub)).ShouldBe(1);
+        handle.IsClosed.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Four_failures_of_accepting_in_a_row_do_not_end_the_service_and_a_connection_starts_the_count_anew()
+    {
+        await using var hub = new HubFixture();
+
+        // Vier schlechte Zuhörer, ein guter, wieder vier schlechte, danach nur noch gute: nie fünf in Folge.
+        var made = BreakListeners(hub, "warten", number => FourBadOneGood(number, rounds: 2));
+        await hub.ConnectAsync();
+        await hub.ConnectAsync();
+
+        var third = await hub.ConnectAsync();
+
+        third.Hub.Pid.ShouldBe(Environment.ProcessId);
+        hub.Stopped.IsCompleted.ShouldBeFalse();
+        made().ShouldBeGreaterThanOrEqualTo(2 * HubServer.AcceptAttempts);
+        AcceptFailures(await ReadLogAsync(hub)).ShouldBe(2 * (HubServer.AcceptAttempts - 1));
+    }
+
+    [Theory]
+    [InlineData("warten", "ObjectDisposedException")]
+    [InlineData("anlegen", "IOException")]
+    public async Task After_five_failures_of_accepting_in_a_row_the_service_ends_and_says_why(string how, string kind)
+    {
+        var dataDir = Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
+        try
+        {
+            string id;
+            await using (var hub = new HubFixture(dataDir))
+            {
+                BreakListeners(hub, how, _ => true);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var client = await hub.ConnectAsync();
+                id = (await hub.CreateAsync(client)).Id;
+
+                // Der Dienst endet von selbst, statt taub stehen zu bleiben.
+                var error = await Should.ThrowAsync<HubAcceptFailedException>(
+                    () => hub.Stopped.WaitAsync(HubFixture.Limit, Cancel));
+
+                // Zwischen den Versuchen liegt eine Pause: ein Fehler, der sofort wiederkommt, dreht nicht heiß.
+                watch.Elapsed.ShouldBeGreaterThan((HubServer.AcceptAttempts - 1) * HubServer.AcceptPause * 0.9);
+
+                error.Message.ShouldContain($"{HubServer.AcceptAttempts}-mal in Folge");
+                error.Message.ShouldContain(kind);
+                error.Message.ShouldNotContain(Staged);
+                var log = await ReadLogAsync(hub);
+                AcceptFailures(log).ShouldBe(HubServer.AcceptAttempts);
+                log.ShouldContain("der Dienst endet");
+                log.ShouldContain("Dienst beendet.");
+                log.ShouldNotContain(Staged);
+            }
+
+            // Seine Sitzungen stehen beim nächsten Start in der Liste wie nach hub.shutdown.
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            await using var second = new HubFixture(dataDir);
+            var again = await second.ConnectAsync();
+            var listed = await again.GetSessionAsync(id, Cancel);
+            listed.State.ShouldBe(SessionState.Failed);
+            listed.StateDetail.ShouldBe("Dienst beendet");
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            try
+            {
+                Directory.Delete(dataDir, recursive: true);
+            }
+            catch (IOException)
+            {
+                // SQLite gibt die Datei unter Windows manchmal erst nach dem Test frei.
+            }
+        }
+    }
+
+    [Fact]
+    public async Task The_log_takes_a_fixed_number_of_failures_of_accepting_per_run_and_says_when_it_stops()
+    {
+        await using var hub = new HubFixture();
+
+        // Dreimal vier schlechte Zuhörer und ein guter: nach der vierten Verbindung sind es zwölf Fehlschläge.
+        BreakListeners(hub, "warten", number => FourBadOneGood(number, rounds: 3));
+        for (var i = 0; i < 4; i++)
+        {
+            await hub.ConnectAsync();
+        }
+
+        hub.Stopped.IsCompleted.ShouldBeFalse();
+        var log = await ReadLogAsync(hub);
+        AcceptFailures(log).ShouldBe(HubServer.AcceptLogLines);
+        System.Text.RegularExpressions.Regex.Count(log, "stehen in diesem Lauf nicht mehr hier").ShouldBe(1);
+    }
+
+    private const string Staged = "nachgestellt";
+
+    private static Task<string> ReadLogAsync(HubFixture hub) =>
+        File.ReadAllTextAsync(Path.Combine(hub.DataDir, "logs", "dienst.log"), Cancel);
+
+    private static int AcceptFailures(string log) =>
+        System.Text.RegularExpressions.Regex.Count(log, "Annehmen gescheitert");
+
+    /// <summary>
+    /// Ob der Zuhörer mit dieser Nummer ein schlechter ist: <paramref name="rounds"/>-mal folgen auf einen
+    /// Fehlschlag weniger, als den Dienst beendet, ein guter Zuhörer; danach sind alle gut.
+    /// </summary>
+    private static bool FourBadOneGood(int number, int rounds) =>
+        number <= rounds * HubServer.AcceptAttempts && number % HubServer.AcceptAttempts != 0;
+
+    /// <summary>
+    /// Lässt das Annehmen scheitern: die Zuhörer, deren Nummer <paramref name="broken"/> nennt, taugen nicht.
+    /// Gezählt wird ab 1; der erste ist der, den der Dienst nach der ersten Verbindung anlegt. <c>warten</c>:
+    /// der Dienst bekommt einen geschlossenen Zuhörer, das Warten auf ihm scheitert. <c>anlegen</c>: schon
+    /// das Anlegen wirft. Zurück kommt, wie viele Zuhörer der Dienst bisher verlangt hat.
+    /// </summary>
+    private static Func<int> BreakListeners(HubFixture hub, string how, Func<int, bool> broken)
+    {
+        var real = hub.Hub.Server.NextListener;
+        var made = 0;
+        hub.Hub.Server.NextListener = () =>
+        {
+            var number = Interlocked.Increment(ref made);
+            if (!broken(number))
+            {
+                return real();
+            }
+
+            if (how == "anlegen")
+            {
+                throw new IOException($"{Staged}: kein Zuhörer");
+            }
+
+            // Ein geschlossener Zuhörer, der nie auf der Pipe des Dienstes stand: stünde er dort auch nur
+            // einen Augenblick, verbände sich ein wartender Client mit ihm und verlöre die Verbindung.
+            var dead = new System.IO.Pipes.NamedPipeServerStream(
+                HubFixture.NewPipeName(), System.IO.Pipes.PipeDirection.InOut, 1,
+                System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
+            dead.Dispose();
+            return dead;
+        };
+        return () => Volatile.Read(ref made);
+    }
+
     /// <summary>Ein Client, der die Pipe öffnet und sofort wieder schließt, ohne ein Wort.</summary>
     private static async Task ComeAndGoAsync(HubFixture hub)
     {

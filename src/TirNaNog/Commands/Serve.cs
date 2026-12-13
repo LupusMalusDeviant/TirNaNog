@@ -65,9 +65,19 @@ internal static class Serve
         output.WriteLine($"{Cli.Name} {Cli.Version}: Dienst läuft (Pipe {host.PipeName}, Daten {host.DataDir}).");
         output.WriteLine("Strg+C beendet ihn und alle seine Sitzungen.");
         output.Flush();
+        var code = ExitCode.Ok;
         try
         {
             hub.RunAsync(stop.Token).GetAwaiter().GetResult();
+        }
+        catch (HubAcceptFailedException e)
+        {
+            // Der Dienst nimmt nichts mehr an und endet deshalb selbst (Vertrag 0002, zweiter Nachtrag vom
+            // 2026-12-13): sichtbar, statt taub weiterzulaufen.
+            error.WriteLine(
+                $"serve: {e.Message} Der Dienst endet, mit ihm seine laufenden Sitzungen; sie stehen beim nächsten "
+                + $"Start als „Dienst beendet“ in der Liste. Die Fehler stehen in {Path.Combine(host.DataDir, "logs", "dienst.log")}.");
+            code = ExitCode.Failed;
         }
         finally
         {
@@ -75,7 +85,7 @@ internal static class Serve
         }
 
         output.WriteLine("Dienst beendet.");
-        return ExitCode.Ok;
+        return code;
     }
 
     /// <summary>

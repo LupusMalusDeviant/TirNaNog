@@ -17,7 +17,8 @@ Ereignis `gate` in `signal.report` verarbeitet der Dienst selbst · ergänzt dur
 **zur Abnahme**): die Pipes nehmen nur Clients von diesem Rechner an · Nachtrag vom 2026-12-12 aus Vertrag
 0006, N30 bis N33 (**zur Abnahme**): `mcp.apply` und `mcp.remove` nennen das Gezeigte, `protocol` ist `2` ·
 Nachtrag vom 2026-12-13 (unten, **zur Abnahme**): die Anmeldung hat eine Frist; eine Pipe, an der niemand
-antwortet, ist kein fehlender Dienst
+antwortet, ist kein fehlender Dienst · zweiter Nachtrag vom 2026-12-13 (unten, **zur Abnahme**): scheitert
+das Annehmen von Verbindungen, nimmt der Dienst weiter an und endet erst nach fünf Fehlschlägen in Folge
 
 ## Zweck
 
@@ -324,3 +325,46 @@ Nachweis:
   15 s „hat aber seine Pipe nicht geöffnet".
 - Nicht geprüft: die Oberfläche am Fenster; ein wirklicher Dienst, der hängt (geprüft ist eine Pipe, die
   sich so verhält); unter Linux der Weg über einen wirklichen Dienst, den es dort nicht gibt.
+
+## Zweiter Nachtrag vom 2026-12-13 – scheitert das Annehmen, nimmt der Dienst weiter an (zur Abnahme)
+
+Anlass ist Plan 0006, Schritt 22. Unter „Fehler und Grenzen" steht, was geschieht, wenn ein Client abbricht,
+aber nicht, was geschieht, wenn der Dienst selbst keine Verbindung mehr annehmen kann.
+
+- **Was galt.** Scheiterte das Warten auf eine Verbindung oder das Anlegen des nächsten Zuhörers an etwas,
+  das der Dienst nicht kannte, verließ er seine Annahmeschleife und blieb stehen: der Prozess lief weiter,
+  seine Sitzungen auch, aber er nahm nichts mehr an, und im Protokoll stand dazu nichts. Für einen Fehler
+  dieser Art ist das seit Schritt 14 behoben (ein Client, der kam und ging, bevor der Dienst auf ihn
+  wartete); für jeden anderen galt es weiter.
+- **Entscheidung des Nutzers vom 2026-12-13.** Der Dienst **nimmt weiter an**, statt beim ersten solchen
+  Fehler zu enden: seine Sitzungen sollen einen einzelnen Fehler überleben. Erst nach fünf Fehlschlägen in
+  Folge endet er, und dann sichtbar.
+- **Was jetzt gilt.** Nach einem Fehlschlag schreibt der Dienst dessen Art ins Protokoll, wartet 200 ms,
+  legt einen neuen Zuhörer an und nimmt weiter an. Der alte Zuhörer schließt erst, wenn der neue steht: die
+  Pipe bleibt belegt, ein zweiter Dienst kann sie nicht nehmen. Lässt sich der neue nicht anlegen, zählt
+  auch das als Fehlschlag.
+- **In Folge** heißt: ohne eine Verbindung dazwischen, die der Dienst bedient. Jede bediente Verbindung
+  setzt die Zählung zurück.
+- **Nach dem fünften Fehlschlag in Folge** endet der Dienst wie nach `hub.shutdown`: die Prozessbäume
+  seiner Sitzungen enden, die Sitzungen stehen beim nächsten Start als `failed` mit dem Hinweis „Dienst
+  beendet" in der Liste und lassen sich fortsetzen, wenn die CLI das kann. `tirnanog serve` schreibt dazu
+  „Das Annehmen von Verbindungen ist 5-mal in Folge gescheitert, zuletzt mit …" auf die Fehlerausgabe,
+  nennt `logs\dienst.log` und endet mit **1**. Clients sehen das Ende ihrer Verbindung wie bei jedem Ende
+  des Dienstes; beim nächsten Befehl oder Verbinden startet er neu.
+- **Im Protokoll** steht je Fehlschlag eine Zeile mit der Art des Fehlers (Typ und Nummer, nie sein Text)
+  und der wievielte in Folge es ist – höchstens zehn solche Zeilen je Lauf, die zehnte sagt, dass weitere
+  nicht mehr dastehen. Das Ende des Dienstes steht dort immer.
+- **Was auch gilt.** Verlässt die Annahme ihre Schleife auf irgendeinem anderen Weg mit einem Fehler,
+  bleibt der Dienst nicht mehr stehen: er bricht ab, bevor er auf seinen Sekundentakt wartet.
+- **Was sich nicht ändert.** Das Protokoll auf der Leitung; der Fall aus Schritt 14 – er zählt nicht als
+  Fehlschlag, setzt die Zählung aber auch nicht zurück; der Datenkanal eines Terminals; die Reihenfolge
+  beim Annehmen – der nächste Zuhörer steht, bevor eine Verbindung bedient wird. Bedient wird sie auch
+  dann, wenn sich der nächste Zuhörer nicht anlegen ließ.
+- **Grenze.** Lässt sich kein Zuhörer anlegen und geht in der Zeit die letzte Verbindung, steht die Pipe
+  so lange leer; in der Zeit findet ein Client keinen Dienst.
+- **Nachweis.** `HubServiceTests` und `ServeCommandTests` (zusammen 80 Tests, neun davon neu, unter Windows
+  und Linux 0 rot); Gegenprobe mit 20 Veränderungen, alle 20 rot; Probe an der Native-AOT-Datei: je 400
+  Verbindungen, die sofort wieder gingen, in drei Läufen alle verbunden, danach `ls` und `serve --stop`
+  mit Exitcode 0.
+- **Nicht geprüft:** ein wirklicher Fehler des Betriebssystems beim Annehmen. Die Tests stellen ihn dort
+  nach, wo der Dienst den nächsten Zuhörer anlegt; an der Programmdatei lässt er sich nicht auslösen.

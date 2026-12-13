@@ -319,6 +319,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Scheiterte das Annehmen von Verbindungen an einem Fehler, den der Dienst nicht kannte, blieb er taub
+  stehen: der Prozess lief weiter, nahm aber nichts mehr an, und im Protokoll stand nichts. Jetzt schreibt
+  er die Art des Fehlers ins Protokoll, legt einen neuen Zuhörer an und nimmt weiter an; seine Sitzungen
+  überleben das. Erst nach fünf Fehlschlägen in Folge endet er, und `tirnanog serve` meldet das und endet
+  mit 1 (Vertrag 0002, zweiter Nachtrag vom 2026-12-13; Plan 0006, Schritt 22).
 - Hielt jemand die Pipe des Dienstes, ohne auf die Anmeldung zu antworten – ein Dienst, der hängt, oder ein
   fremdes Programm unter demselben Namen –, warteten jeder Befehl und die Oberfläche ohne Ende. Die Antwort
   auf `hub.hello` hat jetzt eine Frist. Läuft sie ab, melden Befehle und Oberfläche „Die Pipe … ist belegt,

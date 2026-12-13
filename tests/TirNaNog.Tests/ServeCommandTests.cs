@@ -47,6 +47,44 @@ public sealed class ServeCommandTests
     }
 
     [Fact]
+    public async Task Serve_ends_with_a_message_and_fails_when_the_service_stops_accepting()
+    {
+        var dataDir = Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
+        var host = CliRunner.HostWithoutService() with
+        {
+            DataDir = dataDir,
+            OpenHub = (options, version) =>
+            {
+                // Nach der ersten Verbindung lässt sich kein Zuhörer mehr anlegen.
+                var hub = OpenWithFakes(options, version);
+                hub.Server.NextListener = () => throw new IOException("nachgestellt: kein Zuhörer");
+                return hub;
+            },
+        };
+        try
+        {
+            var serving = CliRunner.RunAsync(host, "serve");
+            await using (await HubClient.ConnectAsync(host.PipeName, "test", HubFixture.Limit, null, Cancel))
+            {
+            }
+
+            var (code, output, error) = await serving.WaitAsync(HubFixture.Limit, Cancel);
+
+            code.ShouldBe(ExitCode.Failed);
+            error.ShouldStartWith($"serve: Das Annehmen von Verbindungen ist {HubServer.AcceptAttempts}-mal in Folge gescheitert");
+            error.ShouldContain("IOException");
+            error.ShouldContain(Path.Combine(dataDir, "logs", "dienst.log"));
+            error.ShouldNotContain("nachgestellt");
+            output.ShouldContain("Dienst beendet");
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(dataDir, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task A_second_serve_reports_the_running_service_and_exits_with_zero()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Die Pipe als Einzelinstanz-Sperre gibt es so nur unter Windows.");
