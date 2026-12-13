@@ -53,18 +53,16 @@ public sealed class SecretManager : IDisposable
     /// <summary>Speichert den Schlüssel einer Quelle der Art <c>compatible</c>; zurück kommt die Quelle, nie der Wert.</summary>
     public ModelSource SetKey(string sourceId, string? key)
     {
-        _sources.RequireKeyed(sourceId);
-        if (SecretRules.NormalizeKey(key, out var problem) is null)
-        {
-            throw InvalidKey(problem);
-        }
-
         var before = _store.Status();
         try
         {
-            // Der Schlüssel geht an die Quelle, die eben geprüft wurde – nicht an eine, die inzwischen unter
-            // ihrer Kennung entstanden ist (N29 d).
-            _sources.WhileKeyed(sourceId, _ => _store.SetKey(sourceId, key));
+            // Geprüft wird die Quelle einmal, unter der Sperre, und dort wird auch gespeichert: der Schlüssel
+            // geht an die geprüfte Quelle – nicht an eine, die inzwischen unter ihrer Kennung entstanden ist
+            // (N29 d).
+            _sources.WhileKeyed(sourceId, _ =>
+                SecretRules.NormalizeKey(key, out var problem) is null
+                    ? throw InvalidKey(problem)
+                    : _store.SetKey(sourceId, key));
         }
         catch (SecretStoreException e)
         {

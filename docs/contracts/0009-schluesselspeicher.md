@@ -579,7 +579,10 @@ Was jetzt gilt:
   Schlüssel. Ein Entfernen gibt die Kennung erst frei, wenn Schlüssel und Quelle weg sind – sonst löschte es
   am Ende die Zeile einer Quelle, die inzwischen unter derselben Kennung entstanden ist. Es prüft unter der
   Sperre noch einmal, dass es die gemeinte Quelle trifft, und antwortet sonst mit `-32011`. Ein Schlüssel
-  wird nur gespeichert, solange die Quelle sicher die geprüfte ist.
+  wird nur gespeichert, solange die Quelle sicher die geprüfte ist: `source.key.set` prüft sie einmal, unter
+  der Sperre, und speichert dort. Der Aufruf nennt die Quelle nur mit ihrer Kennung; wurde sie ersetzt,
+  **bevor** er eintrifft, gilt er der neuen. Das zu verhindern hieße, dass der Client mitschickt, welche
+  Adresse er gezeigt hat (wie bei `mcp.apply`); das ist nicht Teil dieses Nachtrags.
 - **N29 e – ein Aufruf, der an der Ablage scheitert, bekommt eine Antwort** (ergänzt am 2026-12-13). Bisher
   blieb jeder Fehler, der keiner des Protokolls ist, ohne Antwort, und der Aufrufer wartete, bis seine
   Verbindung endete. Jetzt antwortet der Dienst mit `-32603`; die Meldung und sein Protokoll nennen die

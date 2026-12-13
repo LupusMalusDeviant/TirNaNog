@@ -95,7 +95,8 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
    war schon zu sehen, bevor der alte Schlüssel gelöscht war; ein Entfernen konnte die Zeile einer Quelle
    löschen, die inzwischen unter derselben Kennung entstanden war; ein Fehler der Ablage blieb ohne Antwort
    an den Aufrufer (N29 d und e). Der vierte – ein Fehler der Ablage zwischen beiden Schritten kostet den
-   Schlüssel – ist Punkt 13.
+   Schlüssel – ist Punkt 13. *Zweite Runde:* `source.key.set` prüfte die Quelle noch einmal vor der Sperre;
+   jetzt nur noch darunter.
 5. [Claude-prüfbar] **Befund 12 – die Aufzeichnung der Signale schreibt ganze Hook-Daten** (mittel).
    `src/TirNaNog.Dienst/SessionManager.cs`, `src/TirNaNog/Commands/Signal.cs`. Bei eingeschalteter
    Aufzeichnung könnten Zugangsdaten aus Werkzeug-Ausgaben in `signale.jsonl` landen. Nur aufzeichnen,
