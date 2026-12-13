@@ -12,7 +12,8 @@ Nachtrag S1 (Tasten vor dem Enter, `BeforeSubmit`) abgenommen am 2026-12-11 · e
 nicht in die Rangfolge der Zustandsquellen · geändert durch Vertrag 0008 (abgenommen am 2026-12-11): eine
 CLI ohne Signale kommt über eine Beschreibung in den Hub statt über einen Adapter im Code; der Satz, der
 Adapter `generic` starte jedes Programm eines Profils, entfällt zugunsten dieser Beschreibungen; `Billing`
-bekommt `unknown`; die eingebauten Adapter nennen ihre Installationswege
+bekommt `unknown`; die eingebauten Adapter nennen ihre Installationswege · Nachtrag vom 2026-12-13 zu B5
+(die Aufzeichnung hält nur, was der Hub auswertet; `IHarnessAdapter.SignalFields`) zur Abnahme, unten
 
 ## Zweck
 
@@ -324,6 +325,9 @@ Sitzung mit Nutzlast nach `DataDir\sessions\<SessionId>\signale.jsonl`. Die Nutz
 Antworten enthalten; deshalb nur auf diesen ausdrücklichen Schalter hin, nie von selbst. Die Aufzeichnungen
 aus der Abnahme ersetzen danach die gebauten Testdaten.
 
+**Geändert durch den Nachtrag vom 2026-12-13 (unten, zur Abnahme):** die Aufzeichnung hält von der Nutzlast
+nur noch die Werte, die der Hub auswertet; von allem anderen Name und Art.
+
 ### B6 Entscheidungen des Nutzers
 
 Gewählt am 2026-12-09: **E1 a** (einmal in Codex vertrauen), **E2 a** (am Hintergrunddienst mithören),
@@ -491,3 +495,78 @@ Umgebung des Dienstes, lief ein Abo-Profil still über die API-Abrechnung.
 Nachweis: `AdaptersTests` (eine geerbte Variable erreicht keine Abo-Sitzung, bei Claude Code und Codex,
 und die Meldung nennt den Wert nicht) und `ProfileBindingTests` (geerbt, entfernt, von der Bindung neu
 gesetzt).
+
+## Nachtrag vom 2026-12-13 – die Aufzeichnung hält nur, was der Hub auswertet (zur Abnahme)
+
+Aus Plan 0006, Schritt 5 (Befund 12 des ersten Reviews). B5 schrieb mit `TIRNANOG_RECORD_SIGNALS=1` jedes
+Signal **mit seiner ganzen Nutzlast** nach `signale.jsonl`. Die Angaben eines Hooks tragen aber Eingaben
+und Ausgaben der Werkzeuge – Befehle, Dateiinhalte, Antworten –, und darin können Zugangsdaten stehen. Die
+Aufzeichnungen sind dafür gedacht, als Testdaten ins Repository zu gehen; dort hat so etwas nichts verloren,
+auch nicht nach einem Durchsehen von Hand.
+
+Was jetzt gilt:
+
+- **Ein Adapter nennt, was er liest.** `IHarnessAdapter.SignalFields` zählt die Felder der Nutzlast auf, die
+  der Adapter auswertet – in `Interpret`, beim Zuordnen eines Ereignisses zu einer Sitzung (`EventFeed`) und
+  beim Lesen des Verbrauchs aus der Statuszeile –, als Pfade mit Punkt:
+
+  | CLI | Felder |
+  |---|---|
+  | Claude Code | `session_id`, `tool_name`, `notification_type`, `message`, `error`, `rate_limits.five_hour.used_percentage`, `rate_limits.five_hour.resets_at`, `rate_limits.seven_day.used_percentage`, `rate_limits.seven_day.resets_at` |
+  | Codex | `session_id`, `tool_name`, `text` |
+  | AGY | `state`, `msg`, `kind`, `conversation_id`, `session_id`, `tool_confirmation_pending` |
+  | OpenCode | `type`, `data.sessionID`, `data.parentID`, `data.action`, `data.resources`, `data.form.sessionID`, `data.form.title`, `data.error.message` |
+  | jede andere (Beschreibung, `generic`) | keine |
+
+- **Nur diese Felder stehen mit ihrem Wert in der Aufzeichnung.** Ein Text höchstens 512 Zeichen lang
+  (danach `...`), Zahlen und Wahrheitswerte wie sie sind, von einer Liste nur ihr erster Text – mehr liest
+  kein Adapter. Das ist dasselbe, was der Hub als Zustand und Detail einer Sitzung ohnehin hält und zeigt.
+- **Von jedem anderen Feld stehen Name und Art:** `(text)`, `(zahl)`, `(wahr|falsch)`, `(objekt)`,
+  `(liste)`; `null` bleibt `null`. Ein Objekt wird nur dann mit seinen Feldnamen geschrieben, wenn unter ihm
+  ein ausgewertetes Feld liegt (bei OpenCode `data` und `data.form`), sonst als `(objekt)`. Die Namen
+  bleiben, damit eine Aufzeichnung weiter zeigt, was eine CLI wirklich schickt. Ein Feldname mit Punkt gilt
+  nie als Pfad.
+- Format, Schalter und Ort bleiben: je Zeile `at`, `way`, `event`, `payload`; nur auf
+  `TIRNANOG_RECORD_SIGNALS=1`; `DataDir\sessions\<SessionId>\signale.jsonl`. Eine Aufzeichnung liest sich
+  weiter als Testdatei, und der Adapter deutet sie wie die volle Nutzlast.
+- Der Befehl `signal` reicht dem Dienst weiter die ganze Nutzlast über die Pipe; der Dienst deutet sie und
+  hält sie nirgends fest.
+
+Was bleibt:
+
+- **Ein ausgewerteter Text kann selbst etwas nennen, das nicht in ein Repository gehört** – die Meldung
+  einer Rückfrage, ein Fehlertext, bei OpenCode der erste Eintrag von `resources` (ein Befehl oder Pfad).
+  Das Durchsehen vor dem Einchecken bleibt deshalb nötig; es betrifft jetzt wenige kurze Felder statt der
+  ganzen Nutzlast.
+- **Feldnamen der obersten Ebene stehen da.** Sie kommen aus dem Schema der CLI, nicht vom Nutzer. Schickte
+  eine CLI dort einmal Namen, die selbst Daten sind, stünden sie in der Aufzeichnung.
+- **Die Liste eines Adapters muss zu seinem Code passen.** Liest ein Adapter ein Feld, das er nicht nennt,
+  fehlt dessen Wert in jeder Aufzeichnung. Der Test unten merkt das nur für Felder, die in den Testdaten
+  vorkommen.
+- Die vorhandenen Testdaten unter `tests/…/Signale/` sind aus der Dokumentation gebaut und tragen volle
+  Nutzlasten mit erfundenem Inhalt; sie bleiben, wie sie sind.
+
+Nachweis:
+
+- `SignalRecordingTests` und `SignalWaysTests`. Am unveränderten Code rot: eine Nutzlast mit `prompt`,
+  `tool_input`, `tool_response` und einem erfundenen Wert darin – der Wert stand in `signale.jsonl`. Jetzt
+  steht `detail` mit seinem Wert da, die anderen als `(text)`, `(objekt)`, `(liste)`, `(zahl)`,
+  `(wahr|falsch)`. Dazu: ein Feld unter einem Objekt behält seinen Wert, seine Nachbarn nur den Namen; ein
+  Name mit Punkt gilt nicht als Pfad; von einer Liste steht nur der erste Text; ein langer Text wird gekürzt;
+  ein Objekt an der Stelle eines ausgewerteten Wertes wird nicht geschrieben; eine Nutzlast, die kein Objekt
+  ist, steht nur als ihre Art da.
+- Für alle acht Testdateien der vier CLIs: was von jeder Nutzlast übrig bleibt, deutet der Adapter genauso
+  wie die volle – derselbe Zustandswechsel, bei OpenCode dieselbe Zuordnung zur Sitzung. Und was von einer
+  Statuszeile übrig bleibt, nennt denselben Verbrauch.
+- Gegenprobe: sieben Schutzstellen einzeln zurückgenommen (ganze Nutzlast schreiben; `tool_name` bei Claude
+  Code nicht nennen; Namen mit Punkt als Pfad; die Felder der Statuszeile nicht nennen; nicht kürzen; die
+  ganze Liste; `data.sessionID` bei OpenCode nicht nennen) – jedes Mal scheitern 1 bis 2 der 35 Tests.
+- Native AOT: die Befehlszeile aus dem Arbeitsstand, mit `scripts\publish.ps1 -Out` in einen Scratch-Ordner
+  gebaut (signiert, „Valid"), als Dienst mit eigenem Datenordner, eigener Pipe und eingeschalteter
+  Aufzeichnung. Gestartet wurde nur das Profil `generic-shell` (eine PowerShell), keine CLI mit einem
+  Modell. In dieser Shell meldete `tirnanog signal --event PreToolUse` eine Nutzlast mit einem zur Laufzeit
+  erfundenen Wert in `prompt`, `tool_input` und `tool_response`. Die Aufzeichnung nennt jedes Feld mit
+  seiner Art und den Wert nirgends; das Protokoll des Dienstes auch nicht.
+- Nicht geprüft: eine Aufzeichnung aus einer wirklichen Sitzung einer der vier CLIs – die startet nur der
+  Nutzer (Plan 0002, Schritt 15). An der AOT-Fassung ist deshalb nur der Fall ohne ausgewertete Felder
+  belegt; dass ausgewertete Felder ihren Wert behalten, zeigen die Tests.

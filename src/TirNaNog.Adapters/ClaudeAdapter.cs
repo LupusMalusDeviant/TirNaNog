@@ -120,6 +120,14 @@ public sealed class ClaudeAdapter(IHost host) : CliAdapter("claude", "Claude Cod
             ? Launch(request, ["--resume", ended.HarnessSessionId!], ended.HarnessSessionId)
             : null;
 
+    /// <summary>Was <see cref="Interpret"/> und die Statuszeile (<see cref="Usage"/>) aus einer Nutzlast lesen.</summary>
+    public override IReadOnlyList<string> SignalFields { get; } =
+    [
+        "session_id", "tool_name", "notification_type", "message", "error",
+        "rate_limits.five_hour.used_percentage", "rate_limits.five_hour.resets_at",
+        "rate_limits.seven_day.used_percentage", "rate_limits.seven_day.resets_at",
+    ];
+
     public override StateChange? Interpret(Signal signal)
     {
         var payload = signal.Payload;

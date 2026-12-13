@@ -30,8 +30,9 @@ public sealed record HubOptions(string DataDir, string PipeName)
     public string HomeDir { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     /// <summary>
-    /// Jedes Signal mit Nutzlast in den Ordner der Sitzung schreiben. Die Nutzlast kann Eingaben und
-    /// Antworten enthalten; deshalb nur auf den ausdrücklichen Schalter hin.
+    /// Jedes Signal in den Ordner der Sitzung schreiben: von der Nutzlast die Werte, die der Adapter
+    /// auswertet, von allem anderen Name und Art (<see cref="SignalRecording"/>). Auch das kann eine Meldung
+    /// oder einen Befehl nennen; deshalb nur auf den ausdrücklichen Schalter hin.
     /// </summary>
     public bool RecordSignals { get; init; } = Environment.GetEnvironmentVariable(RecordVariable) == "1";
 

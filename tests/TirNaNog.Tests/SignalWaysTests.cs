@@ -205,7 +205,7 @@ public sealed class SignalWaysTests
     }
 
     [Fact]
-    public async Task Signals_are_recorded_with_their_payload_only_when_that_is_switched_on()
+    public async Task Signals_are_recorded_only_when_that_is_switched_on_and_only_with_what_the_hub_evaluates()
     {
         await using var hub = new HubFixture(
             signals: new SignalAdapter { Stream = () => new MarkerSignals() }, recordSignals: true);
@@ -221,7 +221,9 @@ public sealed class SignalWaysTests
         using var first = JsonDocument.Parse(lines[0]);
         first.RootElement.GetProperty("way").GetString().ShouldBe("hook");
         first.RootElement.GetProperty("event").GetString().ShouldBe("working");
-        first.RootElement.GetProperty("payload").GetProperty("prompt").GetString().ShouldBe("geheimer Auftrag");
+        first.RootElement.GetProperty("payload").GetProperty("detail").GetString().ShouldBe("Bash");
+        first.RootElement.GetProperty("payload").GetProperty("prompt").GetString().ShouldBe(SignalRecording.TextKind);
+        lines[0].ShouldNotContain("geheimer Auftrag");
         first.RootElement.GetProperty("at").GetDateTimeOffset().ShouldBe(hub.Time.GetUtcNow());
         using var second = JsonDocument.Parse(lines[1]);
         second.RootElement.GetProperty("way").GetString().ShouldBe("stream");

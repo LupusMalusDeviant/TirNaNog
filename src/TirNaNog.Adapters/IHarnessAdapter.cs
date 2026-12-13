@@ -29,6 +29,13 @@ public interface IHarnessAdapter
     /// <summary>Signal der CLI zu Zustandswechsel; null, wenn das Signal nichts ändert.</summary>
     StateChange? Interpret(Signal signal);
 
+    /// <summary>
+    /// Die Felder der Nutzlast eines Signals, die der Adapter auswertet – in <see cref="Interpret"/>, beim
+    /// Zuordnen eines Ereignisses zu einer Sitzung und beim Lesen des Verbrauchs –, als Pfade mit Punkt
+    /// (<c>data.form.title</c>). Nur ihre Werte stehen in einer Aufzeichnung (Vertrag 0003, B5).
+    /// </summary>
+    IReadOnlyList<string> SignalFields { get; }
+
     /// <summary>Rückfall: Deutung der Terminal-Ausgabe; null, wenn der Adapter keine hat.</summary>
     IOutputHeuristic? Heuristic { get; }
 

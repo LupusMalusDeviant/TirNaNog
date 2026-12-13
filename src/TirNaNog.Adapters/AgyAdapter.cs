@@ -103,6 +103,10 @@ public sealed class AgyAdapter(IHost host) : CliAdapter("agy", "AGY", "agy", hos
             ? Launch(request, ["--conversation", ended.HarnessSessionId!], ended.HarnessSessionId)
             : null;
 
+    /// <summary>Was <see cref="Interpret"/> aus einer Nutzlast liest.</summary>
+    public override IReadOnlyList<string> SignalFields { get; } =
+        ["state", "msg", "kind", "conversation_id", "session_id", "tool_confirmation_pending"];
+
     public override StateChange? Interpret(Signal signal) => signal.Event switch
     {
         StatusEvent => Status(signal.Payload),

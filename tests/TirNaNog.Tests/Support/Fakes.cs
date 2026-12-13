@@ -325,6 +325,9 @@ public sealed class SignalAdapter : IHarnessAdapter
         ? null
         : BuildLaunch(request) with { Arguments = ["--resume", ended.HarnessSessionId] };
 
+    /// <summary>Was <see cref="Interpret"/> aus einer Nutzlast liest.</summary>
+    public IReadOnlyList<string> SignalFields { get; set; } = ["detail", "session"];
+
     public StateChange? Interpret(Signal signal)
     {
         SessionState? state = signal.Event switch

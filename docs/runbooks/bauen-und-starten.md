@@ -61,10 +61,13 @@ Sitzungen („(2) Tír na nÓg"), und das Symbol in der Taskleiste blinkt, bis d
 $env:TIRNANOG_RECORD_SIGNALS = "1"; dist\tirnanog.exe serve
 ```
 
-Der Dienst schreibt dann jedes Signal jeder Sitzung **mit seiner Nutzlast** nach
-`%LOCALAPPDATA%\TirNaNog\sessions\<Sitzung>\signale.jsonl`. Die Nutzlast kann Eingaben und Antworten
-enthalten; deshalb nur für die Abnahme einschalten und die Dateien vor dem Weitergeben ansehen. Ohne die
-Variable wird keine Nutzlast irgendwohin geschrieben. „Aus der Liste entfernen" löscht den Ordner der
+Der Dienst schreibt dann jedes Signal jeder Sitzung nach
+`%LOCALAPPDATA%\TirNaNog\sessions\<Sitzung>\signale.jsonl`. Von der Nutzlast stehen nur die Werte da, die der
+Hub auswertet (etwa der Name eines Werkzeugs oder die Meldung einer Rückfrage); von jedem anderen Feld der
+Name und die Art, zum Beispiel `"prompt":"(text)"`. Eingaben und Ausgaben der Werkzeuge stehen also nicht
+darin. Eine Meldung oder ein Befehl kann trotzdem etwas nennen, das nicht weitergegeben werden soll; deshalb
+nur für die Abnahme einschalten und die Dateien vor dem Weitergeben ansehen. Ohne die Variable wird nichts
+aus einer Nutzlast irgendwohin geschrieben. „Aus der Liste entfernen" löscht den Ordner der
 Sitzung mit.
 
 ## Projekte und Worktrees (Stufe C)

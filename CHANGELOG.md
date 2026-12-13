@@ -277,6 +277,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Geändert
 
+- Die Aufzeichnung der Signale (`TIRNANOG_RECORD_SIGNALS=1`) hält von der Nutzlast nur noch die Werte, die
+  der Hub auswertet; von jedem anderen Feld stehen Name und Art, etwa `"prompt":"(text)"`. Bisher stand die
+  ganze Nutzlast in `signale.jsonl`, auch Eingaben und Ausgaben der Werkzeuge. Jeder Adapter nennt dafür
+  die Felder, die er liest (Befund 12 des Reviews; Plan 0006, Schritt 5; Vertrag 0003, Nachtrag vom
+  2026-12-13 zu B5).
 - OpenCode ist kein Abo mehr: ohne Quelle läuft es über seine „eigene Anmeldung" statt über „dein Abo",
   denn an OpenCode bindet man selbst Anbieter an, mit Abo oder mit Schlüssel. „Abo" heißen nur noch Claude
   Code, Codex und AGY. Das eingebaute Profil heißt „OpenCode (eigene Anmeldung)"; seine Kennung bleibt

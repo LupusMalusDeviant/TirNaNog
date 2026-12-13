@@ -112,6 +112,13 @@ public sealed class OpenCodeAdapter(IHost host) : CliAdapter("opencode", "OpenCo
     public override LaunchSpec? BuildResume(Session ended, LaunchRequest request) =>
         IsSessionId(ended.HarnessSessionId) ? Launch(request, ended.HarnessSessionId!) : null;
 
+    /// <summary>Was <see cref="Interpret"/> und der Ereignisstrom (<see cref="Feed"/>) aus einer Nutzlast lesen.</summary>
+    public override IReadOnlyList<string> SignalFields { get; } =
+    [
+        "type", "data.sessionID", "data.parentID", "data.action", "data.resources",
+        "data.form.sessionID", "data.form.title", "data.error.message",
+    ];
+
     public override StateChange? Interpret(Signal signal)
     {
         var data = Payload.Object(signal.Payload, "data");

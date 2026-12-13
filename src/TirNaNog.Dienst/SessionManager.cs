@@ -1366,8 +1366,17 @@ public sealed class SessionManager : IAsyncDisposable
             writer.WriteString("event", signal.Event);
             if (signal.Payload is { } payload)
             {
+                // Nur was der Adapter auswertet, mit seinem Wert; von allem anderen Name und Art.
                 writer.WritePropertyName("payload");
-                payload.WriteTo(writer);
+                try
+                {
+                    SignalRecording.Write(writer, payload, live.Adapter.SignalFields);
+                }
+                catch (ArgumentException)
+                {
+                    // Ein Name oder Text, der sich nicht schreiben lässt: dann fehlt diese Zeile.
+                    return;
+                }
             }
 
             writer.WriteEndObject();

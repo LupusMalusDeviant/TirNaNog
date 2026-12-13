@@ -179,6 +179,8 @@ public partial class CliAdapter : IHarnessAdapter
 
     public virtual StateChange? Interpret(Signal signal) => null;
 
+    public virtual IReadOnlyList<string> SignalFields => [];
+
     public virtual IStreamSignals? CreateStreamSignals() => null;
 
     public virtual EventFeed? Feed => null;

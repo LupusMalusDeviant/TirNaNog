@@ -97,10 +97,16 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
    an den Aufrufer (N29 d und e). Der vierte – ein Fehler der Ablage zwischen beiden Schritten kostet den
    Schlüssel – ist Punkt 13. *Zweite Runde:* `source.key.set` prüfte die Quelle noch einmal vor der Sperre;
    jetzt nur noch darunter.
-5. [Claude-prüfbar] **Befund 12 – die Aufzeichnung der Signale schreibt ganze Hook-Daten** (mittel).
+5. [erledigt] [Claude-prüfbar] **Befund 12 – die Aufzeichnung der Signale schreibt ganze Hook-Daten** (mittel).
    `src/TirNaNog.Dienst/SessionManager.cs`, `src/TirNaNog/Commands/Signal.cs`. Bei eingeschalteter
    Aufzeichnung könnten Zugangsdaten aus Werkzeug-Ausgaben in `signale.jsonl` landen. Nur aufzeichnen,
    was der Hub auswertet.
+   *Ergebnis (2026-12-13):* der Befund stimmt, und ein vorhandener Test hielt es sogar fest: mit dem Schalter
+   stand die ganze Nutzlast in der Datei, auch `prompt`, `tool_input` und `tool_response`. Jetzt nennt jeder
+   Adapter die Felder, die er liest (`IHarnessAdapter.SignalFields`); nur sie stehen mit ihrem Wert da, von
+   allen anderen Name und Art. Die Aufzeichnung liest sich weiter als Testdatei. Der Befehl `signal` ist
+   unverändert: er reicht die Nutzlast an den Dienst, der sie deutet und nirgends festhält. Regeln, Tests,
+   Gegenprobe und Probe stehen im Nachtrag vom 2026-12-13 in Vertrag 0003.
 6. [Claude-prüfbar] **Befund 14 – der End-to-End-Test unter Windows öffnet den Hub mit dem wirklichen
    Home-Ordner** (mittel). `tests/TirNaNog.Tests/EndToEndTests.cs`, `src/TirNaNog.Dienst/UsageManager.cs`.
    Läuft der Zeitgeber für den Verbrauch, könnte er wirkliche Dateien der CLIs lesen. Home, Variablen und
@@ -193,6 +199,12 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     zwei Zeilen nacheinander. Der Reviewer schlägt einen gemeinsamen Zug der Ablage über beide Module vor.
     Vertrag 0009, N29 hält bisher fest, dass es den nicht gibt und die Reihenfolge den Abbruch ungefährlich
     macht („Was bleibt"). Ob der gemeinsame Zug gebaut wird, entscheidet der Nutzer.
+
+15. [Claude-prüfbar] **`source.key.set` und `source.key.clear` fragen den Stand des Speichers, bevor sie die
+    Quelle prüfen** (niedrig, aus der dritten Runde des Reviews vom 2026-12-13).
+    `src/TirNaNog.Dienst/SecretManager.cs`. Ist die Ablage des Speichers beschädigt (etwa die Tabelle
+    `secret_vault` fehlt), antwortet der Aufruf für eine unbekannte oder nicht passende Quelle mit `-32603`
+    statt mit `-32011`. Behebung: den Stand erst unter der Sperre lesen, nach der Prüfung der Quelle.
 
 ### Aus dem Prüflauf vom 2026-12-13
 

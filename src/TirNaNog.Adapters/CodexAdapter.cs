@@ -176,6 +176,9 @@ public sealed class CodexAdapter(IHost host) : CliAdapter("codex", "Codex", "cod
         };
     }
 
+    /// <summary>Was <see cref="Interpret"/> aus einer Nutzlast liest.</summary>
+    public override IReadOnlyList<string> SignalFields { get; } = ["session_id", "tool_name", "text"];
+
     public override StateChange? Interpret(Signal signal)
     {
         var payload = signal.Payload;

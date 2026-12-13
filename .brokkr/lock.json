@@ -198,6 +198,7 @@
     "tests/TirNaNog.Tests/ServeCommandTests.cs": "sha256:b2e325bf29e60046aa6f49c77c479486cc3a49d2e48a38876c8e3ab6a1da601f",
     "tests/TirNaNog.Tests/SessionTrackerTests.cs": "sha256:57ea0ec8e928cbd972676a014ea8d73f92b72ada6ba6c0ded0052cb7a1935bba",
     "tests/TirNaNog.Tests/SignalCommandTests.cs": "sha256:434aea447f88778a4d9ce065e04a4290723cad23b49f0387ec7d67b95cb539ee",
+    "tests/TirNaNog.Tests/SignalRecordingTests.cs": "sha256:a135e91f946accd4932e76fbbd2a67b272da968ebba1687184afebe6e7610c3e",
     "tests/TirNaNog.Tests/SignalWaysTests.cs": "sha256:c3067375bd9520cab080d5c8945c766e7bfd479921ca0fd80be454a4e790fa33",
     "tests/TirNaNog.Tests/SkillRulesTests.cs": "sha256:a0cdd0f7a4cad5cc5ad09a788b8c7c9bc961829aa35459c7e6bc02fea96afe53",
     "tests/TirNaNog.Tests/SkillSyncTests.cs": "sha256:8a9c98a5d4833a7d40bda10e72bf8b8aaff48deec7dfc67a0678a53f5a3cf138",
@@ -699,6 +700,11 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "SourceRemoval"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "SignalRecording"
     }
   ],
   "resolvedCatalog": [
