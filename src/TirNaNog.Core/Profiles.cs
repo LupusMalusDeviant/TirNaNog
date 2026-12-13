@@ -256,6 +256,28 @@ public static class ProfileRules
     }
 
     /// <summary>
+    /// Die Umgebung eines Profils, wie der Dienst sie herausgibt (Vertrag 0004, N47): der Wert einer Variable,
+    /// deren Name nach Zugangsdaten aussieht (<see cref="IsSecretName"/>), ist durch <see cref="Redacted"/>
+    /// ersetzt. Der Name bleibt stehen, damit der Nutzer sieht, was er entfernen muss; ein Eintrag ohne Wert
+    /// („entfernen“) bleibt, wie er ist. Ohne solche Variable kommt dieselbe Umgebung zurück.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string?> RedactEnvironment(IReadOnlyDictionary<string, string?> environment)
+    {
+        if (!environment.Any(variable => variable.Value is not null && IsSecretName(variable.Key)))
+        {
+            return environment;
+        }
+
+        var shown = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, value) in environment)
+        {
+            shown[name] = value is not null && IsSecretName(name) ? Redacted : value;
+        }
+
+        return shown;
+    }
+
+    /// <summary>
     /// Prüft die Umgebung eines Profils (Regel 23): keine Zugangsdaten, keine Variable des Hubs, keine, die
     /// eine CLI auf einen anderen Anbieter oder Endpunkt umstellt. Entfernen (null) ist bei den ersten und
     /// den letzten erlaubt. Liefert den Grund für die erste Variable, die nicht geht, sonst null.

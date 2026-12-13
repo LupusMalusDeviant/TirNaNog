@@ -303,14 +303,22 @@ public sealed class ProfileManager
     public static string BrokenArguments(string problem) =>
         $"Dieses Profil startet nicht, bis seine Argumente geändert sind: {problem}";
 
+    /// <summary>Der Grund, wenn die gespeicherte Umgebung eines Profils die Regeln nicht erfüllt (Vertrag 0004, N47).</summary>
+    public static string BrokenEnvironment(string problem) =>
+        $"Dieses Profil startet nicht, bis seine Umgebung geändert ist: {problem}";
+
     /// <summary>
-    /// Ein Profil, wie es den Dienst verlässt (Vertrag 0004, N46): der Wert hinter einem Schalter für
-    /// Zugangsdaten in seinen Argumenten ist geschwärzt. In der Ablage und im Speicher bleibt es, wie es ist.
+    /// Ein Profil, wie es den Dienst verlässt (Vertrag 0004, N46 und N47): der Wert hinter einem Schalter für
+    /// Zugangsdaten in seinen Argumenten und der Wert einer Variable für Zugangsdaten in seiner Umgebung sind
+    /// geschwärzt. In der Ablage und im Speicher bleibt es, wie es ist.
     /// </summary>
     private static Profile Shown(Profile profile)
     {
-        var shown = ProfileRules.Redact(profile.Arguments);
-        return ReferenceEquals(shown, profile.Arguments) ? profile : profile with { Arguments = shown };
+        var arguments = ProfileRules.Redact(profile.Arguments);
+        var environment = ProfileRules.RedactEnvironment(profile.Environment);
+        return ReferenceEquals(arguments, profile.Arguments) && ReferenceEquals(environment, profile.Environment)
+            ? profile
+            : profile with { Arguments = arguments, Environment = environment };
     }
 
     private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
@@ -451,6 +459,12 @@ public sealed class ProfileManager
         if (ProfileRules.ArgumentProblem(stored.Arguments) is { } broken)
         {
             return stored with { Startable = false, Reason = BrokenArguments(broken) };
+        }
+
+        // N47: dasselbe für die Umgebung (Regel 23). Die Meldung nennt den Namen der Variable, nie ihren Wert.
+        if (ProfileRules.EnvironmentProblem(stored.Environment) is { } unfit)
+        {
+            return stored with { Startable = false, Reason = BrokenEnvironment(unfit) };
         }
 
         var (adapter, info) = harnesses.FirstOrDefault(h => h.Adapter.Id == stored.HarnessId);

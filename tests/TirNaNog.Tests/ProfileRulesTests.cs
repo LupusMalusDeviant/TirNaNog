@@ -145,6 +145,45 @@ public sealed class ProfileRulesTests
     }
 
     [Fact]
+    public void An_environment_without_a_credential_variable_comes_back_as_it_is()
+    {
+        IReadOnlyDictionary<string, string?> environment = new Dictionary<string, string?>
+        {
+            ["EDITOR"] = "code",
+            ["ANTHROPIC_BASE_URL"] = "http://127.0.0.1:9",
+            ["OPENAI_API_KEY"] = null,
+        };
+
+        ProfileRules.RedactEnvironment(environment).ShouldBeSameAs(environment);
+        ProfileRules.RedactEnvironment(ProfileRules.NoEnvironment).ShouldBeSameAs(ProfileRules.NoEnvironment);
+    }
+
+    [Fact]
+    public void The_value_of_a_credential_variable_is_blacked_out_and_nothing_else()
+    {
+        var shown = ProfileRules.RedactEnvironment(new Dictionary<string, string?>
+        {
+            ["EDITOR"] = "code",
+            ["MAMMUT_API_KEY"] = "wert-im-klartext",
+            ["hf_token"] = "wert-im-klartext",
+            ["OPENAI_API_KEY"] = null,
+            ["DIENST_PASSWORD"] = string.Empty,
+        });
+
+        shown.OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => (v.Key, v.Value)).ShouldBe(
+        [
+            ("DIENST_PASSWORD", ProfileRules.Redacted),
+            ("EDITOR", "code"),
+            ("MAMMUT_API_KEY", ProfileRules.Redacted),
+            ("OPENAI_API_KEY", null),
+            ("hf_token", ProfileRules.Redacted),
+        ]);
+
+        // Namen von Variablen unterscheiden unter Windows keine Großschreibung; so bleibt die Umgebung.
+        shown["Mammut_Api_Key"].ShouldBe(ProfileRules.Redacted);
+    }
+
+    [Fact]
     public void A_switch_that_only_sounds_like_credentials_is_fine()
     {
         ProfileRules.ArgumentProblem(["--max-tokens", "4000", "--key-bindings", "vim"]).ShouldBeNull();

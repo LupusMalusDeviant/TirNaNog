@@ -8,8 +8,8 @@ jeweils a) · F3 bleibt bis zur Abnahme in Schritt 20 offen · geändert durch V
 2026-12-11): eine vierte Art von Quelle (`compatible`) darf im Netz liegen und einen Schlüssel brauchen,
 von dem der Hub nur den Namen der Variable kennt; dafür gelten dort die Regeln 19 bis 25 statt der Regeln
 12, 13 und 20 hier, und die Regeln 19 und 21 hier sind ergänzt; die offenen Punkte 2 und 4 sind beantwortet
-· Nachtrag N45 vom 2026-12-12 und Nachtrag N46 vom 2026-12-13 (ein schon gespeichertes Profil, das die
-Regeln für Argumente nicht erfüllt) zur Abnahme, unten
+· Nachtrag N45 vom 2026-12-12 und Nachträge N46 und N47 vom 2026-12-13 (ein schon gespeichertes Profil, das
+die Regeln für Argumente oder für die Umgebung nicht erfüllt) zur Abnahme, unten
 
 Deckt Stufe C des Plans 0002 (Schritte 16 bis 20). Entscheidung dahinter: ADR 0004 (Profile aus CLI mal
 Modell-Quelle). Der Nutzer hat den Vertrag am 2026-12-09 abgenommen, mit den Änderungen an den Verträgen
@@ -539,7 +539,8 @@ Was bleibt:
   ersten 40 Zeichen eines solchen Arguments.
 - **Die Umgebung eines Profils wird nicht geschwärzt.** Regel 23 gilt seit dem ersten Bau; ein Profil mit
   Zugangsdaten in der Umgebung kann nur durch eine von Hand geänderte Ablage entstehen. Es startet dann
-  weiter – die Umgebung wird bei der Auswertung nicht noch einmal geprüft.
+  weiter – die Umgebung wird bei der Auswertung nicht noch einmal geprüft. *Seit N47 (unten) gilt das
+  nicht mehr.*
 - `secure_delete` gilt für die Tabelle der Profile. Was vor diesem Nachtrag gelöscht wurde, kann noch in
   freien Seiten der Datei stehen, bis SQLite sie neu beschreibt.
 - Die Oberfläche zeigt den Grund und die geschwärzten Argumente wie jedes andere Profil; ein eigener Hinweis
@@ -570,6 +571,53 @@ Nachweis:
   `ls --all` zeigt keine Sitzung. Umbenennen ohne Argumente: `-32010`. Mit sauberen Argumenten: startbar.
   Das zweite Profil gelöscht. Danach steht der Wert in keiner der zwei Dateien des Datenordners. In keiner
   Antwort, Mitteilung oder Ausgabe stand der Wert. Es wurde keine Sitzung gestartet.
+
+## Nachtrag vom 2026-12-13 – ein gespeichertes Profil, das die Regeln für die Umgebung nicht erfüllt (N47, zur Abnahme)
+
+Aus Plan 0006, Schritt 16. N46 misst die Argumente eines gespeicherten Profils bei jeder Auswertung an
+Regel 22; für die Umgebung (Regel 23) geschah das nur beim Anlegen und Ändern. Regel 23 gilt seit dem ersten
+Bau, erreichbar war der Fall also nur über eine von Hand geänderte Ablage. Ein solches Profil startete, und
+`profile.list` gab den Wert jeder Variable an jeden Client zurück.
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N47 a | Regel 20, Regel 23 | **Ein gespeichertes Profil wird bei jeder Auswertung an Regel 23 gemessen**, nicht nur beim Anlegen und Ändern. Erfüllt seine Umgebung sie nicht, ist es nicht startbar; der Grund lautet „Dieses Profil startet nicht, bis seine Umgebung geändert ist:" und dann die Meldung der Regel. Er steht hinter dem Grund aus N46 a und vor allen anderen. Das gilt für jede Regel zur Umgebung – Zugangsdaten, eine Variable des Hubs, eine Variable, die die CLI auf einen anderen Anbieter oder Endpunkt umstellt, ein ungültiger Name, ein zu langer Wert. `session.create` antwortet mit `-32003` und diesem Grund; gestartet wird nichts. |
+| N47 b | Datentyp `Profile` | **Der Wert einer Variable, deren Name nach Zugangsdaten aussieht, verlässt den Dienst nicht.** In jeder Antwort und Mitteilung steht an seiner Stelle `***`. Der Name bleibt stehen, damit der Nutzer sieht, was er entfernen muss; ein Eintrag ohne Wert („entfernen") und alle anderen Variablen bleiben, wie sie sind. |
+| N47 c | Regel 23 | **Der Hub ändert das Profil nicht von selbst** (wie N46 c): `profile.update` ohne `environment` prüft die gespeicherte Umgebung mit und wird abgewiesen; mit der geschwärzten Umgebung zurückgeschickt ebenso (der Name steht noch darin). Erst mit einer Umgebung ohne die Variable ist das Profil wieder startbar. |
+
+Was bleibt:
+
+- **Geschwärzt wird nach dem Namen der Variable** (Regel 23: eine Schlüsselvariable des Abo-Schutzes, oder
+  ein Name, der auf `KEY`, `TOKEN`, `SECRET`, `PASSWORD` oder `PASSWD` endet). Der Wert einer Variable mit
+  anderem Namen bleibt sichtbar, auch wenn er Zugangsdaten enthält – etwa eine Adresse mit Nutzer und
+  Passwort hinter `…_BASE_URL`; das Profil startet trotzdem nicht. Die Meldung zu einem ungültigen Namen
+  nennt dessen erste 40 Zeichen.
+- **Der Wert liegt weiter im Klartext in der Ablage, bis der Nutzer das Profil ändert oder löscht** (wie
+  N46).
+- **Vor N47 fiel beim Start schon weg, was der Abo-Schutz kennt** (am Code gelesen, nicht am Lauf
+  gezeigt): die Schlüsselvariablen der CLIs nimmt der Adapter nach der Umgebung des Profils wieder heraus
+  (Regel 21). Für alles andere – einen Schlüssel unter einem anderen Namen, eine Variable, die den
+  Endpunkt umstellt – gab es keine solche Sperre; am Lauf gezeigt ist, dass die Sitzung startete.
+- Die Oberfläche zeigt den Grund und die geschwärzte Umgebung wie bei jedem anderen Profil; am Fenster ist
+  das nicht geprüft.
+
+Nachweis:
+
+- `StoredProfileTests`, über die echte Pipe mit einer Ablage, in der das Profil schon liegt. Am Stand davor
+  11 von 26 rot: das Profil startete, und der erfundene Wert stand in Antwort und Mitteilung. Jetzt, für
+  vier Namen von Variablen: nicht startbar, Grund und Fehler nennen den Namen und nie den Wert, kein
+  Pseudo-Terminal startet, und keine Mitteilung nennt den Wert – auch nicht, wenn eine Quelle sich meldet,
+  die das Profil nennt. Dazu: nur der Wert der einen Variable ist geschwärzt; eine Änderung ohne saubere
+  Umgebung wird abgewiesen, eine mit ihr macht das Profil startbar, und der Wert steht danach in keiner
+  Datei des Datenordners; vier andere Regelverstöße sperren den Start ebenso, ihr Wert bleibt sichtbar; ein
+  Profil, dessen Umgebung die Regeln erfüllt, bleibt unberührt und reicht sie in den Start.
+- `ProfileRulesTests`: das Schwärzen selbst – ohne solche Variable dieselbe Umgebung, sonst nur deren Wert,
+  ein Eintrag ohne Wert bleibt, Namen ohne Rücksicht auf Großschreibung.
+- Gegenprobe: neun Veränderungen (keine Prüfung bei der Auswertung; ungeschwärzt; startbar trotz Grund; der
+  Grund nennt die Umgebung nicht; geschwärzt nur zusammen mit den Argumenten; jede Variable geschwärzt;
+  auch der Eintrag ohne Wert; Großschreibung unterschieden; immer eine neue Umgebung) – jedes Mal scheitern
+  1 bis 9 der 135 Tests.
+- Nicht an der Native-AOT-Datei geprüft.
 
 ## Befund zur Bindung je CLI – abgenommen am 2026-12-09
 

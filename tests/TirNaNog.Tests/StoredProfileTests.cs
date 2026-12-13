@@ -234,4 +234,146 @@ public sealed class StoredProfileTests
         listed.Arguments.ShouldBe(["--verbose", "--max-tokens", "4000"]);
         hub.Ptys.Last.Start.Arguments.ShouldContain("4000");
     }
+
+    /// <summary>Ein Profil in der Ablage mit dieser Umgebung, ohne Prüfung.</summary>
+    private static Profile OldWith(params (string Name, string? Value)[] variables) =>
+        Old("alt", "claude") with { Environment = variables.ToDictionary(v => v.Name, v => v.Value, StringComparer.OrdinalIgnoreCase) };
+
+    [Theory]
+    [InlineData("MAMMUT_API_KEY")]
+    [InlineData("HF_TOKEN")]
+    [InlineData("dienst_password")]
+    [InlineData("ANTHROPIC_API_KEY")]
+    public async Task A_stored_profile_with_a_credential_variable_stays_but_neither_starts_nor_shows_its_value(string name)
+    {
+        var hidden = Hidden();
+        var dataDir = Seed(OldWith((name, hidden)));
+        await using var hub = new HubFixture(dataDir);
+        var client = await hub.ConnectAsync();
+
+        var listed = await OnlyAsync(client, "alt");
+        var start = await Should.ThrowAsync<RpcException>(() => hub.CreateAsync(client, "alt"));
+        await client.ListProfilesAsync(Cancel);
+
+        listed.Startable.ShouldBeFalse();
+        listed.Reason.ShouldNotBeNull().ShouldContain(name);
+        listed.Reason.ShouldNotContain(hidden);
+        listed.Environment[name].ShouldBe(ProfileRules.Redacted);
+        start.Code.ShouldBe(ErrorCodes.ProfileNotStartable);
+        start.Message.ShouldContain(name);
+        start.Message.ShouldNotContain(hidden);
+        hub.Ptys.Started.ShouldBeEmpty();
+        (await ToldAsync(hub, client)).ShouldNotContain(hidden);
+    }
+
+    [Fact]
+    public async Task Only_the_value_of_a_credential_variable_is_blacked_out_and_the_other_variables_stay()
+    {
+        var hidden = Hidden();
+        var dataDir = Seed(OldWith(("EDITOR", "code"), ("MAMMUT_TOKEN", hidden), ("HTTP_PROXY", null), ("OPENAI_API_KEY", null)));
+        await using var hub = new HubFixture(dataDir);
+        var client = await hub.ConnectAsync();
+
+        var listed = await OnlyAsync(client, "alt");
+
+        listed.Environment.OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => (v.Key, v.Value)).ShouldBe(
+            [("EDITOR", "code"), ("HTTP_PROXY", null), ("MAMMUT_TOKEN", ProfileRules.Redacted), ("OPENAI_API_KEY", null)]);
+    }
+
+    [Fact]
+    public async Task A_change_that_leaves_the_environment_is_refused_and_one_that_cleans_it_makes_the_profile_start()
+    {
+        var hidden = Hidden();
+        var dataDir = Seed(OldWith(("MAMMUT_TOKEN", hidden)));
+        await using (var hub = new HubFixture(dataDir))
+        {
+            var client = await hub.ConnectAsync();
+
+            var renamed = await Should.ThrowAsync<RpcException>(
+                () => client.UpdateProfileAsync(new ProfileUpdateParams("alt", Name: "Neu"), Cancel));
+            var shown = await OnlyAsync(client, "alt");
+            var echoed = await Should.ThrowAsync<RpcException>(
+                () => client.UpdateProfileAsync(new ProfileUpdateParams("alt", Environment: shown.Environment), Cancel));
+            var cleaned = await client.UpdateProfileAsync(
+                new ProfileUpdateParams("alt", Environment: new Dictionary<string, string?> { ["EDITOR"] = "code" }), Cancel);
+            var session = await hub.CreateAsync(client, "alt");
+
+            renamed.Code.ShouldBe(ErrorCodes.ProfileInvalid);
+            renamed.Message.ShouldContain("MAMMUT_TOKEN");
+            renamed.Message.ShouldNotContain(hidden);
+            echoed.Code.ShouldBe(ErrorCodes.ProfileInvalid);
+            cleaned.Startable.ShouldBeTrue();
+            cleaned.Environment.ShouldHaveSingleItem().Value.ShouldBe("code");
+            session.ProfileId.ShouldBe("alt");
+            hub.Ptys.Last.Start.Environment["EDITOR"].ShouldBe("code");
+            hub.Ptys.Last.Start.Environment.Keys.ShouldNotContain("MAMMUT_TOKEN");
+            (await ToldAsync(hub, client)).ShouldNotContain(hidden);
+        }
+
+        // Nach der Änderung steht der Wert auch nicht mehr in der Ablage.
+        OnDisk(dataDir).ShouldNotContain(hidden);
+    }
+
+    [Theory]
+    [InlineData("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")]
+    [InlineData("CLAUDE_CODE_USE_BEDROCK", "1")]
+    [InlineData("TIRNANOG_PIPE", "andere")]
+    [InlineData("1FALSCH", "x")]
+    public async Task A_stored_profile_that_breaks_another_rule_for_the_environment_does_not_start_either(string name, string value)
+    {
+        var dataDir = Seed(OldWith((name, value)));
+        await using var hub = new HubFixture(dataDir);
+        var client = await hub.ConnectAsync();
+
+        var listed = await OnlyAsync(client, "alt");
+        var start = await Should.ThrowAsync<RpcException>(() => hub.CreateAsync(client, "alt"));
+
+        listed.Startable.ShouldBeFalse();
+        listed.Reason.ShouldNotBeNull().ShouldContain(name);
+        listed.Reason.ShouldContain("Umgebung");
+
+        // Kein Name für Zugangsdaten: der Wert bleibt sichtbar, damit der Nutzer sieht, was er ändern muss.
+        listed.Environment[name].ShouldBe(value);
+        start.Code.ShouldBe(ErrorCodes.ProfileNotStartable);
+        hub.Ptys.Started.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task What_a_source_tells_about_a_profile_with_a_credential_variable_does_not_show_the_value()
+    {
+        var hidden = Hidden();
+        var stored = OldWith(("MAMMUT_TOKEN", hidden)) with { SourceId = "ollama", Model = "qwen3-coder:30b", Billing = Billing.Local };
+        var dataDir = Seed(stored);
+        await using var hub = new HubFixture(dataDir);
+        var client = await hub.ConnectAsync();
+
+        // Die Quelle kommt dazu und antwortet: beides meldet der Dienst für jedes Profil, das sie nennt.
+        await client.AddSourceAsync(new SourceAddParams("ollama", "Ollama", "http://127.0.0.1:11434"), Cancel);
+        hub.Probe.Ollama("http://127.0.0.1:11434");
+        await client.RefreshSourcesAsync(null, Cancel);
+        var listed = await OnlyAsync(client, "alt");
+
+        listed.Startable.ShouldBeFalse();
+        listed.Reason.ShouldNotBeNull().ShouldContain("MAMMUT_TOKEN");
+        var told = await ToldAsync(hub, client);
+        told.ShouldContain(Methods.ProfileChanged);
+        told.ShouldNotContain(hidden);
+    }
+
+    [Fact]
+    public async Task A_stored_profile_whose_environment_fits_the_rules_is_untouched()
+    {
+        var dataDir = Seed(OldWith(("EDITOR", "code"), ("OPENAI_API_KEY", null)));
+        await using var hub = new HubFixture(dataDir);
+        var client = await hub.ConnectAsync();
+
+        var listed = await OnlyAsync(client, "alt");
+        await hub.CreateAsync(client, "alt");
+
+        listed.Startable.ShouldBeTrue();
+        listed.Reason.ShouldBeNull();
+        listed.Environment["EDITOR"].ShouldBe("code");
+        listed.Environment["OPENAI_API_KEY"].ShouldBeNull();
+        hub.Ptys.Last.Start.Environment["EDITOR"].ShouldBe("code");
+    }
 }

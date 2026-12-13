@@ -319,6 +319,12 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Ein gespeichertes Profil, dessen Umgebung die Regeln nicht erfüllt – nur durch eine von Hand geänderte
+  Ablage möglich –, startete, und `profile.list` gab den Wert jeder Variable an jeden Client zurück. Der
+  Dienst misst die Umgebung jetzt wie die Argumente bei jeder Auswertung an den Regeln: ein solches Profil
+  startet nicht, der Grund nennt den Namen der Variable, und der Wert einer Variable, deren Name nach
+  Zugangsdaten aussieht, steht in Antworten und Mitteilungen als `***` (Vertrag 0004, N47; Plan 0006,
+  Schritt 16).
 - `source.key.set` und `source.key.clear` antworteten für eine unbekannte Quelle, eine Quelle, die keinen
   Schlüssel haben kann, und einen Schlüssel in falscher Form mit `-32603` („innerer Fehler") statt mit
   `-32011`, wenn der Schlüsselspeicher seinen Stand nicht nennen konnte, etwa weil seine Tabelle in der

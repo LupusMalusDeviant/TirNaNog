@@ -291,12 +291,24 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 
 ### Offen aus Schritt 7
 
-16. [Claude-prüfbar] **Die Umgebung eines gespeicherten Profils wird bei der Auswertung nicht geprüft und
+16. [erledigt] [Claude-prüfbar] **Die Umgebung eines gespeicherten Profils wird bei der Auswertung nicht geprüft und
     nicht geschwärzt** (niedrig). `src/TirNaNog.Dienst/ProfileManager.cs`. N46 misst die Argumente eines
     gespeicherten Profils bei jeder Auswertung an den Regeln; für die Umgebung (Regel 23) geschieht das nur
     beim Anlegen und Ändern. Regel 23 gilt seit dem ersten Bau, erreichbar ist der Fall also nur über eine
     von Hand geänderte Ablage. Behebung: `EnvironmentProblem` in derselben Stelle prüfen und den Wert einer
     Variable, die nach Zugangsdaten aussieht, in Antworten schwärzen.
+    *Ergebnis (2026-12-13):* der Befund stimmt und ist behoben. Nachgestellt über die wirkliche Pipe mit
+    einer Ablage, in der das Profil schon liegt: es startete, und der erfundene Wert stand in der Antwort
+    auf `profile.list` und in `profile.changed`. Die Schlüsselvariablen, die der Abo-Schutz kennt, nimmt
+    der Adapter beim Start ohnehin heraus (am Code gelesen); für einen Schlüssel unter anderem Namen oder
+    eine Variable, die den Endpunkt umstellt (`ANTHROPIC_BASE_URL`), gab es keine solche Sperre. Jetzt
+    misst der Dienst die Umgebung bei jeder Auswertung an Regel 23: das Profil startet nicht, der Grund
+    nennt den Namen der Variable, und der Wert einer Variable, deren Name nach Zugangsdaten aussieht,
+    verlässt den Dienst als `***`. Vertrag 0004, N47 (zur Abnahme). Nachweis: sechs neue Tests in
+    `StoredProfileTests` (mit ihren Fällen 12), am Stand davor 11 von 26 der Klasse rot, und zwei in
+    `ProfileRulesTests`; Gegenprobe mit neun Veränderungen, jede rot. **Nicht geprüft:** die
+    Native-AOT-Datei und das Fenster der Oberfläche. Geschwärzt wird nach dem Namen: der Wert einer
+    Variable mit anderem Namen bleibt sichtbar.
 
 ### Offen aus Schritt 8
 
@@ -404,5 +416,5 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
    Markierung für den Push nennt das Review deshalb als übersprungen.
 6. Beim ersten Tag `v*` den Lauf des Release-Workflows ansehen (Punkt 20).
 7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0002 (Zeile `-32603`
-   unter „Fehler"), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46, Vertrag 0006 N30 bis N34, Vertrag 0009
+   unter „Fehler"), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 und N47, Vertrag 0006 N30 bis N34, Vertrag 0009
    N29 a bis f.
