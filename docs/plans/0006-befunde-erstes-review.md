@@ -836,11 +836,16 @@ zwei stehen offen (40, 41).
 41. [Claude-prüfbar] **Die Prüfung eines Schlüssels hängt an einer heilen Schlüsseltabelle** (mittel, in der
     Wirkung niedrig; `SecretManager.cs`). Ist `source_keys` beschädigt, kommt bei einem ungültigen
     Schlüssel `-32603` statt `-32011` mit `field: "key"`; die Tests beschädigen nur `secret_vault`. Offen.
-42. [Claude-prüfbar] **Ein unerwarteter Fehler bei der Nachfrage heißt weiter „Pipe fehlt"** (mittel; aus dem
+42. [erledigt] [Claude-prüfbar] **Ein unerwarteter Fehler bei der Nachfrage heißt weiter „Pipe fehlt"** (mittel; aus dem
     Nachreview zu Schritt 38, `LocalPipeClient.cs`). Meldet Windows auf die Nachfrage weder „nicht gefunden"
     noch „keine Instanz frei" – etwa Ressourcenmangel –, gilt die Pipe als fehlend: `serve --stop` meldete
     „Es läuft kein Dienst", ein Befehl versuchte einen zweiten zu starten (der an der besetzten Pipe
-    scheitert). Gewollt ist: nur „nicht gefunden" heißt „kein Dienst da". Offen; eine Zeile.
+    scheitert). Gewollt ist: nur „nicht gefunden" heißt „kein Dienst da". *Ergebnis:* behoben (Vertrag
+    0002, dritter Nachtrag vom 2026-12-14, zur Abnahme). Nachgesehen: für einen Namen von 40 000 Zeichen
+    nennt Windows Fehler 8, für den leeren Fehler 87 – beides galt als „Pipe fehlt". Nachweis: ein Test an
+    der Regel in `PipeTakenTests` mit acht Fällen, am Stand davor 4 rot; Gegenprobe mit acht
+    Veränderungen, sieben rot, die achte ändert das Verhalten nicht. **Nicht geprüft:** ein wirklicher
+    Ressourcenmangel an einer Pipe, die es gibt.
 
 ### Der Lauf der CI nach dem zweiten Push (2026-12-14)
 
@@ -867,6 +872,14 @@ lag es nicht.
     stecken, die einem Skript eine kurze Frist geben und zugleich eine Antwort erwarten; gefunden habe ich
     dort keine weitere Stelle mit einem Dienst dahinter (`WorktreeGitAnswerTests` trennt die Fristen
     schon).
+44. [Claude-prüfbar] **Zwei Lücken in den umgebauten Tests** (beide niedrig; aus dem Review zu Schritt 43,
+    `ProjectGitAnswerTests.cs`). (a) Der Test zum Protokoll erkennt die Antwort nach einem Schweigen an
+    einem neuen Zweig; ein Dienst, der ein Schweigen nur bei geändertem Stand als beendet ansieht, fiele
+    damit nicht mehr auf. Gewollt ist ein Fall, in dem `git` mit unverändertem Stand wieder antwortet –
+    mit der langen Frist und einem Fehler bei `status` statt einem Schweigen. (b) Der Test mit den vier
+    Fragen liest noch einmal, wenn eine Frage vor der stummen die Frist überzog, und verwirft dabei, was
+    der frühere Versuch ergab; ein halber Stand dort bliebe unbemerkt. Gewollt ist die Prüfung in jedem
+    Versuch. Offen; (b) sind zwei Zeilen.
 
 ## Risiken
 
@@ -893,7 +906,7 @@ lag es nicht.
 7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0001 (Nachtrag vom
    2026-12-13 zur Kurzform je Plattform), Vertrag 0002 (Zeile `-32603`
    unter „Fehler"; Nachtrag vom 2026-12-13 zur Frist der Anmeldung, mit der Abweichung für
-   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert; Nachtrag vom 2026-12-14 zur Pipe ohne freie Instanz; zweiter Nachtrag vom 2026-12-14 aus dem Review vor dem Push), Vertrag 0003 (Nachtrag zu B5, mit der Ergänzung vom 2026-12-14 zum leeren Namen), Vertrag 0004 N46 bis N52 mit der Ergänzung N51 e (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes; N50 folgt deiner Entscheidung vom 2026-12-14), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
+   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert; Nachtrag vom 2026-12-14 zur Pipe ohne freie Instanz; zweiter Nachtrag vom 2026-12-14 aus dem Review vor dem Push; dritter Nachtrag vom 2026-12-14: nur „nicht gefunden" heißt „kein Dienst da"), Vertrag 0003 (Nachtrag zu B5, mit der Ergänzung vom 2026-12-14 zum leeren Namen), Vertrag 0004 N46 bis N52 mit der Ergänzung N51 e (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes; N50 folgt deiner Entscheidung vom 2026-12-14), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
    Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war; bei N37: ob die Grenze von 16 Befehlen passt), Vertrag 0009
    N29 a bis f.
 8. Punkt 29 entscheiden: ob ein Client sehen soll, dass der Git-Stand eines Projekts alt ist, weil `git`

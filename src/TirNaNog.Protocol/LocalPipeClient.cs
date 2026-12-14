@@ -90,12 +90,22 @@ internal static partial class LocalPipeClient
 
         // Gibt es keine Instanz, kehrt der Aufruf sofort zurück und nennt die Pipe als nicht gefunden.
         // Sonst wartet er die eine Millisekunde auf eine freie: er findet eine, oder er nennt, dass keine
-        // frei wurde.
-        return WaitNamedPipeW(@"\\.\pipe\" + pipeName, 1) || Marshal.GetLastPInvokeError() == NoFreeInstance;
+        // frei wurde – oder etwas ganz anderes.
+        var free = WaitNamedPipeW(@"\\.\pipe\" + pipeName, 1);
+        return IsThere(free, Marshal.GetLastPInvokeError());
     }
 
-    /// <summary>ERROR_SEM_TIMEOUT: so meldet WaitNamedPipe eine Pipe, an der in der Zeit keine Instanz frei wurde.</summary>
-    private const int NoFreeInstance = 121;
+    /// <summary>
+    /// Was die Nachfrage ergeben hat: <paramref name="free"/>, wenn eine Instanz frei war, sonst der Fehler,
+    /// den Windows nennt. Nur „nicht gefunden" heißt, dass es die Pipe nicht gibt. Jeder andere Fehler – keine
+    /// Instanz frei, aber auch zu wenig Speicher oder kein Zugriff – sagt das nicht, und wer es daraus läse,
+    /// meldete „kein Dienst da" oder startete einen zweiten, ohne es zu wissen (Vertrag 0002, dritter
+    /// Nachtrag vom 2026-12-14).
+    /// </summary>
+    internal static bool IsThere(bool free, int error) => free || error != NotFound;
+
+    /// <summary>ERROR_FILE_NOT_FOUND: so meldet WaitNamedPipe eine Pipe, von der es keine Instanz gibt.</summary>
+    private const int NotFound = 2;
 
     [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

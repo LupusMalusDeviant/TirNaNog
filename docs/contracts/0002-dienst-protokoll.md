@@ -21,7 +21,8 @@ antwortet, ist kein fehlender Dienst · zweiter Nachtrag vom 2026-12-13 (unten, 
 das Annehmen von Verbindungen, nimmt der Dienst weiter an und endet erst nach fünf Fehlschlägen in Folge ·
 Nachtrag vom 2026-12-14 (unten, **zur Abnahme**): eine Pipe ohne freie Instanz ist kein fehlender Dienst ·
 zweiter Nachtrag vom 2026-12-14 (unten, **zur Abnahme**): eine Instanz, die beim Ablauf der Frist frei wird,
-und ein Dienst ohne Zuhörer, dessen letzter Client geht
+und ein Dienst ohne Zuhörer, dessen letzter Client geht · dritter Nachtrag vom 2026-12-14 (unten, **zur
+Abnahme**): nur „nicht gefunden" heißt „kein Dienst da"
 
 ## Zweck
 
@@ -479,3 +480,36 @@ Nachweis:
   wird, lässt sich von außen nicht herbeiführen; geprüft ist die Nachfrage für sich. Und der Fall, dass
   das Anlegen eines Zuhörers an einem wirklichen Fehler von Windows scheitert; im Test scheitert es, weil
   der Test es so will.
+
+## Dritter Nachtrag vom 2026-12-14 – nur „nicht gefunden" heißt „kein Dienst da" (zur Abnahme)
+
+Aus Plan 0006, Schritt 42; Befund des Nachreviews zum zweiten Nachtrag. Der Satz dort – „Nur ‚nicht
+gefunden' heißt weiter ‚kein Dienst da'" – galt im Code nicht ganz: als vorhanden zählte die Pipe nur,
+wenn die Nachfrage eine freie Instanz fand oder „keine Instanz frei" nannte. Nannte Windows etwas anderes,
+galt sie als fehlend.
+
+- **Was jetzt gilt.** Die Pipe fehlt genau dann, wenn Windows sie auf die Nachfrage als nicht gefunden
+  nennt (Fehler 2). In jedem anderen Fall – eine Instanz frei, keine frei, zu wenig Speicher, kein
+  Zugriff, irgendein anderer Fehler – gilt sie als vorhanden: der Client bekommt die längere Frist und
+  endet, wenn auch die nichts bringt, mit „Die Pipe … ist belegt, aber dort antwortet kein Dienst".
+- **Warum so herum.** Im Zweifel startet der Client keinen zweiten Dienst und meldet nicht „Es läuft kein
+  Dienst". Der Preis: wer nach einem solchen Fehler wirklich keinen Dienst hat, wartet die längere Frist
+  und liest eine Meldung, die von einer belegten Pipe spricht. Eine eigene Meldung für diesen Fall gibt es
+  nicht.
+- Außerhalb von Windows ändert sich nichts; dort stellt der Client die Nachfrage nicht.
+
+Nachweis:
+
+- Dass Windows andere Fehler nennt, ist nachgesehen: für einen Namen von 40 000 Zeichen nennt die
+  Nachfrage Fehler 8 (zu wenig Speicher), für den leeren Namen Fehler 87. Am Stand davor galt eine solche
+  Pipe als fehlend (ein vorübergehender Test mit dem langen Namen: rot, mit der Korrektur grün; er ist
+  nicht im Bestand, weil er an der Antwort von Windows auf einen unmöglichen Namen hinge).
+- `PipeTakenTests`, ein Test an der Regel selbst mit acht Fällen (frei; frei mit einem alten Fehler; nicht
+  gefunden; keine Instanz frei; Fehler 8, 5, 87; kein Fehler genannt): am Stand davor 4 rot, in zwei
+  Läufen. Mit der Korrektur zusammen mit `HubHelloLimitTests` 25 Tests, 0 rot, drei Läufe.
+- Gegenprobe mit acht Veränderungen an der Nachfrage: sieben rot. Die achte gibt das Ergebnis „Instanz
+  frei" nicht weiter, nur den Fehler – das ändert am Verhalten nichts, weil nach einer gefundenen Instanz
+  nie „nicht gefunden" als Fehler dasteht.
+- **Nicht geprüft:** ein wirklicher Ressourcenmangel an einer Pipe, die es gibt – er lässt sich nicht
+  herbeiführen; geprüft ist die Regel und die Nachfrage an einem Namen, für den Windows denselben Fehler
+  nennt.

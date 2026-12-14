@@ -147,6 +147,23 @@ public sealed class PipeTakenTests
         LocalPipeClient.IsThere(name).ShouldBeTrue();
     }
 
+    /// <summary>
+    /// „Kein Dienst da" heißt nur eines: Windows nennt die Pipe als nicht gefunden. Jeder andere Fehler der
+    /// Nachfrage – zu wenig Speicher, kein Zugriff, ein Name, den es nicht geben kann – sagt nicht, dass
+    /// niemand da ist; wer daraufhin einen Dienst startete oder „es läuft keiner" meldete, riete.
+    /// </summary>
+    [Theory]
+    [InlineData(true, 0, true)]
+    [InlineData(true, 2, true)]
+    [InlineData(false, 2, false)]
+    [InlineData(false, 121, true)]
+    [InlineData(false, 8, true)]
+    [InlineData(false, 5, true)]
+    [InlineData(false, 87, true)]
+    [InlineData(false, 0, true)]
+    public void Only_a_pipe_windows_does_not_find_is_missing(bool free, int error, bool there) =>
+        LocalPipeClient.IsThere(free, error).ShouldBe(there);
+
     private static CancellationTokenSource Guard(int seconds = 8)
     {
         var guard = CancellationTokenSource.CreateLinkedTokenSource(Cancel);

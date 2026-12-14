@@ -319,6 +319,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Nannte Windows auf die Nachfrage nach der Pipe des Dienstes einen unerwarteten Fehler (etwa zu wenig
+  Speicher), galt die Pipe als fehlend: `tirnanog serve --stop` hätte „Es läuft kein Dienst" gemeldet, ein
+  Befehl einen zweiten Dienst zu starten versucht. Jetzt heißt nur „nicht gefunden", dass kein Dienst da
+  ist (Vertrag 0002, dritter Nachtrag vom 2026-12-14; Plan 0006, Schritt 42).
 - Die Tests in `ProjectGitAnswerTests` hängen nicht mehr daran, dass das Skript an der Stelle von `git`
   beim Anlegen des Projekts innerhalb von zwei Sekunden antwortet. Auf dem Windows-Rechner der CI tat es
   das einmal nicht, und ein Test war rot; am Dienst lag es nicht (Plan 0006, Schritt 43).
