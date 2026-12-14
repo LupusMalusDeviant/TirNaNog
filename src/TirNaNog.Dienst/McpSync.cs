@@ -331,25 +331,30 @@ public sealed class McpSync
     /// <summary>
     /// Ein Befehl, der die CLI ändert: nur nach Freigabe, ohne Terminal, mit Frist. Gelungen ist er nur mit dem
     /// Exitcode 0 (N34); seine Ausgabe wird verworfen, auch wenn er scheitert. Nach einem Exitcode ungleich 0
-    /// liest der Dienst den Stand neu, damit Meldung und Bericht sagen, was der Befehl hinterlassen hat.
+    /// und nach einem Befehl ohne Ergebnis (N36) liest der Dienst den Stand neu, damit Meldung und Bericht
+    /// sagen, was der Befehl hinterlassen hat: auch ein Befehl, der die Frist überschritt oder dessen Kind die
+    /// Ausgabe offen hielt, kann seinen Eintrag geschrieben haben.
     /// </summary>
     private void Run((IHarnessAdapter Adapter, HarnessInfo Info) harness, IReadOnlyList<string> arguments, McpTarget target)
     {
         var name = harness.Adapter.Name;
-        if (_host is null || harness.Info.Path is not { } path || _host.Run(path, arguments, Limit) is not { } result)
+        var silent = $"Der Befehl von {name} ließ sich nicht starten oder hat nach {Limit.TotalSeconds:0} Sekunden nicht geantwortet.";
+        if (_host is null || harness.Info.Path is not { } path)
         {
-            throw new RpcException(
-                ErrorCodes.SyncFailed,
-                $"Der Befehl von {name} ließ sich nicht starten oder hat nach {Limit.TotalSeconds:0} Sekunden nicht geantwortet.");
+            // Hier lief nichts; was der Dienst sich gemerkt hat, gilt weiter.
+            throw new RpcException(ErrorCodes.SyncFailed, silent);
         }
 
-        if (result.ExitCode == 0)
+        var result = _host.Run(path, arguments, Limit);
+        if (result is { ExitCode: 0 })
         {
             return;
         }
 
         var after = Read(harness, target);
-        _log.Write($"mcp.run: {harness.Adapter.Id} exit {result.ExitCode}, danach {Label(after)}");
+        _log.Write(result is null
+            ? $"mcp.run: {harness.Adapter.Id} ohne Ergebnis, danach {Label(after)}"
+            : $"mcp.run: {harness.Adapter.Id} exit {result.ExitCode}, danach {Label(after)}");
         var left = after switch
         {
             McpState.Present => $"Der Eintrag „{target.Name}“ steht danach da.",
@@ -359,7 +364,9 @@ public sealed class McpSync
         };
         throw new RpcException(
             ErrorCodes.SyncFailed,
-            $"Der Befehl von {name} ist gescheitert (Exitcode {result.ExitCode}); seine Ausgabe zeigt der Hub nicht. {left}");
+            result is null
+                ? $"{silent} {left}"
+                : $"Der Befehl von {name} ist gescheitert (Exitcode {result.ExitCode}); seine Ausgabe zeigt der Hub nicht. {left}");
     }
 
     private McpReport Report()

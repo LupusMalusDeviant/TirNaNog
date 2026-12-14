@@ -461,7 +461,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 
 ### Offen aus Schritt 17
 
-23. [Claude-prüfbar] **Nach einem ändernden Befehl ohne Ergebnis liest der Dienst den Stand nicht neu**
+23. [erledigt] [Claude-prüfbar] **Nach einem ändernden Befehl ohne Ergebnis liest der Dienst den Stand nicht neu**
     (niedrig). `src/TirNaNog.Dienst/McpSync.cs`, `Run`. Gibt der Rechnerzugang nichts zurück – der Befehl
     überschritt die Frist und wurde beendet, oder sein Kind hielt die Ausgabe offen (N35) –, meldet der Hub
     „ließ sich nicht starten oder hat nach 15 Sekunden nicht geantwortet" und lässt den gemerkten Stand,
@@ -469,6 +469,22 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     liest der Dienst neu und sagt, was dasteht (N34 b); hier nicht. Behebung: auch in diesem Fall neu lesen
     und den Stand in der Meldung nennen. Ob der Rechnerzugang dafür den Exitcode eines Befehls mitgeben
     soll, dessen Ausgabe nicht zu Ende war, wäre eine Änderung an `IHost` und vorher zu entscheiden.
+    *Ergebnis (2026-12-14):* der Befund stimmt und ist behoben, ohne Änderung an `IHost`. Nachgestellt am
+    Stand davor: sieben neue Tests, alle sieben rot – die Meldung nannte den Stand nicht, und der Bericht
+    zeigte den von vorher. Jetzt liest der Dienst nach einem `mcp add` oder `mcp remove` ohne Ergebnis neu
+    und merkt sich, was dasteht. Die Antwort bleibt ein Fehler (`-32015`): „… ließ sich nicht starten oder
+    hat nach 15 Sekunden nicht geantwortet." und dahinter derselbe Satz wie nach einem Exitcode ungleich 0
+    („steht danach da", „steht danach nicht da", „mit einer anderen Adresse", „nicht lesbar"). Gibt das
+    Entfernen vor dem Ersetzen kein Ergebnis, läuft das Eintragen weiter nicht. Wo der Hub nie liest
+    (OpenCode), läuft auch hier kein Lesebefehl. Vertrag 0006, N36 (zur Abnahme); er ersetzt den letzten
+    Satz von N34 b. Nachweis: `McpSyncTests` und `McpCommandTests`, zusammen 112 Tests, unter Windows und
+    Linux 0 rot; Gegenprobe mit sieben Veränderungen, alle sieben rot. **Nicht geprüft:** an der
+    Native-AOT-Datei und an den echten CLIs – ein `mcp`-Befehl, der wirklich die Frist überschreitet oder
+    ein Kind zurücklässt, ist nicht nachgestellt; die Tests gehen über den Dienst mit einem nachgestellten
+    Rechner. **Was bleibt:** der Exitcode geht weiter verloren – ein `mcp add`, das schrieb, mit 0 endete
+    und ein Kind zurückließ, bleibt ein Fehler, jetzt mit „steht danach da". Ob `IHost` ihn mitgeben soll,
+    ist nicht entschieden (Prüfliste, Punkt 7, mit N36). Und der Aufruf dauert im ungünstigsten Fall etwa
+    eine Minute statt einer halben, weil nach dem Befehl noch der Lesebefehl seine Frist bekommt.
 24. [Claude-prüfbar] **Das Lesen einer Ausgabe, die ein Kind offen hält, bleibt im Dienst anhängig**
     (niedrig; nicht gemessen). `src/TirNaNog.Dienst/SystemHost.cs`, `Run`. Der Aufruf kehrt seit Schritt 17
     zurück, die beiden Leseaufträge enden aber erst, wenn das Kind die Ausgabe schließt. Lässt eine CLI bei
@@ -525,5 +541,6 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0001 (Nachtrag vom
    2026-12-13 zur Kurzform je Plattform), Vertrag 0002 (Zeile `-32603`
    unter „Fehler"; Nachtrag vom 2026-12-13 zur Frist der Anmeldung, mit der Abweichung für
-   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 und N47, Vertrag 0006 N30 bis N35, Vertrag 0009
+   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 und N47, Vertrag 0006 N30 bis N36 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
+   Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war), Vertrag 0009
    N29 a bis f.

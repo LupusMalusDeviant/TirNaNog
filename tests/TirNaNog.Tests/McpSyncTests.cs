@@ -821,6 +821,127 @@ public sealed class McpSyncTests
         Entry(await client.McpAsync(Cancel), "codex").State.ShouldBe(McpState.Unknown);
     }
 
+    // ---- Ein Befehl ohne Ergebnis kann trotzdem geändert haben (Plan 0006, Schritt 23) ---------------
+
+    [Fact]
+    public async Task An_add_command_without_a_result_that_wrote_the_entry_fails_and_the_error_and_the_report_show_the_entry()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Mute.Add("codex");
+
+        var error = await FailsAsync(() => ApplyAsync(client, "codex", replace: false));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("15 Sekunden nicht geantwortet");
+        error.Message.ShouldContain("steht danach da");
+        Entry(await client.McpAsync(Cancel), "codex").State.ShouldBe(McpState.Present);
+
+        // Gelesen wird vor dem Befehl und noch einmal danach.
+        machine.Ran("codex").ShouldBe(["mcp list --json", $"mcp add mcpmcp --url {Url}", "mcp list --json"]);
+        var log = await File.ReadAllTextAsync(Path.Combine(hub.DataDir, "logs", "dienst.log"), Cancel);
+        log.ShouldContain("mcp.run: codex ohne Ergebnis, danach present");
+    }
+
+    [Fact]
+    public async Task An_add_command_without_a_result_that_wrote_nothing_fails_and_the_error_says_the_entry_is_not_there()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Dead.Add("codex");
+
+        var error = await FailsAsync(() => ApplyAsync(client, "codex", replace: false));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("15 Sekunden nicht geantwortet");
+        error.Message.ShouldContain("steht danach nicht da");
+        Entry(await client.McpAsync(Cancel), "codex").State.ShouldBe(McpState.Absent);
+    }
+
+    [Fact]
+    public async Task A_remove_command_without_a_result_that_removed_the_entry_fails_and_the_report_shows_it_gone()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["codex"]["mcpmcp"] = Url;
+        machine.Mute.Add("codex");
+
+        var error = await FailsAsync(() => RemoveAsync(client, "codex"));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("15 Sekunden nicht geantwortet");
+        error.Message.ShouldContain("steht danach nicht da");
+        Entry(await client.McpAsync(Cancel), "codex").State.ShouldBe(McpState.Absent);
+    }
+
+    [Fact]
+    public async Task A_remove_command_without_a_result_that_left_the_entry_fails_and_the_error_says_it_is_still_there()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["codex"]["mcpmcp"] = Url;
+        machine.Dead.Add("codex");
+
+        var error = await FailsAsync(() => RemoveAsync(client, "codex"));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("15 Sekunden nicht geantwortet");
+        error.Message.ShouldContain("steht danach da");
+        Entry(await client.McpAsync(Cancel), "codex").State.ShouldBe(McpState.Present);
+    }
+
+    [Fact]
+    public async Task After_a_command_without_a_result_a_state_nobody_can_read_is_shown_as_unknown()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        await client.CheckMcpAsync("codex", Cancel);
+        machine.Mute.Add("codex");
+        machine.Blinded.Add("codex");
+
+        var error = await FailsAsync(() => ApplyAsync(client, "codex", replace: false));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("15 Sekunden nicht geantwortet");
+        error.Message.ShouldContain("Der Stand danach ist nicht lesbar");
+
+        // Was vor dem Befehl gelesen war, gilt nicht mehr: der Befehl kann geändert haben.
+        Entry(await client.McpAsync(Cancel), "codex").State.ShouldBe(McpState.Unknown);
+    }
+
+    [Fact]
+    public async Task When_removing_before_a_replacement_gives_no_result_the_add_command_does_not_run_and_the_error_says_what_is_left()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["claude"]["mcpmcp"] = Elsewhere;
+        machine.Mute.Add("claude");
+
+        var error = await FailsAsync(() => ApplyAsync(client, "claude", replace: true));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("15 Sekunden nicht geantwortet");
+        error.Message.ShouldContain("steht danach nicht da");
+        machine.Changes().ShouldBe(["mcp remove mcpmcp --scope user"]);
+        Entry(await client.McpAsync(Cancel), "claude").State.ShouldBe(McpState.Absent);
+    }
+
+    [Fact]
+    public async Task Where_the_hub_never_reads_a_command_without_a_result_fails_and_no_read_command_runs()
+    {
+        // OpenCode: der Stand ist dort nie lesbar, also gibt es auch nach dem Befehl nichts zu lesen.
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Mute.Add("opencode");
+
+        var error = await FailsAsync(() => ApplyAsync(client, "opencode", replace: true));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("15 Sekunden nicht geantwortet");
+        error.Message.ShouldContain("Der Stand danach ist nicht lesbar");
+        machine.Ran("opencode").ShouldBe([$"mcp add --global mcpmcp --url {Url}"]);
+    }
+
     // ---- Die Freigabe gilt dem Gezeigten (Befund 10 des Reviews) ------------------------------------
 
     [Fact]

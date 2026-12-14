@@ -30,6 +30,12 @@ internal sealed class McpMachine
     /// <summary>CLIs, deren ändernde Befehle nicht antworten.</summary>
     public HashSet<string> Dead { get; } = [];
 
+    /// <summary>
+    /// CLIs, deren ändernde Befehle ändern, von denen der Dienst aber kein Ergebnis bekommt: die Frist lief
+    /// ab, nachdem der Eintrag geschrieben war, oder ein Kind hielt die Ausgabe offen.
+    /// </summary>
+    public HashSet<string> Mute { get; } = [];
+
     /// <summary>CLIs, deren ändernde Befehle antworten, aber nichts ändern.</summary>
     public HashSet<string> Deaf { get; } = [];
 
@@ -95,7 +101,7 @@ internal sealed class McpMachine
         var missing = !changes && program == "claude" && !entries.ContainsKey(words[2]);
         Host.ExitCodes[$"{path} {arguments}"] = failed || missing ? 1 : 0;
         Host.Answers[$"{path} {arguments}"] = changes
-            ? Dead.Contains(program) ? null : failed ? Refusal : "ok"
+            ? Dead.Contains(program) || Mute.Contains(program) ? null : failed ? Refusal : "ok"
             : Garbled.Contains(program) ? "Segmentation fault" : Read(program, entries, words);
     }
 

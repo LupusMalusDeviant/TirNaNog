@@ -319,6 +319,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Gab ein `mcp`-Befehl einer CLI kein Ergebnis – er überschritt die Frist, oder ein Kind hielt seine
+  Ausgabe offen –, meldete der Hub einen Fehler und zeigte weiter den Stand von vorher, auch wenn der
+  Befehl seinen Eintrag geschrieben oder entfernt hatte. Jetzt liest der Dienst danach neu; die Meldung
+  sagt, was dasteht, und der Bericht zeigt es (Vertrag 0006, N36; Plan 0006, Schritt 23).
 - Scheiterte das Annehmen von Verbindungen an einem Fehler, den der Dienst nicht kannte, blieb er taub
   stehen: der Prozess lief weiter, nahm aber nichts mehr an, und im Protokoll stand nichts. Jetzt schreibt
   er die Art des Fehlers ins Protokoll, legt einen neuen Zuhörer an und nimmt weiter an; seine Sitzungen

@@ -9,7 +9,9 @@ Vertrag 0008 (abgenommen am 2026-12-11): Ziele des Skill-Abgleichs sind auch bes
 abgeschaltete CLIs sind keine Ziele und fehlen in der MCP-Übersicht · Nachträge N30 bis N33 vom 2026-12-12
 (unten, **zur Abnahme**): die Freigabe eines MCP-Eintrags gilt nur dem Gezeigten · Nachtrag N34 vom
 2026-12-13 (unten, **zur Abnahme**): ein gescheiterter `mcp`-Befehl gilt nicht als gelungen · Nachtrag N35
-vom 2026-12-13 (unten, **zur Abnahme**): die Frist eines Befehls ohne Terminal gilt auch für seine Ausgabe
+vom 2026-12-13 (unten, **zur Abnahme**): die Frist eines Befehls ohne Terminal gilt auch für seine Ausgabe ·
+Nachtrag N36 vom 2026-12-14 (unten, **zur Abnahme**): auch nach einem `mcp`-Befehl ohne Ergebnis liest der
+Dienst den Stand neu
 
 Deckt Stufe E des Plans 0002 (Schritte 24 bis 27). Grundlage: ADR 0005 (ein MCP-Eintrag für Bifröst, Skills
 als abgeglichene Dateien, führend ist `~/.claude/skills`) und Vertrag 0001, Grenze 3 (dauerhafte Änderungen
@@ -783,3 +785,48 @@ Nachweis:
   und sind im Linux-Container je in genau der Form rot, die sie trifft (1 von 11).
 - Nicht an der Native-AOT-Datei und nicht über den Dienst geprüft: der Nachweis ruft den Rechnerzugang
   direkt.
+
+## Nachtrag vom 2026-12-14 – auch nach einem Befehl ohne Ergebnis liest der Dienst den Stand neu (N36, zur Abnahme)
+
+Anlass ist Plan 0006, Schritt 23. N34 b ließ den Stand nach einem Befehl, der nicht startete oder in der
+Frist nicht endete, ungelesen („die CLI antwortet dann vermutlich auch darauf nicht"). Seit N35 gibt es
+aber auch dann kein Ergebnis, wenn der Prozess längst mit 0 geendet hat und nur ein Kind seine Ausgabe
+offen hält – und ein Befehl, den der Dienst nach der Frist beendet, kann seinen Eintrag vorher geschrieben
+haben. In beiden Fällen meldete der Hub einen Fehler und zeigte weiter den Stand von vorher: „fehlt",
+obwohl der Eintrag stand, oder „vorhanden", obwohl er entfernt war.
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N36 a | N34 b, N35 c | **Auch nach einem Befehl ohne Ergebnis liest der Dienst den Stand neu** und merkt ihn sich. Das ersetzt den letzten Satz von N34 b. `mcp.get` zeigt danach, was dasteht. |
+| N36 b | N34 a, N35 c | **Die Antwort bleibt ein Fehler** (`-32015`) und nennt den Stand: „Der Befehl von <CLI> ließ sich nicht starten oder hat nach 15 Sekunden nicht geantwortet." und dahinter derselbe Satz wie in N34 b („steht danach da", „steht danach nicht da", „ein Eintrag mit einer anderen Adresse", „Der Stand danach ist nicht lesbar"). Das gilt auch, wenn der Eintrag danach dasteht: ob der Befehl gelungen ist, weiß der Hub ohne Exitcode nicht. |
+| N36 c | N34 c | **Gibt das Entfernen vor dem Ersetzen kein Ergebnis, läuft das Eintragen nicht** – wie bisher; die Meldung sagt jetzt, ob der alte Eintrag noch steht. |
+| N36 d | N21 | **Ist der Stand danach nicht lesbar**, zeigt der Bericht `unknown`. Was vor dem Befehl gelesen war, gilt nicht mehr: der Befehl kann geändert haben. |
+| N36 e | N34 e | **Wo der Hub nie liest (OpenCode), läuft auch hier kein Lesebefehl**; die Meldung endet mit „Der Stand danach ist nicht lesbar." |
+| N36 f | N34 f | **Im Protokoll** steht `mcp.run: <cli> ohne Ergebnis, danach <stand>`. |
+
+Was bleibt:
+
+- **Der Exitcode geht weiter verloren.** Ein `mcp add`, das seinen Eintrag schrieb, mit 0 endete und ein
+  Kind zurückließ, meldet der Hub als Fehler – jetzt mit „steht danach da". Den Exitcode eines Befehls
+  herauszugeben, dessen Ausgabe nicht zu Ende war, wäre eine Änderung an `IHost` (Vertrag 0003) und ist
+  nicht entschieden.
+- **Der Aufruf dauert länger.** Ein Befehl ohne Ergebnis kostet bis zur doppelten Frist (N35 a), der
+  Lesebefehl danach noch einmal: im ungünstigsten Fall etwa eine Minute statt einer halben, in der der
+  Abgleich dieser und der anderen CLIs wartet.
+- **Lief gar nichts** – der Dienst hat keinen Rechnerzugang oder kennt den Pfad der CLI nicht –, liest er
+  nicht und lässt den gemerkten Stand, wie er war. Ob ein Befehl nicht startete oder nicht antwortete,
+  unterscheidet der Rechnerzugang nicht; gelesen wird in beiden Fällen.
+- `mcp.changed` geht nach einem solchen Fehler nicht hinaus, wie schon nach N34 b; den neuen Stand zeigt
+  das nächste `mcp.get`.
+
+Nachweis:
+
+- `McpSyncTests`, sieben neue Tests über den Dienst mit einem nachgestellten Rechner: `mcp add` ohne
+  Ergebnis mit und ohne geschriebenen Eintrag, `mcp remove` ohne Ergebnis mit und ohne entfernten Eintrag,
+  ein Lesebefehl, der danach nichts Deutbares gibt, das Entfernen vor dem Ersetzen, OpenCode. Am Stand
+  davor alle sieben rot.
+- Gegenprobe, sieben Veränderungen (nicht neu lesen; als gelungen werten; die Meldung ohne den Stand; die
+  Meldung ohne den Grund; den Stand ungelesen `unknown` nennen; das Protokoll ohne den Stand; nichts im
+  Protokoll): jede macht 1 bis 8 der 112 Tests von `McpSyncTests` und `McpCommandTests` rot.
+- Nicht an der Native-AOT-Datei und nicht an den echten CLIs geprüft: ein `mcp`-Befehl, der wirklich die
+  Frist überschreitet oder ein Kind zurücklässt, ist nicht nachgestellt.
