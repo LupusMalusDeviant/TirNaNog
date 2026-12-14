@@ -872,14 +872,22 @@ lag es nicht.
     stecken, die einem Skript eine kurze Frist geben und zugleich eine Antwort erwarten; gefunden habe ich
     dort keine weitere Stelle mit einem Dienst dahinter (`WorktreeGitAnswerTests` trennt die Fristen
     schon).
-44. [Claude-prüfbar] **Zwei Lücken in den umgebauten Tests** (beide niedrig; aus dem Review zu Schritt 43,
+44. [erledigt] [Claude-prüfbar] **Zwei Lücken in den umgebauten Tests** (beide niedrig; aus dem Review zu Schritt 43,
     `ProjectGitAnswerTests.cs`). (a) Der Test zum Protokoll erkennt die Antwort nach einem Schweigen an
     einem neuen Zweig; ein Dienst, der ein Schweigen nur bei geändertem Stand als beendet ansieht, fiele
     damit nicht mehr auf. Gewollt ist ein Fall, in dem `git` mit unverändertem Stand wieder antwortet –
     mit der langen Frist und einem Fehler bei `status` statt einem Schweigen. (b) Der Test mit den vier
     Fragen liest noch einmal, wenn eine Frage vor der stummen die Frist überzog, und verwirft dabei, was
     der frühere Versuch ergab; ein halber Stand dort bliebe unbemerkt. Gewollt ist die Prüfung in jedem
-    Versuch. Offen; (b) sind zwei Zeilen.
+    Versuch. *Ergebnis:* beide geschlossen, nur in `ProjectGitAnswerTests`. (a) Ein neuer Test lässt `git`
+    an `status` scheitern, mit demselben Stand wieder antworten und noch einmal scheitern; das Protokoll
+    muss die zweite Zeile zeigen, mitgeteilt wird nichts. Er braucht keine Frist, die abläuft. (b) Der
+    Test mit den vier Fragen prüft in jedem Versuch, dass es keinen Stand und keine Antwort gab.
+    *Nachweis:* zwei Fehler im Dienst, je gegen die Tests vor und nach dem Schritt. Ein Schweigen, das nur
+    bei geändertem Stand endet: vorher 0 von 11 rot, jetzt 1 von 12 (der neue Test). Eine abgelaufene
+    Frist an der ersten Frage als „kein Repo", während die erste Frage einmal langsam ist: vorher blieben
+    die Fälle 2 bis 4 der Theorie grün (3 von 11 rot), jetzt sind auch sie rot (6 von 12). Ohne Fehler im
+    Dienst, nur mit der langsamen Frage: 0 rot, vorher wie jetzt.
 
 ## Risiken
 

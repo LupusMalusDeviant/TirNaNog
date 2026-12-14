@@ -157,6 +157,36 @@ public sealed class ProjectGitAnswerTests
     }
 
     /// <summary>
+    /// Ein Schweigen endet auch dann, wenn git mit demselben Stand wieder antwortet – am Projekt ändert sich
+    /// dabei nichts, und mitgeteilt wird nichts. Statt zu schweigen scheitert git hier an der Frage nach den
+    /// Änderungen: das gilt wie keine Antwort (N50 c) und braucht keine Frist, die abläuft.
+    /// </summary>
+    [Fact]
+    public async Task After_an_answer_with_the_same_state_the_next_silence_is_logged_again()
+    {
+        using var fake = new FakeGit();
+        await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Answer));
+        var client = await hub.ConnectAsync();
+        var added = await client.AddProjectAsync(Sub(hub, "projekt"), null, Cancel);
+
+        fake.FailingAt(GitCommands.Status, true);
+        await ReadAgainAsync(hub, fake);
+        var first = SilentLines(hub).Count;
+        fake.FailingAt(GitCommands.Status, false);
+        await ReadAgainAsync(hub, fake);
+        var answered = SilentLines(hub).Count;
+        fake.FailingAt(GitCommands.Status, true);
+        await ReadAgainAsync(hub, fake);
+        var second = SilentLines(hub).Count;
+
+        added.Git.ShouldBe(Main);
+        first.ShouldBe(1);
+        answered.ShouldBe(1);
+        second.ShouldBe(2);
+        Told(hub, "projekt").ShouldBe([Main]);
+    }
+
+    /// <summary>
     /// Der Stand entsteht aus vier Fragen, in dieser Reihenfolge: Arbeitsbaum, Commit, Zweig, Änderungen.
     /// Bleibt eine ohne Antwort, gibt es keinen Stand, und die Fragen danach werden nicht mehr gestellt.
     /// </summary>
@@ -178,22 +208,23 @@ public sealed class ProjectGitAnswerTests
         // Auf einem langsamen Rechner kann schon eine der Fragen davor die Frist überziehen; dann war es nicht
         // die stumme, an der das Lesen endete, und es wird noch einmal gelesen. Zu viele Fragen stellt ein
         // Fehler im Dienst bei jedem Lesen – das fängt die Wiederholung nicht ab.
-        ProjectGit? half;
-        bool halfAnswered;
         int asked;
         var attempts = 0;
         do
         {
             var calls = fake.Calls;
-            half = new Git(fake.Program, Limits.Silence).Info(folder, out halfAnswered);
+            var half = new Git(fake.Program, Limits.Silence).Info(folder, out var halfAnswered);
             asked = fake.Calls - calls;
+
+            // In jedem Versuch: auch ein Lesen, das schon an einer früheren Frage endete, ergibt keinen Stand
+            // und gilt nicht als Antwort.
+            half.ShouldBeNull();
+            halfAnswered.ShouldBeFalse();
         }
         while (asked < question && ++attempts < 5);
 
         whole.ShouldBe(Main);
         wholeAnswered.ShouldBeTrue();
-        half.ShouldBeNull();
-        halfAnswered.ShouldBeFalse();
         asked.ShouldBe(question);
     }
 
