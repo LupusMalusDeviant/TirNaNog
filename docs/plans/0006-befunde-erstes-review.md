@@ -763,7 +763,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     geprüft. `scripts/verify.ps1`: 2647 Tests, 0 rot, 7 übersprungen; `scripts/verify.sh` im Linux-Container:
     2647 Tests, 0 rot, 48 übersprungen. **Nicht geprüft:** an der Native-AOT-Datei; am echten `git`, wo ein
     Lesen Bruchteile einer Sekunde dauert; an der Oberfläche.
-34. [Claude-prüfbar] **Der Testlauf dauert seit Schritt 32 unter Windows 54 s statt 40 s** (niedrig;
+34. [erledigt] [Claude-prüfbar] **Der Testlauf dauert seit Schritt 32 unter Windows 54 s statt 40 s** (niedrig;
     betrifft nur die Tests). Im Prüflauf sind es 60 s statt 42 s, unter Linux 48 s statt 35 s. Die längste
     Klasse bestimmt die Dauer, und das ist jetzt `HostCommandTests`
     mit 48 s: ihre Tests laufen nacheinander, und die meisten warten eine Frist oder das Ende eines Kindes
@@ -771,6 +771,35 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     in eine eigene –, dann laufen beide Hälften nebeneinander. Dagegen spricht: die Verträge 0004 und 0006
     nennen die Tests unter dem Namen dieser Klasse, und die Hilfen `Script` und `Eventually` müssten an
     eine gemeinsame Stelle.
+    *Ergebnis (2026-12-14):* erledigt – der Lauf dauert unter Windows 35 bis 36 s statt 55 s (sechs Läufe,
+    2655 Tests, 0 rot; davor zwei Läufe mit 55,3 und 55,9 s). **Die Annahme des Befunds stimmte nur halb:**
+    die Klasse ist geteilt, wie vorgeschlagen – `HostLeftoverTests` hat den Abschnitt „Was nach einem
+    Befehl im Dienst zurückbleibt" (8 Tests, 34 s), `HostCommandTests` behält den Rest (11 Tests, 16 s),
+    die Hilfen stehen in `Support/Scripts.cs` und `Support/Wait.cs`, auch für `GitChildTests` –, aber das
+    allein brachte nur 55 → 50 s (drei Läufe). Die Dauer bestimmt nicht die längste Klasse, sondern die,
+    die zuletzt endet: es laufen nur so viele Klassen zugleich, wie der Rechner Kerne hat (hier 16 von 93),
+    und die Reihenfolge von xUnit ließ lange Klassen erst nach 7 bis 17 s beginnen. Jetzt beginnen die elf
+    Klassen zuerst, deren Tests zusammen länger als etwa zehn Sekunden warten
+    (`Support/LongClassesFirst.cs`); an der Last ändert das nichts, es sind dieselben Tests mit derselben
+    Zahl von Fäden. **Nicht genommen:** mehr Fäden (`-maxThreads 32`: 39 s; unbegrenzt: 37 s, je zwei
+    Läufe, 0 rot) – das hebt die Last, und an ihr hingen die Fehlschläge aus Schritt 32.
+    **Dabei gefunden und behoben:** ein Prüflauf mit der neuen Reihenfolge war rot (1 von 2653:
+    `ProjectReadOnceTests`, 8 Aufrufe von `git` statt 4). Ursache im Dienst, nicht im Test: der Takt hielt
+    ein Projekt für fällig und las es in einem eigenen Faden noch einmal, wenn das laufende Lesen bis dahin
+    zu Ende war – eine Lücke, die Schritt 33 offen ließ und die unter Last am Anfang des Laufs aufgeht.
+    Behoben als Vertrag 0004, N51 e (zur Abnahme); nachgestellt mit einer eingebauten Verzögerung (2 von 4
+    rot, mit der Korrektur 4 von 4 grün). Nachweis: `TestOrderTests` (zwei Tests, am wirklichen Namen der
+    Sammlung von xUnit), ein fünfter Test in `ProjectReadOnceTests`; Gegenprobe mit 15 Veränderungen am
+    Takt, an der Reihenfolge und am Abfluss des Rechnerzugangs (an ihm zeigen die verschobenen Tests, dass
+    sie noch greifen): 13 rot, ohne roten Test die zwei unter N51 e genannten. Die Verträge 0004 und 0006
+    nennen die neue Klasse an den Stellen, an denen die alte stand. `scripts/verify.ps1`: 2655 Tests, 0 rot,
+    7 übersprungen, der Testschritt 41 s statt 63 s; `scripts/verify.sh` im Linux-Container: 2655 Tests,
+    0 rot, 49 übersprungen, der Testschritt 35 s statt 48 s. **Nicht geprüft:** die Dauer in der CI – dort
+    hat der Rechner weniger Kerne, es laufen weniger Klassen zugleich, und der Gewinn kann kleiner sein.
+    **Was bleibt:** drei Klassen brauchen je etwa 35 s (`GitChildTests`, `HubHelloLimitTests`,
+    `HostLeftoverTests`); kürzer wird der Lauf nur, wenn man auch sie teilt oder ihre Wartezeiten senkt.
+    Und die Liste der langen Klassen pflegt niemand von selbst: fehlt eine neue, wird der Lauf länger,
+    nicht falsch.
 
 ## Risiken
 
@@ -797,7 +826,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0001 (Nachtrag vom
    2026-12-13 zur Kurzform je Plattform), Vertrag 0002 (Zeile `-32603`
    unter „Fehler"; Nachtrag vom 2026-12-13 zur Frist der Anmeldung, mit der Abweichung für
-   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert; Nachtrag vom 2026-12-14 zur Pipe ohne freie Instanz), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 bis N51 (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes; N50 folgt deiner Entscheidung vom 2026-12-14), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
+   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert; Nachtrag vom 2026-12-14 zur Pipe ohne freie Instanz), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 bis N51 mit der Ergänzung N51 e (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes; N50 folgt deiner Entscheidung vom 2026-12-14), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
    Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war; bei N37: ob die Grenze von 16 Befehlen passt), Vertrag 0009
    N29 a bis f.
 8. Punkt 29 entscheiden: ob ein Client sehen soll, dass der Git-Stand eines Projekts alt ist, weil `git`

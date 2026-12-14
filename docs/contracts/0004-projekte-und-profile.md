@@ -672,7 +672,8 @@ Nachweis:
 - Einer am echten `git`: ein Wegwerf-Repo mit einem Hook `post-checkout`, der ein Kind zurücklässt, das
   zwölf Sekunden lebt. `worktree add` gilt als gelungen, der Ordner steht, der Aufruf kommt in unter zehn
   Sekunden zurück, und eine Leitung wird abseits weitergelesen – der Fall kommt mit echtem `git` also vor.
-- Unter Windows und im Linux-Container 0 rot, je drei Läufe zusammen mit `HostCommandTests`, `GitTests`
+- Unter Windows und im Linux-Container 0 rot, je drei Läufe zusammen mit `HostCommandTests` (seit Plan 0006,
+  Schritt 34, auf `HostCommandTests` und `HostLeftoverTests` verteilt), `GitTests`
   und `ArchitectureTests`.
 - Gegenprobe unter Windows, fünfzehn Veränderungen an `Git`, an der gemeinsamen Klasse und am
   Rechnerzugang. Vierzehn machen 1 bis 12 der Tests von `GitChildTests` und `HostCommandTests` rot, darunter:

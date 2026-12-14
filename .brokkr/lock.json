@@ -167,6 +167,7 @@
     "tests/TirNaNog.Tests/HarnessEnabledTests.cs": "sha256:8c5bbafefc5841f1da110bd447155d89b66c416c38dcb955d740feb6a17933c0",
     "tests/TirNaNog.Tests/HarnessMaintenanceTests.cs": "sha256:a96ffabe2c6a2f174c19e326dab93e469895110a5567178f0251664b372dba6a",
     "tests/TirNaNog.Tests/HostCommandTests.cs": "sha256:a2f6f923d180cbb531599c7c72319efaae103af657dddcf1ac801ee43859f64b",
+    "tests/TirNaNog.Tests/HostLeftoverTests.cs": "sha256:d18f3a69543553015567899ea5256b6b224699aefc70b16c4b2ad5e9c9d7e48b",
     "tests/TirNaNog.Tests/HubHelloLimitTests.cs": "sha256:31191a2a709648a048b8c70c7d7eeb7a2cb15e184d6b524ea48ee0c26b3cd00f",
     "tests/TirNaNog.Tests/HubServiceTests.cs": "sha256:b9e64eae705dfbcfd92a821df702ca7300087edfda154a8985d1f0ebdf551479",
     "tests/TirNaNog.Tests/LineReaderTests.cs": "sha256:8df058b890dd2092d0823cff74eb18ea9a8c86ec783bd7fbadcd5ae0962f7cb3",
@@ -222,6 +223,7 @@
     "tests/TirNaNog.Tests/StreamSignalsTests.cs": "sha256:7296d7c3230ffa57e38adfd016072b0cc6ac83f1486530492d3755cef23c9b34",
     "tests/TirNaNog.Tests/SubscriptionGuardTests.cs": "sha256:06ad8ab67718550ec6fe2e066791e40ebbae656833647749bf21b944129b532e",
     "tests/TirNaNog.Tests/SyncBoardTests.cs": "sha256:dda1158ce997bc0dff696928f3c62359ad7f36a2e1f8e71e11b2a376760c751f",
+    "tests/TirNaNog.Tests/TestOrderTests.cs": "sha256:fe506eb3523c71e2002a14eaf1b181caaedd392f6ea40d4f4693db52a8391716",
     "tests/TirNaNog.Tests/TirNaNog.Tests.csproj": "sha256:1372f2235ca04536b2713b5677487677c6a6f2a6d08e9898cdda62b3b053f4dd",
     "tests/TirNaNog.Tests/UlidTests.cs": "sha256:9f4b81d76574c3328193f1b3439448b90f1d6b48b07f87c7739cd76423113cee",
     "tests/TirNaNog.Tests/UsageBoardTests.cs": "sha256:2a8ecc478a03d186eda6d91b924b1d67dc71ad57bac373c59fdb0e488e457827",
@@ -771,6 +773,16 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "PipeTaken"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "HostLeftover"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "TestOrder"
     }
   ],
   "resolvedCatalog": [

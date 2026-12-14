@@ -896,7 +896,8 @@ Nachweis:
   dem Aufräumen des Speichers stehen 256 Handles (vorher 250) und 85 Deskriptoren (vorher 67).
 - **Versuch** zum späten Schreiben, je System einmal: liest der Leser weiter, übersteht das Kind sein
   Schreiben überall; bricht er ab und schließt, übersteht es ein `cmd`-Kind unter Windows nicht.
-- `HostCommandTests` an wirklichen Skripten, acht neue Tests: nach einem Befehl, dessen Kind die Ausgabe
+- `HostCommandTests` an wirklichen Skripten (diese Tests stehen seit Plan 0006, Schritt 34, in
+  `HostLeftoverTests`, im Inhalt unverändert), acht neue Tests: nach einem Befehl, dessen Kind die Ausgabe
   hält (drei Formen), hängt kein Lesen an den Fäden des Dienstes, die offenen Leitungen werden abseits
   gelesen, und das endet mit dem Kind; ein Kind, das drei Sekunden nach dem Aufruf gut hundert Kilobyte in
   die Ausgabe schreibt, kommt damit zu Ende; mit der Grenze 1 werden nach einem zweiten Befehl nur noch

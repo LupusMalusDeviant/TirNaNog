@@ -71,7 +71,7 @@ public sealed class GitChildTests : IDisposable
 
         git.OpenReads.ShouldBe(0);
         git.LeftoverReads.ShouldBe(2);
-        Eventually(() => git.LeftoverReads == 0, TimeSpan.FromSeconds(20)).ShouldBeTrue();
+        Wait.Eventually(() => git.LeftoverReads == 0, TimeSpan.FromSeconds(20)).ShouldBeTrue();
     }
 
     /// <summary>
@@ -130,7 +130,7 @@ public sealed class GitChildTests : IDisposable
         git.IsWorkTree(Cwd).ShouldBeFalse();
 
         // Auf einem ausgelasteten Rechner braucht das Kind für seine dreitausend Zeilen über eine halbe Minute.
-        Eventually(() => File.Exists(marker), TimeSpan.FromSeconds(120)).ShouldBeTrue();
+        Wait.Eventually(() => File.Exists(marker), TimeSpan.FromSeconds(120)).ShouldBeTrue();
     }
 
     /// <summary>
@@ -191,41 +191,13 @@ public sealed class GitChildTests : IDisposable
         git.IsWorkTree(Cwd).ShouldBeFalse();
         watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(6));
         git.OpenReads.ShouldBe(0);
-        Eventually(() => git.LeftoverReads == 0, TimeSpan.FromSeconds(5)).ShouldBeTrue();
-    }
-
-    private static bool Eventually(Func<bool> condition, TimeSpan limit)
-    {
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        while (!condition())
-        {
-            if (watch.Elapsed > limit)
-            {
-                return false;
-            }
-
-            Thread.Sleep(50);
-        }
-
-        return true;
+        Wait.Eventually(() => git.LeftoverReads == 0, TimeSpan.FromSeconds(5)).ShouldBeTrue();
     }
 
     /// <summary>Ein „git", das eine Zeile ausgibt, ein Kind zurücklässt, das etwa acht Sekunden lebt, und endet.</summary>
     private string Held(string name, string first, int code) =>
         Script(name, [first, "start \"\" /b ping -n 9 127.0.0.1"], [first, "sleep 8 &"], code);
 
-    /// <summary>Ein Skript für diesen Rechner: unter Windows für cmd.exe, sonst für die Shell.</summary>
-    private string Script(string name, string[] windows, string[] unix, int code)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            var path = Path.Combine(_folder, name + ".cmd");
-            File.WriteAllLines(path, ["@echo off", .. windows, $"exit /b {code}"]);
-            return path;
-        }
-
-        var shell = Path.Combine(_folder, name);
-        Executable.Write(shell, string.Join('\n', ["#!/bin/sh", .. unix, $"exit {code}"]) + "\n");
-        return shell;
-    }
+    private string Script(string name, string[] windows, string[] unix, int code) =>
+        Scripts.Write(_folder, name, windows, unix, code);
 }
