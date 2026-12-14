@@ -458,16 +458,33 @@ public sealed class ProjectManager
     {
         var path = entry.Stored.Path;
         var exists = Directory.Exists(path);
-        var git = exists ? _git.Info(path) : null;
+        var answered = true;
+        var git = exists ? _git.Info(path, out answered) : null;
         var brokkr = exists ? ReadBrokkr(path) : null;
+        bool fellSilent;
         lock (_lock)
         {
             entry.Exists = exists;
-            entry.Git = git;
+
+            // Hat git nicht geantwortet, sagt das nichts über den Ordner: der letzte bekannte Stand gilt
+            // weiter (Vertrag 0004, Fehler und Grenzen; N49).
+            if (answered)
+            {
+                entry.Git = git;
+            }
+
+            fellSilent = !answered && !entry.GitSilent;
+            entry.GitSilent = !answered;
             entry.Brokkr = brokkr;
             entry.CheckedAt = _time.GetUtcNow();
             entry.Inspected = true;
             entry.Stale = false;
+        }
+
+        if (fellSilent)
+        {
+            // Einmal, nicht bei jedem Versuch: sonst füllte ein hängendes git das Protokoll.
+            _log.Write($"Projekt {entry.Stored.Id}: git hat nicht geantwortet; der letzte bekannte Git-Stand gilt weiter.");
         }
     }
 
@@ -540,6 +557,9 @@ public sealed class ProjectManager
         public bool Exists { get; set; } = true;
 
         public ProjectGit? Git { get; set; }
+
+        /// <summary>Beim letzten Lesen hat git nicht geantwortet; <see cref="Git"/> ist dann der Stand von davor.</summary>
+        public bool GitSilent { get; set; }
 
         public ProjectBrokkr? Brokkr { get; set; }
 

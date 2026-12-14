@@ -108,7 +108,7 @@ public sealed class GitTests
             var git = new Git();
 
             git.IsWorkTree(folder).ShouldBeFalse();
-            git.Info(folder).ShouldBeNull();
+            git.Info(folder, out _).ShouldBeNull();
             git.Worktrees(folder).ShouldBeNull();
         }
         finally
@@ -120,7 +120,7 @@ public sealed class GitTests
     [Fact]
     public void A_missing_folder_and_a_missing_git_are_answers_and_no_errors()
     {
-        new Git().Info(Path.Combine(Path.GetTempPath(), "tirnanog-gibt-es-nicht")).ShouldBeNull();
+        new Git().Info(Path.Combine(Path.GetTempPath(), "tirnanog-gibt-es-nicht"), out _).ShouldBeNull();
 
         var folder = Directory.CreateTempSubdirectory("tirnanog-ohne-git-").FullName;
         try
@@ -128,7 +128,7 @@ public sealed class GitTests
             var missing = new Git("git-das-es-nicht-gibt");
 
             missing.IsWorkTree(folder).ShouldBeFalse();
-            missing.Info(folder).ShouldBeNull();
+            missing.Info(folder, out _).ShouldBeNull();
             missing.AddWorktree(folder, Folder, "tnn/a", null).Ok.ShouldBeFalse();
         }
         finally
@@ -144,9 +144,9 @@ public sealed class GitTests
         using var repo = new TempRepo();
         var git = new Git();
 
-        var clean = git.Info(repo.Path);
+        var clean = git.Info(repo.Path, out _);
         File.WriteAllText(Path.Combine(repo.Path, "neu.txt"), "x");
-        var dirty = git.Info(repo.Path);
+        var dirty = git.Info(repo.Path, out _);
 
         clean.ShouldNotBeNull();
         clean.Branch.ShouldBe("main");
@@ -165,7 +165,7 @@ public sealed class GitTests
         {
             TempRepo.Run(folder, "init", "-q", "-b", "main");
 
-            var info = new Git().Info(folder);
+            var info = new Git().Info(folder, out _);
 
             info.ShouldNotBeNull();
             info.Branch.ShouldBe("main");

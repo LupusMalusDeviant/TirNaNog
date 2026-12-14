@@ -90,6 +90,7 @@ public sealed class Hub : IAsyncDisposable
     /// Womit Quellen gefragt und gestartet werden; ohne das bleibt jede Quelle stumm, und keine beschriebene CLI
     /// gilt als installiert.
     /// </param>
+    /// <param name="git">Der Zugriff auf git für Projekte und Worktrees; ohne Angabe das git des Rechners.</param>
     public static Hub Open(
         HubOptions options,
         IPtyFactory ptyFactory,
@@ -97,7 +98,8 @@ public sealed class Hub : IAsyncDisposable
         TimeProvider time,
         string version,
         IFeedTransport? feedTransport = null,
-        SourceServices? sourceServices = null)
+        SourceServices? sourceServices = null,
+        Git? git = null)
     {
         // Erst die Pipe: sie ist die Sperre gegen einen zweiten Dienst. Wer sie nicht bekommt, darf die
         // Ablage nicht öffnen, sonst gälten dort die Sitzungen des laufenden Dienstes als verwaist.
@@ -125,7 +127,7 @@ public sealed class Hub : IAsyncDisposable
             harnesses.Detected = sessions.Harnesses;
             harnesses.Running = () => sessions.List(includeEnded: false);
             var maintenance = new HarnessMaintenance(harnessStore, harnesses, sessions, sourceServices?.Host, time, log);
-            var projects = new ProjectManager(projectStore, new Git(), time, log, () => sessions.List(includeEnded: false));
+            var projects = new ProjectManager(projectStore, git ?? new Git(), time, log, () => sessions.List(includeEnded: false));
             sessions.Projects = projects;
             sources = new SourceManager(
                 sourceStore,

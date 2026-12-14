@@ -10,7 +10,8 @@ von dem der Hub nur den Namen der Variable kennt; dafür gelten dort die Regeln 
 12, 13 und 20 hier, und die Regeln 19 und 21 hier sind ergänzt; die offenen Punkte 2 und 4 sind beantwortet
 · Nachtrag N45 vom 2026-12-12 und Nachträge N46 und N47 vom 2026-12-13 (ein schon gespeichertes Profil, das
 die Regeln für Argumente oder für die Umgebung nicht erfüllt) zur Abnahme, unten · Nachtrag N48 vom
-2026-12-14 (die Frist eines `git`-Aufrufs gilt auch für seine Ausgabe) zur Abnahme, unten
+2026-12-14 (die Frist eines `git`-Aufrufs gilt auch für seine Ausgabe) und Nachtrag N49 vom 2026-12-14
+(antwortet `git` nicht, gilt der letzte bekannte Git-Stand – und kein halber) zur Abnahme, unten
 
 Deckt Stufe C des Plans 0002 (Schritte 16 bis 20). Entscheidung dahinter: ADR 0004 (Profile aus CLI mal
 Modell-Quelle). Der Nutzer hat den Vertrag am 2026-12-09 abgenommen, mit den Änderungen an den Verträgen
@@ -378,7 +379,8 @@ Mit diesem Vertrag am 2026-12-09 abgenommen:
   Start der CLI, bleibt der Worktree stehen (er ist leer und sauber) und wird in der Fehlermeldung genannt.
 - Ein `git`-Aufruf, der länger als 10 Sekunden braucht, wird abgebrochen; für die Auskunft gilt dann der
   letzte bekannte Stand, das Anlegen meldet `-32009`. *Was gilt, wenn `git` selbst endet, ein Kind von ihm
-  aber die Ausgabe offen hält, steht in N48 (unten).*
+  aber die Ausgabe offen hält, steht in N48 (unten); was „der letzte bekannte Stand" im Einzelnen heißt,
+  in N49.*
 - Verschwindet ein Projektordner, bleibt das Projekt mit `exists: false` stehen; neue Sitzungen darin
   scheitern mit `-32004`.
 - Ändert sich der Endpunkt einer Quelle, sind die Profile, die sie nennen, bis zur nächsten Abfrage nicht
@@ -649,7 +651,7 @@ Was bleibt:
 - Für die Auskunft heißt „keine Antwort", was es im Code schon für einen Aufruf hieß, der die Frist
   überschreitet: das Projekt zeigt keinen Git-Stand, bis ein Aufruf wieder antwortet. „Fehler und Grenzen"
   sagt dazu „der letzte bekannte Stand" – das passt nicht zusammen und ist nicht untersucht (Plan 0006,
-  Punkt 28).
+  Punkt 28). *Seit N49 behoben: der letzte bekannte Stand gilt weiter.*
 - Solange solche Kinder leben, kosten sie wie in Vertrag 0006, N37: unter Windows zwei Fäden je Aufruf,
   unter Linux bis zu zwei Deskriptoren, durch die Grenze höchstens 32.
 - Welche Hooks oder Helfer auf dem Rechner des Nutzers ein solches Kind zurücklassen, ist nicht bekannt.
@@ -678,7 +680,70 @@ Nachweis:
   das nur die Messung dort.
 - **Nicht geprüft:** an der Native-AOT-Datei und über den Dienst – die Tests rufen `Git` direkt. Dass ein
   Projekt oder ein Worktree über `project.list` und `worktree.create` so ankommt, wie b und c sagen, ist
-  nicht nachgestellt.
+  nicht nachgestellt. *Für die Auskunft zum Projekt seit N49 über den Dienst geprüft.*
+
+## Nachtrag vom 2026-12-14 – antwortet `git` nicht, gilt der letzte bekannte Git-Stand (N49, zur Abnahme)
+
+Aus Plan 0006, Schritt 28. „Fehler und Grenzen" sagt seit der Abnahme: wird ein `git`-Aufruf nach der Frist
+abgebrochen, gilt für die Auskunft der letzte bekannte Stand. Der Dienst hielt das nicht ein, auf zwei
+Weisen:
+
+- Antwortete schon die erste Frage (ist der Ordner ein Arbeitsbaum?) nicht, verschwand der Stand: das
+  Projekt zeigte `git: null`, und das heißt nach dem Datentyp „kein Git-Repo, oder git fehlt".
+- Antwortete nur eine der drei Fragen danach nicht, zeigte das Projekt einen halben Stand. Blieb die Frage
+  nach den Änderungen ohne Antwort, stand `dirty: false` da – „sauber", obwohl es niemand wusste.
+
+Beides ist nachgestellt (siehe Nachweis). Der Satz in „Fehler und Grenzen" bleibt, wie er abgenommen ist;
+dieser Nachtrag sagt, was er im Einzelnen heißt.
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N49 a | Fehler und Grenzen; Datentyp `Project` | **Hat `git` beim Lesen des Stands nicht geantwortet, bleibt `git` am Projekt, wie es zuletzt gelesen wurde.** „Nicht geantwortet" heißt: der Aufruf wurde nach der Frist beendet, oder seine Ausgabe war nicht zu Ende gelesen (N48 b). Eine Mitteilung `project.changed` gibt es deswegen nicht. |
+| N49 b | Regel 3 | **Einen halben Stand gibt es nicht.** Der Stand entsteht aus vier Aufrufen (Arbeitsbaum, Commit, Zweig, Änderungen); antwortet einer davon nicht, gilt das ganze Lesen als ohne Antwort, und die Aufrufe danach entfallen. Ein Lesen kostet bei einem `git`, das schweigt, damit eine Frist (im Fall von N48 a die doppelte) statt bis zu drei. |
+| N49 c | Datentyp `Project` | **Eine Antwort bleibt eine Antwort.** Sagt `git`, der Ordner sei kein Arbeitsbaum, fehlt `git` oder lässt es sich nicht starten, ist `git` am Projekt `null` wie bisher; fehlt der Ordner, ebenso, mit `exists: false`. Auch ein Aufruf, der mit einem Fehler endet, hat geantwortet: ein Repo ohne Commit hat einen Zweig und keinen `head`. |
+| N49 d | – | **Gab es noch keinen Stand, gibt es auch keinen letzten:** bei einem eben angelegten Projekt und nach einem Neustart des Dienstes bleibt `git` so lange `null`, bis ein Lesen antwortet. In der Ablage steht der Stand nicht. |
+| N49 e | Mitteilungen | **Der Dienst versucht es im gewohnten Takt wieder** – wenn eine Sitzung im Projekt den Zustand wechselt, sonst alle 30 Sekunden, solange ein Client verbunden ist. `project.list` fragt `git` dafür nicht eigens: die Liste wartet nicht jedes Mal von neuem auf ein `git`, das schweigt. |
+| N49 f | Protokoll des Dienstes | **Im Protokoll steht es einmal je Schweigen:** „Projekt `<id>`: git hat nicht geantwortet; der letzte bekannte Git-Stand gilt weiter." Die nächste solche Zeile kommt erst, nachdem `git` für das Projekt wieder geantwortet hat. |
+| N49 g | Regel 3 | **`Git` sagt beim Stand dazu, ob `git` geantwortet hat**, und der Dienst lässt sich mit einem eigenen Zugriff auf `git` öffnen (ohne Angabe das `git` des Rechners); so prüfen die Tests den Fall über den Dienst. Die Aufrufe von `git` sind dieselben wie in N7. |
+
+Was bleibt:
+
+- **Der Client sieht nicht, dass der Stand alt ist.** `Project` hat kein Feld dafür; eines wäre eine
+  Änderung am Datentyp und am Protokoll (Vertrag 0002) und ist nicht gebaut. Wie alt der Stand werden darf,
+  ist nicht begrenzt: er gilt, bis `git` wieder antwortet (Plan 0006, Punkt 29).
+- **Nur die Auskunft zum Projekt ist geändert.** Die Liste der Worktrees zeigt für einen Worktree weiter
+  `dirty: false`, wenn die Frage nach seinen Änderungen ohne Antwort bleibt, und `worktree.remove` ohne
+  `force` ruft dann `git worktree remove` ohne `--force` – das lehnt `git` bei Änderungen selbst ab. Am
+  Code gelesen, nicht nachgestellt (Plan 0006, Punkt 30).
+- **Antwortet die Frage nach den Änderungen mit einem Fehler** (ein beschädigter Index etwa), zeigt das
+  Projekt `dirty: false`. Das war vor diesem Nachtrag so und fällt unter c; es steht mit in Punkt 30.
+- Ein Lesen, das nicht antwortet, hält den Takt für alle Projekte so lange auf, wie es dauert – wie bisher.
+
+Nachweis:
+
+- `ProjectGitAnswerTests`, elf Tests. Sechs über den Dienst, mit dem echten Client und einem Skript an der
+  Stelle von `git`, das antwortet, schweigt oder „kein Repo" sagt: schweigt `git`, zeigt `project.list`
+  den Stand von davor, es gibt keine Mitteilung, und die Liste fragt `git` nicht noch einmal; schweigt nur
+  die Frage nach den Änderungen, wird kein halber Stand mitgeteilt; sagt `git` „kein Repo", geht der Stand;
+  verschwindet der Ordner, geht er auch, und das Protokoll nennt kein Schweigen; ein Projekt, für das `git`
+  nie geantwortet hat, hat keinen Stand, bis es antwortet; das Protokoll nennt ein Schweigen einmal und das
+  nächste erst nach einer Antwort. Fünf an `Git` selbst: für jede der vier Fragen, dass ihr Schweigen als
+  „keine Antwort" zurückkommt und die Fragen danach nicht mehr gestellt werden; und dass ein fehlendes
+  `git` und „kein Repo" Antworten sind. Dazu in `GitChildTests`: eine Ausgabe, die ein Kind offen hält
+  (N48 b), ist für den Stand „keine Antwort".
+- Am Stand davor nachgestellt, über den Dienst: mitgeteilt wurde erst der Stand, dann `git: null`, dann
+  wieder ein Stand; und im zweiten Fall der neue Zweig mit `dirty: false`, obwohl das Skript eine
+  ungesicherte Änderung meldet, sobald es antwortet.
+- Zusammen mit `GitChildTests`, `GitTests`, `ProjectServiceTests` und `ArchitectureTests` 97 Tests, unter
+  Windows und im Linux-Container 0 rot, je drei Läufe.
+- Gegenprobe unter Windows, fünfzehn Veränderungen an `Git`, an der Projektverwaltung und am Öffnen des
+  Dienstes; jede macht 1 bis 11 Tests rot. Darunter: den Stand auch bei Schweigen überschreiben (wie
+  vorher); ein Schweigen bei jeder der vier Fragen einzeln übergehen; „kein Repo" und einen ganzen Stand
+  als Schweigen werten; einen verschwundenen Ordner als Schweigen werten; das Protokoll jedes Mal, nie
+  wieder oder gar nicht schreiben lassen; das Projekt nach einem Schweigen als ungelesen führen. Der erste
+  Lauf ließ eine grün (Schweigen nur bei der Frage nach dem Zweig); dafür kam der Test je Frage dazu.
+- **Nicht geprüft:** an der Native-AOT-Datei; mit einem echten `git`, das hängt (ein Repo auf einem
+  Netzlaufwerk, das nicht antwortet, etwa) – das Skript schweigt nur; an der Oberfläche.
 
 ## Befund zur Bindung je CLI – abgenommen am 2026-12-09
 

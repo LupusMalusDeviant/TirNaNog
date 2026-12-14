@@ -11,6 +11,12 @@ public sealed record GitResult(int ExitCode, string Output, string Error)
 {
     public bool Ok => ExitCode == 0;
 
+    /// <summary>
+    /// git hat in der Frist keine Antwort gegeben: es lief noch, oder seine Ausgabe war nicht zu Ende gelesen.
+    /// Über den Ordner sagt das nichts – anders als ein git, das fehlt, oder eines, das „kein Repo" sagt.
+    /// </summary>
+    public bool TimedOut { get; init; }
+
     /// <summary>Was git zum Fehler gesagt hat, in einer Zeile.</summary>
     public string Message
     {
@@ -108,28 +114,57 @@ public sealed class Git
     /// <summary>Wie viele Leitungen gerade abseits weitergelesen werden, weil ein Kind von git sie offen hält.</summary>
     public int LeftoverReads => _drain.Reads;
 
-    /// <summary>Der Git-Stand des Ordners; null, wenn er kein Arbeitsbaum ist oder git fehlt.</summary>
-    public ProjectGit? Info(string folder)
+    /// <summary>
+    /// Der Git-Stand des Ordners – null, wenn er kein Arbeitsbaum ist, git fehlt oder git nicht antwortet –,
+    /// und ob git geantwortet hat. Der Stand entsteht aus vier Aufrufen; antwortet
+    /// einer davon in der Frist nicht, gibt es keinen Stand – auch keinen halben, der etwa „sauber" sagte, weil
+    /// die Frage nach den Änderungen ohne Antwort blieb –, und die übrigen Aufrufe entfallen (Vertrag 0004, N49).
+    /// </summary>
+    /// <param name="answered">
+    /// false: git hat nicht geantwortet, und null heißt dann nicht „kein Repo". Ein git, das fehlt, und ein
+    /// Ordner, der kein Arbeitsbaum ist, sind Antworten.
+    /// </param>
+    public ProjectGit? Info(string folder, out bool answered)
     {
-        if (!IsWorkTree(folder))
+        answered = false;
+        var inside = Run(folder, GitCommands.InsideWorkTree);
+        if (inside.TimedOut)
         {
             return null;
         }
 
+        if (!IsInside(inside))
+        {
+            answered = true;
+            return null;
+        }
+
         var head = Run(folder, GitCommands.Head);
+        if (head.TimedOut)
+        {
+            return null;
+        }
+
         var branch = Run(folder, GitCommands.CurrentBranch);
+        if (branch.TimedOut)
+        {
+            return null;
+        }
+
         var status = Run(folder, GitCommands.Status);
+        if (status.TimedOut)
+        {
+            return null;
+        }
+
+        answered = true;
         return new ProjectGit(
             branch.Ok && branch.Output.Trim() is { Length: > 0 } name ? name : null,
             head.Ok && head.Output.Trim() is { Length: > 0 } sha ? sha : null,
             status.Ok && status.Output.Trim().Length > 0);
     }
 
-    public bool IsWorkTree(string folder)
-    {
-        var inside = Run(folder, GitCommands.InsideWorkTree);
-        return inside.Ok && inside.Output.Trim() == "true";
-    }
+    public bool IsWorkTree(string folder) => IsInside(Run(folder, GitCommands.InsideWorkTree));
 
     /// <summary>Alle Worktrees des Repos, der Hauptordner zuerst; null, wenn git die Liste nicht liefert.</summary>
     public IReadOnlyList<GitWorktree>? Worktrees(string folder)
@@ -150,6 +185,8 @@ public sealed class Git
 
     public GitResult RemoveWorktree(string repo, string path, bool force) =>
         Run(repo, GitCommands.WorktreeRemove(path, force), changing: true);
+
+    private static bool IsInside(GitResult inside) => inside.Ok && inside.Output.Trim() == "true";
 
     /// <param name="changing">Der Aufruf ändert etwas; was daraus wurde, sagt sein Exitcode, nicht seine Ausgabe.</param>
     private GitResult Run(string folder, IReadOnlyList<string> arguments, bool changing = false)
@@ -203,7 +240,10 @@ public sealed class Git
             if (!process.WaitForExit(_limit))
             {
                 process.Kill(entireProcessTree: true);
-                return new GitResult(-1, string.Empty, $"git hat nach {_limit.TotalSeconds:0.#} Sekunden nicht geantwortet.");
+                return new GitResult(-1, string.Empty, $"git hat nach {_limit.TotalSeconds:0.#} Sekunden nicht geantwortet.")
+                {
+                    TimedOut = true,
+                };
             }
 
             // git ist zu Ende, seine Ausgabe nicht unbedingt: ein Kind, das es zurücklässt – ein Hook etwa, der
@@ -220,7 +260,10 @@ public sealed class Git
                         code,
                         string.Empty,
                         code == 0 ? string.Empty : $"git endete mit Exitcode {code}; seine Meldung dazu war nach {seconds} Sekunden nicht zu Ende gelesen.")
-                    : new GitResult(-1, string.Empty, $"Die Ausgabe von git war nach {seconds} Sekunden nicht zu Ende gelesen.");
+                    : new GitResult(-1, string.Empty, $"Die Ausgabe von git war nach {seconds} Sekunden nicht zu Ende gelesen.")
+                    {
+                        TimedOut = true,
+                    };
             }
 
             return new GitResult(process.ExitCode, reads.Output, reads.Error);

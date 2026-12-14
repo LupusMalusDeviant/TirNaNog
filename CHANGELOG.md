@@ -319,6 +319,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Antwortete `git` nicht in der Frist, verlor ein Projekt seinen Git-Stand, als wäre der Ordner kein Repo
+  mehr; blieb nur die Frage nach den Änderungen ohne Antwort, zeigte es „sauber". Jetzt gilt der letzte
+  bekannte Stand weiter, bis `git` wieder antwortet, einen halben Stand gibt es nicht, und das Protokoll des
+  Dienstes nennt es einmal je Schweigen (Vertrag 0004, N49; Plan 0006, Schritt 28).
 - Ließ `git` ein Kind zurück, das seine Ausgabe offen hielt – ein Hook etwa, der etwas im Hintergrund
   startet –, wartete der Dienst ohne Frist, bis das Kind endete, und mit ihm alles, was auf den Stand des
   Projekts oder auf einen Worktree wartete. Jetzt gilt die Frist auch für die Ausgabe: ein lesender Aufruf

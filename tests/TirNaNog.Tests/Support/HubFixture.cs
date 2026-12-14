@@ -26,6 +26,7 @@ public sealed class HubFixture : IAsyncDisposable
     /// <param name="start">
     /// Ohne das belegt der Dienst nur seine Pipe und nimmt noch nichts an, bis der Test <see cref="Start"/> ruft.
     /// </param>
+    /// <param name="git">Ein eigener Zugriff auf git, etwa auf ein Skript an seiner Stelle; sonst das echte git.</param>
     public HubFixture(
         string? dataDir = null,
         FakeHost? host = null,
@@ -35,7 +36,8 @@ public sealed class HubFixture : IAsyncDisposable
         bool recordSignals = false,
         FakeSourceProbe? probe = null,
         FakeSourceProcesses? processes = null,
-        bool start = true)
+        bool start = true,
+        Git? git = null)
     {
         OwnsDataDir = dataDir is null;
         DataDir = dataDir ?? Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
@@ -45,7 +47,7 @@ public sealed class HubFixture : IAsyncDisposable
         Probe = probe ?? new FakeSourceProbe();
         Processes = processes ?? new FakeSourceProcesses(Time);
         IReadOnlyList<IHarnessAdapter> adapters = [.. AdapterCatalog.Create(Host), Signals];
-        Hub = Hub.Open(Options, Ptys, adapters, Time, "0.1.0-test", feeds, new SourceServices(Probe, Processes, Host));
+        Hub = Hub.Open(Options, Ptys, adapters, Time, "0.1.0-test", feeds, new SourceServices(Probe, Processes, Host), git);
         if (start)
         {
             Start();

@@ -42,12 +42,17 @@ public sealed class GitChildTests : IDisposable
         var inside = git.IsWorkTree(Cwd);
         var listed = git.Worktrees(Cwd);
         var changes = git.Changes(Cwd);
+        var info = git.Info(Cwd, out var answered);
         watch.Stop();
 
         // Eine Ausgabe, die nicht zu Ende gelesen ist, deutet der Dienst nicht – auch nicht den Teil, der da ist.
         inside.ShouldBeFalse();
         listed.ShouldBeNull();
         changes.ShouldBeEmpty();
+
+        // Für den Stand eines Projekts heißt das „keine Antwort", nicht „kein Repo" (Vertrag 0004, N49).
+        info.ShouldBeNull();
+        answered.ShouldBeFalse();
         watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(6));
     }
 
