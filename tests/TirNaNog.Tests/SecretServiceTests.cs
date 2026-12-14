@@ -426,8 +426,10 @@ public sealed class SecretServiceTests
         (await client.SecretsStatusAsync(Cancel)).Keys.ShouldBe(0);
     }
 
-    [Fact]
-    public async Task A_source_that_takes_no_key_is_refused_as_such_even_when_the_store_is_damaged()
+    [Theory]
+    [InlineData(Vault)]
+    [InlineData(Keys)]
+    public async Task A_source_that_takes_no_key_is_refused_as_such_even_when_the_store_is_damaged(string table)
     {
         // Was an der Anfrage falsch ist, sagt der Dienst, bevor er den Speicher fragt: sonst hieße es
         // „innerer Fehler", und der Aufrufer wüsste nicht, dass seine Quelle gar keinen Schlüssel nimmt.
@@ -437,7 +439,7 @@ public sealed class SecretServiceTests
             await using var hub = Service(folder);
             var client = await hub.ConnectAsync();
             var ollama = await client.AddSourceAsync(new SourceAddParams("ollama", "Ollama", "http://127.0.0.1:11434"), Cancel);
-            Damage(folder);
+            Damage(folder, table);
 
             var set = await FailsAsync(() => client.SetSourceKeyAsync(ollama.Id, Value(), Cancel));
             var clear = await FailsAsync(() => client.ClearSourceKeyAsync(ollama.Id, Cancel));
@@ -455,8 +457,14 @@ public sealed class SecretServiceTests
         }
     }
 
-    [Fact]
-    public async Task A_key_in_the_wrong_form_is_refused_as_such_even_when_the_store_is_damaged()
+    /// <summary>
+    /// Beschädigt ist einmal die Tabelle des Speichers, einmal die der Schlüssel: die Form des Schlüssels
+    /// prüft der Dienst, bevor er eine von beiden liest – auch nicht für den Stand der Quelle.
+    /// </summary>
+    [Theory]
+    [InlineData(Vault)]
+    [InlineData(Keys)]
+    public async Task A_key_in_the_wrong_form_is_refused_as_such_even_when_the_store_is_damaged(string table)
     {
         var folder = Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
         try
@@ -464,7 +472,7 @@ public sealed class SecretServiceTests
             await using var hub = Service(folder);
             var client = await hub.ConnectAsync();
             var source = await client.AddSourceAsync(Compatible(), Cancel);
-            Damage(folder);
+            Damage(folder, table);
 
             var failure = await FailsAsync(() => client.SetSourceKeyAsync(source.Id, "   ", Cancel));
 
@@ -506,8 +514,15 @@ public sealed class SecretServiceTests
         }
     }
 
-    /// <summary>Nimmt dem Speicher seine Tabelle weg, während der Dienst läuft: jede Frage nach seinem Stand scheitert.</summary>
-    private static void Damage(string folder) => Sql(folder, "DROP TABLE secret_vault");
+    /// <summary>Die Tabelle des Speichers selbst: ohne sie scheitert jede Frage nach seinem Stand.</summary>
+    private const string Vault = "secret_vault";
+
+    /// <summary>Die Tabelle der Schlüssel: ohne sie scheitert die Frage, ob eine Quelle einen gespeicherten hat.</summary>
+    private const string Keys = "source_keys";
+
+    /// <summary>Nimmt dem Speicher eine seiner Tabellen weg, während der Dienst läuft.</summary>
+    private static void Damage(string folder, string table = Vault) =>
+        Sql(folder, table == Keys ? "DROP TABLE source_keys" : "DROP TABLE secret_vault");
 
     /// <summary>Was unter den Quellen gespeichert ist, verschlüsselt wie in der Ablage; ändert sich mit jedem Speichern.</summary>
     private static string StoredKeys(string folder) =>

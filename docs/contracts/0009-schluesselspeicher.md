@@ -5,7 +5,7 @@ Entscheidung: `docs/adr/0008-schluessel-der-quellen-im-hub.md` · Bau: `docs/pla
 offen: die Nachträge N1 bis N6 aus dem Bau von Schritt 2, N7 bis N11 aus dem Bau von Schritt 3, N12 bis
 N15 aus dem Bau von Schritt 4, N16 bis N19 aus dem Bau von Schritt 5, N20 bis N27 aus dem Bau von
 Schritt 6, N28 aus dem Review vor dem ersten Push und N29 aus Plan 0006, Schritt 4 – mit N29 f aus
-Schritt 15 – (zur Abnahme, unten)
+Schritt 15 und N29 g aus Schritt 41 – (zur Abnahme, unten)
 
 ## Zweck
 
@@ -595,6 +595,14 @@ Was jetzt gilt:
   nicht passende Quelle weiter `-32011` mit ihrem Feld und nicht `-32603`; bisher fragte der Dienst den
   Stand zuerst. Für eine Quelle, die einen Schlüssel haben kann, bleibt es bei `-32603`, und der Fehler
   kommt, bevor etwas gespeichert oder gelöscht ist.
+- **N29 g – auch der Stand der Quelle wird davor nicht gelesen** (ergänzt am 2026-12-14, Plan 0006,
+  Schritt 41, zur Abnahme; Befund aus dem Review vor dem zweiten Push). N29 f galt nur für die Tabelle des
+  Speichers selbst. Zur Prüfung der Quelle gehörte aber ihr ganzer Stand, und für den fragt der Dienst,
+  ob unter ihr ein Schlüssel liegt – in der Tabelle der Schlüssel. Fehlte die, bekam ein Schlüssel in
+  falscher Form bei `source.key.set` `-32603` statt `-32011` mit `field: "key"`. Jetzt prüft `set` die
+  Quelle, ohne ihren Stand zu lesen, dann die Form des Schlüssels, und liest erst danach aus der Ablage.
+  `source.key.clear` braucht den Stand weiterhin, weil es ihn zurückgibt, wenn nichts zu löschen war; dort
+  ändert sich nichts.
 - Beide Schritte in **einem** Zug der Ablage gibt es weiterhin nicht: Quellen und Schlüssel liegen in
   derselben Datei, gehören aber zwei Modulen mit je eigener Verbindung. Die Reihenfolge macht den Abbruch
   ungefährlich, nicht unmöglich.
@@ -640,6 +648,13 @@ Nachweis:
   Ablage. Am Stand davor die ersten beiden rot (`-32603` statt `-32011`). Gegenprobe mit sechs
   Veränderungen (Stand vor der Prüfung der Quelle, vor der Prüfung des Schlüssels, nach dem Löschen, gar
   nicht gelesen), jede rot.
+- Zu N29 g: die ersten beiden dieser Tests laufen jetzt je zweimal, einmal ohne die Tabelle `secret_vault`,
+  einmal ohne `source_keys`. Am Stand davor rot: der Schlüssel in falscher Form ohne `source_keys`
+  (`-32603` statt `-32011`), 1 von 21, zwei Läufe. Mit der Korrektur die fünf Klassen zum Speicher und zu
+  den Quellen 118 Tests, 0 rot, drei Läufe. Gegenprobe mit sechs Veränderungen (der Stand der Quelle
+  wieder vor der Prüfung des Schlüssels; die Art der Quelle oder die Quelle selbst nicht geprüft; jede Art
+  erlaubt; die Änderung vor der Prüfung; der Stand des Speichers vor der Form des Schlüssels), jede rot.
+  Nicht geprüft: die AOT-Fassung an diesem Fall – der Weg ist derselbe wie bei N29 f.
 - Native AOT: die Befehlszeile aus dem Arbeitsstand, mit `scripts\publish.ps1 -Out` in einen Scratch-Ordner
   gebaut (signiert, „Valid"), als Dienst mit eigenem Datenordner und eigener Pipe; Passwort und Schlüssel
   erfunden, zur Laufzeit erzeugt und nie ausgegeben. Der gewöhnliche Weg: das Protokoll nennt „Schlüssel der

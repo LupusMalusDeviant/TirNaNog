@@ -313,13 +313,22 @@ public sealed class SourceManager : IDisposable
     /// </summary>
     public ModelSource RequireKeyed(string sourceId)
     {
-        var entry = Require(sourceId);
         lock (_lock)
         {
-            return entry.Stored.Kind == SourceRules.CompatibleKind
-                ? Snapshot(entry)
-                : throw Invalid("sourceId", "Einen gespeicherten Schlüssel kann nur eine Quelle der Art „kompatibel“ haben.");
+            return Snapshot(KeyedEntry(sourceId));
         }
+    }
+
+    /// <summary>
+    /// Die Prüfung allein, ohne den Stand der Quelle: für ihn fragte der Dienst die Tabelle der Schlüssel,
+    /// und scheitert das, ginge es jeder weiteren Prüfung der Anfrage vor (Vertrag 0009, N29 g).
+    /// </summary>
+    private Entry KeyedEntry(string sourceId)
+    {
+        var entry = Require(sourceId);
+        return entry.Stored.Kind == SourceRules.CompatibleKind
+            ? entry
+            : throw Invalid("sourceId", "Einen gespeicherten Schlüssel kann nur eine Quelle der Art „kompatibel“ haben.");
     }
 
     /// <summary>
@@ -333,6 +342,21 @@ public sealed class SourceManager : IDisposable
         lock (_lock)
         {
             return change(RequireKeyed(sourceId));
+        }
+    }
+
+    /// <summary>
+    /// Wie oben, für eine Änderung, die den Stand der Quelle nicht braucht: geprüft wird die Quelle, gelesen
+    /// wird für sie nichts. Was <paramref name="change"/> an der Anfrage prüft, kommt so vor jedem Lesen der
+    /// Ablage (Vertrag 0009, N29 f und g).
+    /// </summary>
+    public T WhileKeyed<T>(string sourceId, Func<T> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        lock (_lock)
+        {
+            _ = KeyedEntry(sourceId);
+            return change();
         }
     }
 

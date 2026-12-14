@@ -59,8 +59,9 @@ public sealed class SecretManager : IDisposable
             // Geprüft wird die Quelle einmal, unter der Sperre, und dort wird auch gespeichert: der Schlüssel
             // geht an die geprüfte Quelle – nicht an eine, die inzwischen unter ihrer Kennung entstanden ist
             // (N29 d). Den Stand des Speichers liest der Dienst erst danach: was an der Anfrage falsch ist,
-            // erfährt der Aufrufer auch dann, wenn der Speicher nicht antwortet.
-            before = _sources.WhileKeyed(sourceId, _ =>
+            // erfährt der Aufrufer auch dann, wenn der Speicher nicht antwortet. Auch der Stand der Quelle
+            // wird dafür nicht gelesen: er fragt die Tabelle der Schlüssel (N29 g).
+            before = _sources.WhileKeyed(sourceId, () =>
             {
                 if (SecretRules.NormalizeKey(key, out var problem) is null)
                 {

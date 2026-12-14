@@ -833,9 +833,15 @@ zwei stehen offen (40, 41).
     seiner Prüfung und dem blockierenden Lesen verfehlt, hält ihn nicht an. Offen: braucht eine gemeinsame
     Frist für beide Leser und eine Buchführung, die bis zum bestätigten Ende reicht – mehr als eine kleine
     Änderung, deshalb nicht in dieser Runde.
-41. [Claude-prüfbar] **Die Prüfung eines Schlüssels hängt an einer heilen Schlüsseltabelle** (mittel, in der
+41. [erledigt] [Claude-prüfbar] **Die Prüfung eines Schlüssels hängt an einer heilen Schlüsseltabelle** (mittel, in der
     Wirkung niedrig; `SecretManager.cs`). Ist `source_keys` beschädigt, kommt bei einem ungültigen
-    Schlüssel `-32603` statt `-32011` mit `field: "key"`; die Tests beschädigen nur `secret_vault`. Offen.
+    Schlüssel `-32603` statt `-32011` mit `field: "key"`; die Tests beschädigen nur `secret_vault`.
+    *Ergebnis:* behoben (Vertrag 0009, N29 g, zur Abnahme). `source.key.set` prüft die Quelle, ohne ihren
+    Stand zu lesen – für den fragte der Dienst die Tabelle der Schlüssel –, dann die Form des Schlüssels,
+    und liest erst danach aus der Ablage. `source.key.clear` bleibt, wie es ist. Nachweis: zwei Tests in
+    `SecretServiceTests` laufen jetzt mit jeder der beiden Tabellen; am Stand davor 1 von 21 rot (zwei
+    Läufe), danach fünf Klassen mit 118 Tests, 0 rot (drei Läufe). Gegenprobe mit sechs Veränderungen,
+    jede rot. **Nicht geprüft:** die AOT-Fassung an diesem Fall.
 42. [erledigt] [Claude-prüfbar] **Ein unerwarteter Fehler bei der Nachfrage heißt weiter „Pipe fehlt"** (mittel; aus dem
     Nachreview zu Schritt 38, `LocalPipeClient.cs`). Meldet Windows auf die Nachfrage weder „nicht gefunden"
     noch „keine Instanz frei" – etwa Ressourcenmangel –, gilt die Pipe als fehlend: `serve --stop` meldete
@@ -889,6 +895,22 @@ lag es nicht.
     die Fälle 2 bis 4 der Theorie grün (3 von 11 rot), jetzt sind auch sie rot (6 von 12). Ohne Fehler im
     Dienst, nur mit der langsamen Frage: 0 rot, vorher wie jetzt.
 
+### Aus den Prüfläufen zu Schritt 41 (2026-12-14)
+
+45. [Claude-prüfbar] **Zwei Tests hängen an den kurzen Fristen von `statusline` und `signal`.** Beim Prüfen
+    von Schritt 41 waren von fünf vollen Läufen unter Windows zwei rot, je 1 von 2670 und je ein anderer
+    Test: `StatuslineCommandTests.Inside_a_subscription_session_the_limits_reach_the_service_and_come_back_as_one_line`
+    (die Zeile blieb leer) und `SignalCommandTests.A_signal_from_inside_a_session_changes_its_state` (die
+    Sitzung blieb bei „startet"). Beide Befehle dürfen die CLI nie aufhalten und geben dem Dienst deshalb
+    nur 1 s und 0,5 s (Verträge 0005 und 0003); läuft die Frist ab, tun sie stillschweigend nichts – und
+    genau das sahen die Tests. Der Code beider Befehle ist seit ihrer Stufe unverändert und teilt keinen
+    Weg mit Schritt 41. Auf dem Rechner lief in der Zeit die Datenträgerbereinigung von Windows
+    (`cleanmgr`, rund zwei Drittel eines Kerns und Plattenlast); nach ihrem Ende war der Prüflauf grün, und
+    die Klasse `StatuslineCommandTests` allein war es auch währenddessen (drei Läufe). Das macht fremde Last
+    als Ursache plausibel, bewiesen ist es nicht. Offen: die Tests sollten das aushalten – etwa indem der
+    nachgestellte Rechner der Tests den Befehlen eine längere Frist gibt, wo nicht gerade die Frist selbst
+    geprüft wird. Die Fristen im Programm bleiben, wie die Verträge sie nennen.
+
 ## Risiken
 
 - Die Befunde 7 bis 12 und 14 stammen aus einem Lesen des Codes, nicht aus einem Lauf. Einer oder mehrere
@@ -916,7 +938,7 @@ lag es nicht.
    unter „Fehler"; Nachtrag vom 2026-12-13 zur Frist der Anmeldung, mit der Abweichung für
    `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert; Nachtrag vom 2026-12-14 zur Pipe ohne freie Instanz; zweiter Nachtrag vom 2026-12-14 aus dem Review vor dem Push; dritter Nachtrag vom 2026-12-14: nur „nicht gefunden" heißt „kein Dienst da"), Vertrag 0003 (Nachtrag zu B5, mit der Ergänzung vom 2026-12-14 zum leeren Namen), Vertrag 0004 N46 bis N52 mit der Ergänzung N51 e (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes; N50 folgt deiner Entscheidung vom 2026-12-14), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
    Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war; bei N37: ob die Grenze von 16 Befehlen passt), Vertrag 0009
-   N29 a bis f.
+   N29 a bis g.
 8. Punkt 29 entscheiden: ob ein Client sehen soll, dass der Git-Stand eines Projekts alt ist, weil `git`
    nicht antwortet (seit Schritt 28 gilt dann der letzte bekannte Stand weiter). Dazu Punkt 31: ob die
    Oberfläche einen Worktree entfernen können soll, dessen Änderungen sich nicht feststellen lassen.

@@ -319,6 +319,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- War in der Ablage die Tabelle der gespeicherten Schlüssel beschädigt, bekam ein Schlüssel in falscher
+  Form bei `source.key.set` einen inneren Fehler (`-32603`) statt der Auskunft, was an ihm falsch ist
+  (`-32011` mit `field: "key"`). Jetzt prüft der Dienst die Anfrage, bevor er die Ablage liest (Vertrag
+  0009, N29 g; Plan 0006, Schritt 41).
 - Nannte Windows auf die Nachfrage nach der Pipe des Dienstes einen unerwarteten Fehler (etwa zu wenig
   Speicher), galt die Pipe als fehlend: `tirnanog serve --stop` hätte „Es läuft kein Dienst" gemeldet, ein
   Befehl einen zweiten Dienst zu starten versucht. Jetzt heißt nur „nicht gefunden", dass kein Dienst da
