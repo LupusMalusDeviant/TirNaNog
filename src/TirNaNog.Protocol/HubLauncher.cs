@@ -24,7 +24,8 @@ public static class HubLauncher
     /// damit gestartet und die Verbindung erneut versucht. Ohne Dienst endet der Aufruf mit
     /// <see cref="TimeoutException"/>. Öffnet sich die Pipe, ist jemand da: er hat für seine Antwort so
     /// lange Zeit wie ein Dienst, der gerade startet, und bleibt sie aus, wird kein zweiter gestartet – der
-    /// Aufruf endet mit <see cref="HubNotAnsweringException"/> (Vertrag 0002, Nachtrag vom 2026-12-13).
+    /// Aufruf endet mit <see cref="HubNotAnsweringException"/> (Vertrag 0002, Nachtrag vom 2026-12-13). Dasselbe
+    /// gilt für eine Pipe, die es gibt, an der aber keine Instanz frei wird (Nachtrag vom 2026-12-14).
     /// </summary>
     public static async Task<HubClient> ConnectAsync(
         string pipeName,

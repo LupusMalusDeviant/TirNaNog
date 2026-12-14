@@ -3,6 +3,8 @@
   <!-- Nachrichten und Datentypen des Dienst-Protokolls (Vertrag 0002). JSON nur über den Quellgenerator. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- Für den einen Aufruf von Windows in LocalPipeClient (LibraryImport). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

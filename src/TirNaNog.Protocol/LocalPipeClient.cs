@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Principal;
 
@@ -14,7 +15,7 @@ namespace TirNaNog.Protocol;
 /// seine Pipes auf die Kennung des Nutzers an; mit ihr wird hier verglichen.
 /// </para>
 /// </summary>
-internal static class LocalPipeClient
+internal static partial class LocalPipeClient
 {
     public const string NotOwnedByUser = "Die Pipe gehört nicht dem angemeldeten Nutzer.";
 
@@ -38,6 +39,66 @@ internal static class LocalPipeClient
             throw;
         }
     }
+
+    /// <summary>
+    /// Wie oben, für den Steuerkanal. Dort heißt eine abgelaufene Frist „kein Dienst da", und wer das liest,
+    /// startet einen. Das stimmt nicht, wenn es die Pipe gibt und nur keine ihrer Instanzen frei ist – ein
+    /// Dienst, der nichts mehr annimmt, oder ein fremdes Programm unter demselben Namen: dann ist jemand da.
+    /// Er bekommt <paramref name="takenTimeout"/>, um eine Instanz frei zu machen, wie ein Dienst, der gerade
+    /// startet; danach endet der Versuch mit <see cref="HubNotAnsweringException"/> (Vertrag 0002, Nachtrag
+    /// vom 2026-12-14). Verschwindet die Pipe in der Zeit, bleibt es bei <see cref="TimeoutException"/>.
+    /// </summary>
+    public static async Task<NamedPipeClientStream> ConnectAsync(
+        string pipeName, TimeSpan timeout, TimeSpan takenTimeout, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ConnectAsync(pipeName, timeout, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException) when (IsTaken(pipeName))
+        {
+            // Weiter unten: wer da ist, bekommt die längere Frist.
+        }
+
+        if (takenTimeout > timeout)
+        {
+            try
+            {
+                return await ConnectAsync(pipeName, takenTimeout - timeout, cancellationToken).ConfigureAwait(false);
+            }
+            catch (TimeoutException) when (IsTaken(pipeName))
+            {
+                // Immer noch belegt.
+            }
+        }
+
+        throw new HubNotAnsweringException();
+    }
+
+    /// <summary>
+    /// Gibt es die Pipe, ohne dass eine ihrer Instanzen frei ist? Gefragt wird, ohne selbst zu verbinden.
+    /// Außerhalb von Windows gibt es den Fall nicht: dort kommt eine Verbindung zustande, sobald jemand die
+    /// Pipe hält, und es bleibt die Antwort aus.
+    /// </summary>
+    private static bool IsTaken(string pipeName)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        // Gibt es keine Instanz, kehrt der Aufruf sofort zurück und nennt die Pipe als nicht gefunden.
+        // Sonst wartet er die eine Millisekunde auf eine freie und nennt, dass keine frei wurde.
+        return !WaitNamedPipeW(@"\\.\pipe\" + pipeName, 1) && Marshal.GetLastPInvokeError() == NoFreeInstance;
+    }
+
+    /// <summary>ERROR_SEM_TIMEOUT: so meldet WaitNamedPipe eine Pipe, an der in der Zeit keine Instanz frei wurde.</summary>
+    private const int NoFreeInstance = 121;
+
+    [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool WaitNamedPipeW(string name, uint timeout);
 
     /// <summary>Im Zweifel nein: ist Besitzer oder Nutzer nicht lesbar, gilt die Pipe als fremd.</summary>
     [SupportedOSPlatform("windows")]

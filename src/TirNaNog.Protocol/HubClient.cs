@@ -53,7 +53,8 @@ public sealed class HubClient : IAsyncDisposable
     /// Verbindet und meldet an. Ist kein Dienst da, endet der Versuch nach <paramref name="timeout"/> mit
     /// <see cref="TimeoutException"/>; passt die Fassung nicht, mit <see cref="RpcException"/> -32001.
     /// Dieselbe Frist gilt danach für die Antwort auf <c>hub.hello</c>: bleibt sie aus, endet der Versuch
-    /// mit <see cref="HubNotAnsweringException"/> (Vertrag 0002, Nachtrag vom 2026-12-13).
+    /// mit <see cref="HubNotAnsweringException"/> (Vertrag 0002, Nachtrag vom 2026-12-13). Ebenso, wenn es die
+    /// Pipe gibt, aber keine ihrer Instanzen in der Frist frei wird (Nachtrag vom 2026-12-14).
     /// </summary>
     public static Task<HubClient> ConnectAsync(
         string pipeName,
@@ -66,7 +67,7 @@ public sealed class HubClient : IAsyncDisposable
     /// <summary>
     /// Wie oben, mit einer eigenen Frist für die Antwort auf <c>hub.hello</c>: <paramref name="timeout"/>
     /// sagt, wie lange die Pipe zum Öffnen haben darf, <paramref name="answerTimeout"/>, wie lange danach
-    /// der Dienst für seine Antwort.
+    /// der Dienst für seine Antwort – und wie lange insgesamt eine Pipe, die es gibt, für eine freie Instanz.
     /// </summary>
     public static async Task<HubClient> ConnectAsync(
         string pipeName,
@@ -76,7 +77,8 @@ public sealed class HubClient : IAsyncDisposable
         Action<string, JsonElement?>? onNotification,
         CancellationToken cancellationToken)
     {
-        var pipe = await LocalPipeClient.ConnectAsync(pipeName, timeout, cancellationToken).ConfigureAwait(false);
+        var pipe = await LocalPipeClient
+            .ConnectAsync(pipeName, timeout, answerTimeout, cancellationToken).ConfigureAwait(false);
         var connection = new RpcConnection(pipe, handler: null, onNotification);
         var reader = Task.Run(() => connection.RunAsync(CancellationToken.None), CancellationToken.None);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

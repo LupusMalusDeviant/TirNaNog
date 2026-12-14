@@ -319,6 +319,12 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Eine Pipe, die es gibt, an der aber keine Instanz frei ist, galt unter Windows als fehlender Dienst:
+  `tirnanog serve --stop` meldete „Es läuft kein Dienst" mit Exitcode 0, und Befehle und Oberfläche
+  starteten einen zweiten Dienst, der die Pipe nicht belegen kann. Jetzt gilt sie als belegt, wie eine
+  Pipe, an der niemand antwortet: die Meldung sagt das, der Exitcode ist 1, und gestartet wird nichts.
+  Vorher wartet der Client so lange auf eine freie Instanz, wie ein Dienst für seine Antwort Zeit hätte
+  (Vertrag 0002, Nachtrag vom 2026-12-14; Plan 0006, Schritt 25).
 - Der Dienst las den Git-Stand eines Projekts unter Umständen zweimal zugleich: beim Anlegen neben seinem
   Sekundentakt, und nach einem Start für die Liste der Projekte neben dem Takt – also jedes Mal, wenn die
   Oberfläche mit dem Dienst startet. Jetzt wartet, wer dazukommt, auf das laufende Lesen und nimmt dessen

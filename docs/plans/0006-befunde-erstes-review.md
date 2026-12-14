@@ -517,7 +517,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 
 ### Offen aus Schritt 21
 
-25. [Claude-prüfbar] **Eine Pipe, die es gibt, die aber keinen Client annimmt, gilt als fehlender Dienst**
+25. [erledigt] [Claude-prüfbar] **Eine Pipe, die es gibt, die aber keinen Client annimmt, gilt als fehlender Dienst**
     (niedrig; an der Native-AOT-Datei gesehen). `src/TirNaNog.Protocol/LocalPipeClient.cs`,
     `ConnectAsync`. Unter Windows lässt sich eine Pipe nicht öffnen, wenn keine ihrer Instanzen frei ist;
     die Laufzeit wartet dann wie bei einer fehlenden Pipe und meldet nach der Frist dasselbe. So steht es
@@ -528,6 +528,32 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     gibt (unter Windows etwa über `WaitNamedPipe` oder die Liste unter `\\.\pipe\`, ohne dabei selbst eine
     Verbindung aufzubauen), und eine besetzte Pipe wie eine stumme melden. Punkt 22 nimmt dem Fall den
     häufigsten Anlass, behebt ihn aber nicht für ein fremdes Programm unter demselben Namen.
+    *Ergebnis (2026-12-14):* der Befund stimmt und ist behoben; Vertrag 0002, Nachtrag vom 2026-12-14 (zur
+    Abnahme). Nachgestellt am Stand davor mit einer Pipe, deren einzige Instanz schon einen Client hat:
+    4 von 5 Tests rot, in zwei Läufen – das Verbinden endete mit dem Fehler für eine fehlende Pipe,
+    `serve --stop` meldete „Es läuft kein Dienst" mit Exitcode 0, `ls` startete einen Dienst und meldete
+    nach 15 s „hat aber seine Pipe nicht geöffnet". Jetzt fragt der Client unter Windows nach einer
+    abgelaufenen Frist, ob es die Pipe gibt (`WaitNamedPipe`, ohne selbst zu verbinden); gibt es sie, gilt
+    sie als belegt wie eine stumme: derselbe Fehler, dieselbe Meldung, Exitcode 1, kein zweiter Dienst.
+    **Dazu, über den Befund hinaus:** wer da ist, bekommt vorher die längere Frist – so lange wie die
+    Antwort auf `hub.hello`, beim ersten Versuch also 15 s statt 400 ms. Sonst hätte die Korrektur einen
+    Fall verschlechtert: ein gesunder Dienst, der für einen Augenblick keine Instanz frei hat, galt bisher
+    als fehlend, der Aufrufer startete einen zweiten (der sofort scheitert) und verband sich danach doch;
+    mit der Korrektur allein hätte er nach 400 ms „antwortet kein Dienst" gemeldet. Verschwindet die Pipe
+    während des Wartens, bleibt es bei „kein Dienst da". Nur der Steuerkanal; der Datenkanal eines
+    Terminals bleibt, wie er war. Nachweis: `PipeTakenTests`, fünf Tests, mit `HubHelloLimitTests` 16;
+    Gegenprobe mit neun Veränderungen, alle neun rot; Probe an der Native-AOT-Datei aus dem Arbeitsstand
+    (in einen Scratch-Ordner gebaut, signiert, „Valid") gegen eine Pipe, deren einzige Instanz ein Skript
+    belegt: `serve --stop` nach 1 s, `ls` und `serve` nach 15 s, jeweils Exitcode 1 und die Meldung; ohne
+    Pipe davor und danach „Es läuft kein Dienst" mit Exitcode 0; kein Prozess blieb zurück, der Datenordner
+    der Probe wurde nicht angelegt. `scripts/verify.ps1`: 2652 Tests, 0 rot, 7 übersprungen;
+    `scripts/verify.sh` im Linux-Container: 2652 Tests, 0 rot, 49 übersprungen. **Der erste Linux-Lauf war
+    rot** (1 von 2652): der Test „verschwindet die Pipe" – unter Linux kommt die Verbindung zu einer
+    besetzten Pipe zustande, und verschwindet die Pipe, bricht sie ab. Den Fall gibt es dort nicht; der Test
+    gilt jetzt nur unter Windows. **Nicht geprüft:** die Oberfläche am Fenster; ein wirklicher Dienst, der
+    nichts mehr annimmt; ein gesunder Dienst, der länger als 400 ms keine Instanz frei hat. **Was bleibt:**
+    verschwindet eine besetzte Pipe, während ein Befehl auf sie wartet, startet er den Dienst erst nach
+    den 15 s; und wem die besetzte Pipe gehört, prüft der Client nicht – dazu müsste er verbinden.
 26. [erledigt] [Claude-prüfbar] **Tests, die unter Linux ein Skript schreiben und sofort starten, scheitern
     gelegentlich an „Text file busy"** (niedrig; betrifft nur die Tests). Gesehen einmal, im ersten der
     beiden Linux-Läufe zu Schritt 21, an `HostCommandTests.A_command_tells_its_exit_code_and_its_output`:
@@ -771,7 +797,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0001 (Nachtrag vom
    2026-12-13 zur Kurzform je Plattform), Vertrag 0002 (Zeile `-32603`
    unter „Fehler"; Nachtrag vom 2026-12-13 zur Frist der Anmeldung, mit der Abweichung für
-   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 bis N51 (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes; N50 folgt deiner Entscheidung vom 2026-12-14), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
+   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert; Nachtrag vom 2026-12-14 zur Pipe ohne freie Instanz), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 bis N51 (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes; N50 folgt deiner Entscheidung vom 2026-12-14), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
    Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war; bei N37: ob die Grenze von 16 Befehlen passt), Vertrag 0009
    N29 a bis f.
 8. Punkt 29 entscheiden: ob ein Client sehen soll, dass der Git-Stand eines Projekts alt ist, weil `git`
