@@ -319,6 +319,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Tests, die ein Skript an der Stelle von `git` oder einer CLI starten, scheiterten auf einem ausgelasteten
+  Rechner: die Frist von einer halben Sekunde lief auch bei Aufrufen ab, die antworten sollten. Die Fristen
+  stehen jetzt an einer Stelle (`tests/TirNaNog.Tests/Support/Limits.cs`): eine großzügige, wo eine Antwort
+  erwartet wird, und zwei Sekunden, wo der Test das Ablaufen abwartet. Am Dienst ändert sich nichts
+  (Plan 0006, Schritt 32).
 - Tests, die unter Linux ein Skript schreiben und gleich starten, scheiterten gelegentlich an „Text file
   busy", wenn ein anderer Test im selben Augenblick einen Prozess abspaltete. Solche Dateien schreibt und
   kopiert jetzt ein Kindprozess, an einer Stelle für alle Testklassen

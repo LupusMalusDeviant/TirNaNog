@@ -12,7 +12,6 @@ namespace TirNaNog.Tests;
 /// </summary>
 public sealed class HostCommandTests : IDisposable
 {
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(60);
     private readonly string _folder = Directory.CreateTempSubdirectory("tirnanog-host-").FullName;
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
@@ -25,7 +24,7 @@ public sealed class HostCommandTests : IDisposable
     {
         var script = Script("endet", ["echo lief"], ["echo lief"], code);
 
-        var result = new SystemHost().Run(script, ["mcp", "add"], Limit).ShouldNotBeNull();
+        var result = new SystemHost().Run(script, ["mcp", "add"], Limits.Answer).ShouldNotBeNull();
 
         result.ExitCode.ShouldBe(code);
         result.Output.Trim().ShouldBe("lief");
@@ -37,7 +36,7 @@ public sealed class HostCommandTests : IDisposable
         // So antwortet Claude Code auf die Frage nach einem Namen, den es nicht gibt.
         var script = Script("fehler", ["echo fehlt 1>&2"], ["echo fehlt 1>&2"], 1);
 
-        var result = new SystemHost().Run(script, [], Limit).ShouldNotBeNull();
+        var result = new SystemHost().Run(script, [], Limits.Answer).ShouldNotBeNull();
 
         result.ExitCode.ShouldBe(1);
         result.Output.Trim().ShouldBe("fehlt");
@@ -48,7 +47,7 @@ public sealed class HostCommandTests : IDisposable
     {
         var script = Script("auskunft", ["echo 1.2.3"], ["echo 1.2.3"], 1);
 
-        new SystemHost().Query(script, ["--version"], Limit).ShouldNotBeNull().Trim().ShouldBe("1.2.3");
+        new SystemHost().Query(script, ["--version"], Limits.Answer).ShouldNotBeNull().Trim().ShouldBe("1.2.3");
     }
 
     [Fact]
@@ -56,8 +55,8 @@ public sealed class HostCommandTests : IDisposable
     {
         var missing = Path.Combine(_folder, OperatingSystem.IsWindows() ? "gibtsnicht.exe" : "gibtsnicht");
 
-        new SystemHost().Run(missing, [], Limit).ShouldBeNull();
-        new SystemHost().Query(missing, [], Limit).ShouldBeNull();
+        new SystemHost().Run(missing, [], Limits.Answer).ShouldBeNull();
+        new SystemHost().Query(missing, [], Limits.Answer).ShouldBeNull();
     }
 
     [Fact]
@@ -87,13 +86,15 @@ public sealed class HostCommandTests : IDisposable
         var host = new SystemHost();
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var result = host.Run(script, [], TimeSpan.FromSeconds(1));
-        var answer = host.Query(script, [], TimeSpan.FromSeconds(1));
+        var result = host.Run(script, [], Limits.Silence);
+        var answer = host.Query(script, [], Limits.Silence);
         watch.Stop();
 
         result.ShouldBeNull();
         answer.ShouldBeNull();
-        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(6));
+
+        // Zwei Aufrufe, jeder wartet seine Frist ab; wartete er auf sein Kind, wären es je acht Sekunden.
+        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(12));
     }
 
     [Fact]
@@ -102,7 +103,7 @@ public sealed class HostCommandTests : IDisposable
         // Das Kind hält die Ausgabe nur kurz: darauf wartet der Rechnerzugang, und nichts geht verloren.
         var script = Script("kurz", ["echo lief", "start \"\" /b ping -n 3 127.0.0.1 >nul"], ["echo lief", "sleep 2 &"], 3);
 
-        var result = new SystemHost().Run(script, [], Limit).ShouldNotBeNull();
+        var result = new SystemHost().Run(script, [], Limits.Answer).ShouldNotBeNull();
 
         result.ExitCode.ShouldBe(3);
         result.Output.Trim().ShouldBe("lief");
@@ -124,12 +125,12 @@ public sealed class HostCommandTests : IDisposable
     {
         var script = Script(
             name,
-            [first, "start \"\" /b ping -n 5 127.0.0.1" + windows],
-            [first.StartsWith("rem", StringComparison.Ordinal) ? ":" : first, "sleep 4" + unix + " &"],
+            [first, "start \"\" /b ping -n 7 127.0.0.1" + windows],
+            [first.StartsWith("rem", StringComparison.Ordinal) ? ":" : first, "sleep 6" + unix + " &"],
             0);
         var host = new SystemHost();
 
-        host.Run(script, [], TimeSpan.FromMilliseconds(500)).ShouldBeNull();
+        host.Run(script, [], Limits.Silence).ShouldBeNull();
 
         // Unter Windows erbt das Kind beide Leitungen, auch wenn es eine davon umlenkt.
         host.OpenReads.ShouldBe(0);
@@ -138,7 +139,7 @@ public sealed class HostCommandTests : IDisposable
     }
 
     /// <summary>
-    /// Das Kind schreibt nach drei Sekunden noch gut hundert Kilobyte in die geerbte Ausgabe und legt danach
+    /// Das Kind schreibt nach fünf Sekunden noch gut hundert Kilobyte in die geerbte Ausgabe und legt danach
     /// eine Datei an. Liest dann niemand mehr, schreibt es in eine Leitung ohne Leser – ein cmd-Kind übersteht
     /// das unter Windows nicht; und hielte der Dienst die Leitung nur offen, ohne zu lesen, bliebe das Kind
     /// stehen, sobald sie voll ist. Der Dienst beendet kein Kind (N35 b), auch nicht auf diesem Weg.
@@ -152,39 +153,41 @@ public sealed class HostCommandTests : IDisposable
             "spaet",
             [
                 "echo lief",
-                "start \"\" /b cmd /c \"ping -n 4 127.0.0.1 >nul & (for /L %%i in (1,1,3000) do @echo " + Line + ")"
+                "start \"\" /b cmd /c \"ping -n 6 127.0.0.1 >nul & (for /L %%i in (1,1,3000) do @echo " + Line + ")"
                     + $" & echo ueberlebt > \"{marker}\"\"",
             ],
             [
                 "echo lief",
-                "(sleep 3; i=0; while [ $i -lt 3000 ]; do echo " + Line + "; i=$((i+1)); done;"
+                "(sleep 5; i=0; while [ $i -lt 3000 ]; do echo " + Line + "; i=$((i+1)); done;"
                     + $" echo ueberlebt > '{marker}') &",
             ],
             0);
         var host = new SystemHost();
 
-        host.Run(script, [], TimeSpan.FromMilliseconds(500)).ShouldBeNull();
+        host.Run(script, [], Limits.Silence).ShouldBeNull();
 
-        Eventually(() => File.Exists(marker), TimeSpan.FromSeconds(20)).ShouldBeTrue();
+        // Auf einem ausgelasteten Rechner braucht das Kind für seine dreitausend Zeilen über eine halbe Minute.
+        Eventually(() => File.Exists(marker), TimeSpan.FromSeconds(120)).ShouldBeTrue();
         Eventually(() => host.LeftoverReads == 0, TimeSpan.FromSeconds(20)).ShouldBeTrue();
     }
 
     [Fact]
     public void Beyond_the_limit_the_output_of_the_oldest_command_is_closed_although_its_child_lives()
     {
-        // Das Kind des ersten Befehls lebt etwa zwölf Sekunden, das des zweiten etwa zwei.
-        var first = Script("erst", ["echo lief", "start \"\" /b ping -n 13 127.0.0.1"], ["echo lief", "sleep 12 &"], 0);
-        var second = Script("dann", ["echo lief", "start \"\" /b ping -n 3 127.0.0.1"], ["echo lief", "sleep 2 &"], 0);
+        // Das Kind des ersten Befehls lebt etwa zwanzig Sekunden, das des zweiten etwa fünf – länger als die
+        // Frist, die der Aufruf abwartet, und viel kürzer als das erste.
+        var first = Script("erst", ["echo lief", "start \"\" /b ping -n 21 127.0.0.1"], ["echo lief", "sleep 20 &"], 0);
+        var second = Script("dann", ["echo lief", "start \"\" /b ping -n 6 127.0.0.1"], ["echo lief", "sleep 5 &"], 0);
         var host = new SystemHost(leftoverLimit: 1);
 
-        host.Run(first, [], TimeSpan.FromMilliseconds(500)).ShouldBeNull();
+        host.Run(first, [], Limits.Silence).ShouldBeNull();
         host.LeftoverReads.ShouldBe(2);
-        host.Run(second, [], TimeSpan.FromMilliseconds(500)).ShouldBeNull();
+        host.Run(second, [], Limits.Silence).ShouldBeNull();
 
         // Gelesen werden nur noch die beiden Leitungen eines Befehls – und zwar die des zweiten: mit dessen
         // Kind endet das Lesen, lange bevor das Kind des ersten endet.
         Eventually(() => host.LeftoverReads == 2, TimeSpan.FromSeconds(3)).ShouldBeTrue();
-        Eventually(() => host.LeftoverReads == 0, TimeSpan.FromSeconds(6)).ShouldBeTrue();
+        Eventually(() => host.LeftoverReads == 0, TimeSpan.FromSeconds(8)).ShouldBeTrue();
         host.OpenReads.ShouldBe(0);
     }
 
@@ -194,7 +197,7 @@ public sealed class HostCommandTests : IDisposable
         var script = Script("keins", ["echo lief", "start \"\" /b ping -n 9 127.0.0.1"], ["echo lief", "sleep 8 &"], 0);
         var host = new SystemHost(leftoverLimit: 0);
 
-        host.Run(script, [], TimeSpan.FromMilliseconds(500)).ShouldBeNull();
+        host.Run(script, [], Limits.Silence).ShouldBeNull();
 
         Eventually(() => host.LeftoverReads == 0, TimeSpan.FromSeconds(3)).ShouldBeTrue();
         host.OpenReads.ShouldBe(0);
@@ -218,8 +221,8 @@ public sealed class HostCommandTests : IDisposable
         var script = Script("zweimal", ["echo lief", "echo auch 1>&2"], ["echo lief", "echo auch 1>&2"], 0);
         var host = new SystemHost();
 
-        host.Run(script, [], Limit).ShouldNotBeNull().Output.Trim().ShouldBe("lief");
-        host.Query(script, [], Limit).ShouldNotBeNull();
+        host.Run(script, [], Limits.Answer).ShouldNotBeNull().Output.Trim().ShouldBe("lief");
+        host.Query(script, [], Limits.Answer).ShouldNotBeNull();
 
         host.OpenReads.ShouldBe(0);
         host.LeftoverReads.ShouldBe(0);

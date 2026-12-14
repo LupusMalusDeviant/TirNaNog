@@ -16,8 +16,6 @@ public sealed class ProjectGitAnswerTests
 {
     private const string SilentLine = "der Git-Stand ließ sich nicht lesen";
 
-    private static readonly TimeSpan Limit = TimeSpan.FromMilliseconds(500);
-
     private static readonly ProjectGit Main = new("main", "abc1234", true);
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
@@ -28,7 +26,7 @@ public sealed class ProjectGitAnswerTests
     public async Task While_git_does_not_answer_the_project_keeps_its_last_known_git_state()
     {
         using var fake = new FakeGit();
-        await using var hub = new HubFixture(git: new Git(fake.Program, Limit));
+        await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Silence));
         var client = await hub.ConnectAsync();
         var added = await client.AddProjectAsync(Sub(hub, "projekt"), null, Cancel);
 
@@ -61,7 +59,7 @@ public sealed class ProjectGitAnswerTests
     public async Task When_only_one_of_the_calls_does_not_answer_no_half_read_state_is_shown()
     {
         using var fake = new FakeGit();
-        await using var hub = new HubFixture(git: new Git(fake.Program, Limit));
+        await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Silence));
         var client = await hub.ConnectAsync();
         await client.AddProjectAsync(Sub(hub, "projekt"), null, Cancel);
 
@@ -80,7 +78,7 @@ public sealed class ProjectGitAnswerTests
     public async Task When_git_answers_that_the_folder_is_no_repository_the_git_state_goes()
     {
         using var fake = new FakeGit();
-        await using var hub = new HubFixture(git: new Git(fake.Program, Limit));
+        await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Answer));
         var client = await hub.ConnectAsync();
         var added = await client.AddProjectAsync(Sub(hub, "projekt"), null, Cancel);
 
@@ -97,12 +95,15 @@ public sealed class ProjectGitAnswerTests
     public async Task A_folder_that_disappears_has_no_git_state_and_that_is_not_a_silent_git()
     {
         using var fake = new FakeGit();
-        await using var hub = new HubFixture(git: new Git(fake.Program, Limit));
+        await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Answer));
         var client = await hub.ConnectAsync();
         var folder = Sub(hub, "projekt");
         var added = await client.AddProjectAsync(folder, null, Cancel);
 
-        Directory.Delete(folder);
+        // Gelöscht wird erst, wenn niemand mehr im Ordner liest: verschwindet er mitten in einem Lesen, ließ
+        // sich der Stand wirklich nicht lesen, und das Protokoll sagt es zu Recht.
+        await SettledAsync(hub);
+        await DeleteAsync(folder);
         var missing = await ChangedAsync(hub, p => !p.Exists);
 
         added.Git.ShouldBe(Main);
@@ -115,7 +116,7 @@ public sealed class ProjectGitAnswerTests
     {
         using var fake = new FakeGit();
         fake.Silent(true);
-        await using var hub = new HubFixture(git: new Git(fake.Program, Limit));
+        await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Silence));
         var client = await hub.ConnectAsync();
 
         var added = await client.AddProjectAsync(Sub(hub, "projekt"), null, Cancel);
@@ -130,7 +131,7 @@ public sealed class ProjectGitAnswerTests
     public async Task The_log_says_once_per_silence_that_git_did_not_answer()
     {
         using var fake = new FakeGit();
-        await using var hub = new HubFixture(git: new Git(fake.Program, Limit));
+        await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Silence));
         var client = await hub.ConnectAsync();
         await client.AddProjectAsync(Sub(hub, "projekt"), null, Cancel);
 
@@ -164,13 +165,12 @@ public sealed class ProjectGitAnswerTests
         IReadOnlyList<string>[] questions =
             [GitCommands.InsideWorkTree, GitCommands.Head, GitCommands.CurrentBranch, GitCommands.Status];
         using var fake = new FakeGit();
-        var git = new Git(fake.Program, Limit);
         var folder = Path.GetTempPath();
 
-        var whole = git.Info(folder, out var wholeAnswered);
+        var whole = new Git(fake.Program, Limits.Answer).Info(folder, out var wholeAnswered);
         fake.SilentAt(questions[question - 1], true);
         var calls = fake.Calls;
-        var half = git.Info(folder, out var halfAnswered);
+        var half = new Git(fake.Program, Limits.Silence).Info(folder, out var halfAnswered);
         var asked = fake.Calls - calls;
 
         whole.ShouldBe(Main);
@@ -187,13 +187,60 @@ public sealed class ProjectGitAnswerTests
         fake.NoRepository(true);
         var folder = Path.GetTempPath();
 
-        var none = new Git(fake.Program, Limit).Info(folder, out var noneAnswered);
+        var none = new Git(fake.Program, Limits.Answer).Info(folder, out var noneAnswered);
         var missing = new Git("git-das-es-nicht-gibt").Info(folder, out var missingAnswered);
 
         none.ShouldBeNull();
         noneAnswered.ShouldBeTrue();
         missing.ShouldBeNull();
         missingAnswered.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// Lässt den Dienst den Git-Stand einmal lesen und wartet auf genau dieses Lesen. Der Dienst liest nie
+    /// zweimal zugleich; ist dieses Lesen zu Ende, läuft also kein anderes – auch keines, das sein eigener
+    /// Takt neben <c>project.add</c> begonnen hat (Plan 0006, Punkt 33).
+    /// </summary>
+    private static async Task SettledAsync(HubFixture hub)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        timeout.CancelAfter(Limits.Answer);
+        while (true)
+        {
+            hub.Time.Advance(TimeSpan.FromSeconds(31));
+            var reading = hub.Hub.Projects.Tick(clientConnected: true);
+
+            // Liest der Dienst gerade schon, kommt die fertige Aufgabe zurück, und es wird nichts begonnen.
+            if (!ReferenceEquals(reading, Task.CompletedTask))
+            {
+                await reading;
+                return;
+            }
+
+            await Task.Delay(20, timeout.Token);
+        }
+    }
+
+    /// <summary>
+    /// Löscht den Ordner, sobald ihn niemand mehr hält. Unter Windows lässt sich ein Ordner nicht löschen,
+    /// solange ein Prozess ihn als Arbeitsordner hat – und das Skript, das eben darin lief, gibt ihn auf einem
+    /// ausgelasteten Rechner erst einen Augenblick nach seinem Ende frei.
+    /// </summary>
+    private static async Task DeleteAsync(string folder)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                Directory.Delete(folder);
+                return;
+            }
+            catch (IOException) when (watch.Elapsed < Limits.Answer)
+            {
+                await Task.Delay(50, Cancel);
+            }
+        }
     }
 
     /// <summary>Die Zeilen im Protokoll des Dienstes, die sagen, dass git nicht geantwortet hat – ohne den Zeitstempel.</summary>

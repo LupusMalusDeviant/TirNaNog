@@ -12,8 +12,6 @@ namespace TirNaNog.Tests;
 /// </summary>
 public sealed class GitChildTests : IDisposable
 {
-    private static readonly TimeSpan Limit = TimeSpan.FromMilliseconds(500);
-
     /// <summary>Der Ordner, in dem „git" läuft. Das Kind hält ihn als Arbeitsordner, also keiner, der wegmuss.</summary>
     private static readonly string Cwd = Path.GetTempPath();
 
@@ -36,7 +34,7 @@ public sealed class GitChildTests : IDisposable
     [Fact]
     public void A_reading_call_whose_child_keeps_the_output_open_gives_no_answer_and_does_not_wait_for_the_child()
     {
-        var git = new Git(Held("liest", "echo true", 0), Limit);
+        var git = new Git(Held("liest", "echo true", 0), Limits.Silence);
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var inside = git.IsWorkTree(Cwd);
@@ -54,7 +52,9 @@ public sealed class GitChildTests : IDisposable
         // Für den Stand eines Projekts heißt das „keine Antwort", nicht „kein Repo" (Vertrag 0004, N49).
         info.ShouldBeNull();
         answered.ShouldBeFalse();
-        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(6));
+
+        // Vier Aufrufe, jeder wartet seine Frist ab; wartete er auf sein Kind, wären es je acht Sekunden.
+        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(20));
     }
 
     /// <summary>
@@ -64,8 +64,8 @@ public sealed class GitChildTests : IDisposable
     [Fact]
     public void After_a_call_whose_child_keeps_the_output_open_it_is_read_aside_until_the_child_ends()
     {
-        var script = Script("offen", ["echo true", "start \"\" /b ping -n 5 127.0.0.1"], ["echo true", "sleep 4 &"], 0);
-        var git = new Git(script, Limit);
+        var script = Script("offen", ["echo true", "start \"\" /b ping -n 7 127.0.0.1"], ["echo true", "sleep 6 &"], 0);
+        var git = new Git(script, Limits.Silence);
 
         git.IsWorkTree(Cwd).ShouldBeFalse();
 
@@ -83,7 +83,7 @@ public sealed class GitChildTests : IDisposable
     [InlineData(128)]
     public void A_changing_call_whose_child_keeps_the_output_open_keeps_the_exit_code_of_git(int code)
     {
-        var git = new Git(Held("aendert", "echo vorbereitet", code), Limit);
+        var git = new Git(Held("aendert", "echo vorbereitet", code), Limits.Silence);
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var added = git.AddWorktree(Cwd, Worktree, "tnn/a", null);
@@ -100,11 +100,11 @@ public sealed class GitChildTests : IDisposable
             added.Message.ShouldContain("nicht zu Ende");
         }
 
-        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(6));
+        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(12));
     }
 
     /// <summary>
-    /// Das Kind schreibt nach drei Sekunden noch gut hundert Kilobyte in die geerbte Ausgabe und legt danach
+    /// Das Kind schreibt nach fünf Sekunden noch gut hundert Kilobyte in die geerbte Ausgabe und legt danach
     /// eine Datei an. Der Dienst beendet es nicht, auch nicht dadurch, dass er seine Leitung schließt.
     /// </summary>
     [Fact]
@@ -116,20 +116,21 @@ public sealed class GitChildTests : IDisposable
             "spaet",
             [
                 "echo true",
-                "start \"\" /b cmd /c \"ping -n 4 127.0.0.1 >nul & (for /L %%i in (1,1,3000) do @echo " + Line + ")"
+                "start \"\" /b cmd /c \"ping -n 6 127.0.0.1 >nul & (for /L %%i in (1,1,3000) do @echo " + Line + ")"
                     + $" & echo ueberlebt > \"{marker}\"\"",
             ],
             [
                 "echo true",
-                "(sleep 3; i=0; while [ $i -lt 3000 ]; do echo " + Line + "; i=$((i+1)); done;"
+                "(sleep 5; i=0; while [ $i -lt 3000 ]; do echo " + Line + "; i=$((i+1)); done;"
                     + $" echo ueberlebt > '{marker}') &",
             ],
             0);
-        var git = new Git(script, Limit);
+        var git = new Git(script, Limits.Silence);
 
         git.IsWorkTree(Cwd).ShouldBeFalse();
 
-        Eventually(() => File.Exists(marker), TimeSpan.FromSeconds(20)).ShouldBeTrue();
+        // Auf einem ausgelasteten Rechner braucht das Kind für seine dreitausend Zeilen über eine halbe Minute.
+        Eventually(() => File.Exists(marker), TimeSpan.FromSeconds(120)).ShouldBeTrue();
     }
 
     /// <summary>

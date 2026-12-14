@@ -659,7 +659,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 
 ### Offen aus Schritt 26
 
-32. [Claude-prüfbar] **Die Tests mit einem Skript an der Stelle von `git` geben jedem Aufruf 500 ms; unter
+32. [erledigt] [Claude-prüfbar] **Die Tests mit einem Skript an der Stelle von `git` geben jedem Aufruf 500 ms; unter
     Last ist das knapp** (niedrig; betrifft nur die Tests). Gesehen einmal, unter Windows im Prüflauf zu
     Schritt 26, während daneben der Linux-Container baute und testete:
     `ProjectGitAnswerTests.A_git_that_leaves_one_question_unanswered_says_so_and_is_not_asked_the_remaining_ones`
@@ -673,6 +673,56 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     Dieselbe Frist haben `WorktreeGitAnswerTests` und `GitChildTests`. Abzuwägen: eine längere Frist macht
     jeden Test langsamer, der das Schweigen abwartet, denn dort läuft sie ganz ab. In der CI läuft kein
     Container neben den Tests; ein langsamer Runner hätte dieselbe Wirkung.
+    *Ergebnis (2026-12-14):* nachgestellt und behoben, in der Vorrichtung. Neben sechzehn rechnenden
+    Prozessen auf den sechzehn Kernen des Rechners braucht ein `cmd`-Skript, das sofort antwortet, in der
+    Mitte rund 200 ms und längstens zwischen 0,7 und 1,3 s (sechs Messungen); die drei Klassen waren dann in
+    3 von 3 Läufen rot, mit 2 bis 6 Tests, `HostCommandTests` in 2 von 2. Vier Ursachen, alle in den
+    Tests: (a) die kurze Frist lief auch bei Aufrufen ab, die antworten sollten – der Test sah „keine
+    Antwort", ein Worktree ließ sich nicht anlegen; (b) das Kind, das spät noch dreitausend Zeilen
+    schreibt, braucht dafür unter Last über eine halbe Minute statt keiner Sekunde, die Grenze war 20 s –
+    abgeschnitten wird es nicht, mit einer Grenze von 120 s kam die Marke jedes Mal (41 bis 44 s); (c) ein
+    Test löschte den Projektordner, während der Dienst noch darin las (Punkt 33); (d) ein Kind, das nur
+    vier Sekunden lebt, war mit der längeren Frist zu knapp bemessen. Behoben so: neu ist
+    `tests/TirNaNog.Tests/Support/Limits.cs` mit zwei Fristen – `Answer` (60 s) für Aufrufe, die antworten
+    sollen, sie läuft nie ab und kostet nichts; `Silence` (2 s statt 500 ms) für Tests, die das Ablaufen
+    abwarten. Wo ein Test beides trennen kann, tut er es jetzt (ein `git`, das scheitert, antwortet; nur
+    eines, das schweigt, braucht die kurze Frist). Dazu längere Grenzen, wo sie die Zahl der abgewarteten
+    Fristen zählen, etwas längere Kinder, und der Test mit dem Ordner wartet, bis niemand mehr liest.
+    Nachweis: neben derselben Last danach 4 von 4 Läufen der vier Klassen grün (51 Tests, 0 rot); die
+    Zwischenstände waren noch rot, denn jede der Ursachen (b) bis (d) zeigte sich erst, als die davor behoben
+    war. Ohne Last 51 Tests, 0 rot, unter Windows und Linux. Dass die gelockerten Grenzen noch Fehler im
+    Dienst finden, zeigen die Gegenproben der Schritte 27, 30 und 28, wiederholt mit den geänderten Tests:
+    14 von 15, 12 von 12 und 14 von 14 Veränderungen rot – bei Schritt 27 dieselbe Lücke wie damals, bei
+    Schritt 28 lässt sich eine der fünfzehn nicht mehr anwenden, weil Schritt 30 die Stelle geändert hat.
+    **Der Preis:** die vier Klassen brauchen unter Windows allein 25, 21, 34 und 48 s statt 9, 10, 18 und
+    28 s, der ganze Testlauf 54 s statt 40 s (Punkt 34). **Nicht geprüft:** eine stärkere Last – neben 24
+    rechnenden Prozessen braucht ein Skript in der Mitte 0,7 s, und vor der Änderung waren 26 von 32 Tests
+    rot; danach ist das nicht gemessen, und aushalten müssen die Tests es nicht. Auch nicht: die Last unter
+    Linux, und der bauende Container selbst, neben dem der Fehler zuerst zu sehen war (dort lag der längste
+    Start bei 380 ms, weit unter der neuen Frist).
+
+### Offen aus Schritt 32
+
+33. [Claude-prüfbar] **`project.add` und der Takt des Dienstes lesen den Git-Stand eines neuen Projekts
+    unter Umständen zugleich** (niedrig). `Add` trägt das Projekt ein und liest erst danach, außerhalb des
+    Riegels, seinen Stand; `Tick` – einmal je Sekunde – nimmt jedes Projekt, das noch nicht gelesen ist,
+    und liest es im Hintergrund, also auch dieses, solange `Add` noch liest. Folge: bis zu vier
+    `git`-Aufrufe mehr je Anlegen, und nach der Antwort auf `project.add` läuft das zweite Lesen noch. Ein
+    falscher Stand ist dabei nicht gesehen worden. Am Code gelesen (`ProjectManager.Add` und `Tick`), nicht
+    eigens nachgestellt. Aufgefallen in Schritt 32: unter Last löschte ein Test den Ordner mitten in das
+    zweite Lesen – erst ließ er sich nicht löschen, weil ein Kind von `git` darin lief, dann meldete das
+    Protokoll, der Git-Stand habe sich nicht lesen lassen, bei einer Frist von 60 s. Ohne Last ist das
+    Anlegen im Test vermutlich fertig, bevor der Takt zum ersten Mal schlägt. Zu klären: ob `Tick` ein
+    Projekt auslassen soll, das gerade angelegt wird; zuerst nachstellen, mit einem `git`, das langsam
+    antwortet.
+34. [Claude-prüfbar] **Der Testlauf dauert seit Schritt 32 unter Windows 54 s statt 40 s** (niedrig;
+    betrifft nur die Tests). Im Prüflauf sind es 60 s statt 42 s, unter Linux 48 s statt 35 s. Die längste
+    Klasse bestimmt die Dauer, und das ist jetzt `HostCommandTests`
+    mit 48 s: ihre Tests laufen nacheinander, und die meisten warten eine Frist oder das Ende eines Kindes
+    ab. Abhilfe wäre, die Klasse zu teilen – der Abschnitt „Was nach einem Befehl im Dienst zurückbleibt"
+    in eine eigene –, dann laufen beide Hälften nebeneinander. Dagegen spricht: die Verträge 0004 und 0006
+    nennen die Tests unter dem Namen dieser Klasse, und die Hilfen `Script` und `Eventually` müssten an
+    eine gemeinsame Stelle.
 
 ## Risiken
 

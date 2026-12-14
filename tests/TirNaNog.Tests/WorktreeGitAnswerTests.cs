@@ -14,7 +14,8 @@ namespace TirNaNog.Tests;
 /// </summary>
 public sealed class WorktreeGitAnswerTests
 {
-    private static readonly TimeSpan Limit = TimeSpan.FromMilliseconds(500);
+    /// <summary>Nur wo git schweigt, wartet der Test eine Frist ab; ein git, das scheitert, antwortet.</summary>
+    private static TimeSpan For(bool silent) => silent ? Limits.Silence : Limits.Answer;
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
@@ -26,7 +27,7 @@ public sealed class WorktreeGitAnswerTests
     public async Task A_worktree_whose_changes_cannot_be_read_is_not_listed_as_clean(bool silent)
     {
         using var fake = new FakeGit();
-        await using var hub = new HubFixture(git: new Git(fake.Program, Limit));
+        await using var hub = new HubFixture(git: new Git(fake.Program, For(silent)));
         var client = await hub.ConnectAsync();
         var worktree = await WorktreeAsync(hub, client, fake);
         fake.Clean(true);
@@ -46,7 +47,7 @@ public sealed class WorktreeGitAnswerTests
     public async Task A_worktree_whose_changes_cannot_be_read_is_not_removed_without_force(bool silent)
     {
         using var fake = new FakeGit();
-        await using var hub = new HubFixture(git: new Git(fake.Program, Limit));
+        await using var hub = new HubFixture(git: new Git(fake.Program, For(silent)));
         var client = await hub.ConnectAsync();
         var worktree = await WorktreeAsync(hub, client, fake);
 
@@ -73,7 +74,7 @@ public sealed class WorktreeGitAnswerTests
     public async Task With_force_a_worktree_whose_changes_cannot_be_read_is_removed(bool silent)
     {
         using var fake = new FakeGit();
-        await using var hub = new HubFixture(git: new Git(fake.Program, Limit));
+        await using var hub = new HubFixture(git: new Git(fake.Program, For(silent)));
         var client = await hub.ConnectAsync();
         var worktree = await WorktreeAsync(hub, client, fake);
 
@@ -87,7 +88,7 @@ public sealed class WorktreeGitAnswerTests
     public async Task A_worktree_whose_changes_are_read_is_removed_or_refused_as_before()
     {
         using var fake = new FakeGit();
-        await using var hub = new HubFixture(git: new Git(fake.Program, Limit));
+        await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Answer));
         var client = await hub.ConnectAsync();
         var worktree = await WorktreeAsync(hub, client, fake);
 
@@ -108,7 +109,7 @@ public sealed class WorktreeGitAnswerTests
     {
         using var fake = new FakeGit();
         fake.Clean(true);
-        var git = new Git(fake.Program, Limit);
+        var git = new Git(fake.Program, For(silent));
         var folder = Path.GetTempPath();
 
         var clean = git.Changes(folder, out var nothing);
@@ -127,7 +128,7 @@ public sealed class WorktreeGitAnswerTests
     {
         using var fake = new FakeGit();
         fake.Clean(true);
-        var git = new Git(fake.Program, Limit);
+        var git = new Git(fake.Program, Limits.Answer);
         var folder = Path.GetTempPath();
 
         var clean = git.Info(folder, out var cleanAnswered);
