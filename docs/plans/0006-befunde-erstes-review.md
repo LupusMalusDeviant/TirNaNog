@@ -703,7 +703,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 
 ### Offen aus Schritt 32
 
-33. [Claude-prüfbar] **`project.add` und der Takt des Dienstes lesen den Git-Stand eines neuen Projekts
+33. [erledigt] [Claude-prüfbar] **`project.add` und der Takt des Dienstes lesen den Git-Stand eines neuen Projekts
     unter Umständen zugleich** (niedrig). `Add` trägt das Projekt ein und liest erst danach, außerhalb des
     Riegels, seinen Stand; `Tick` – einmal je Sekunde – nimmt jedes Projekt, das noch nicht gelesen ist,
     und liest es im Hintergrund, also auch dieses, solange `Add` noch liest. Folge: bis zu vier
@@ -715,6 +715,28 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     Anlegen im Test vermutlich fertig, bevor der Takt zum ersten Mal schlägt. Zu klären: ob `Tick` ein
     Projekt auslassen soll, das gerade angelegt wird; zuerst nachstellen, mit einem `git`, das langsam
     antwortet.
+
+    *Ergebnis (2026-12-14):* nachgestellt und behoben, im Dienst; Vertrag 0004, N51 (zur Abnahme). **Der
+    Befund war größer als notiert.** Mit einem Skript an der Stelle von `git`, dessen erste Frage zwei
+    Sekunden braucht: beim Anlegen 8 Aufrufe statt 4 – und dasselbe ohne Anlegen: nach einem Start des
+    Dienstes lesen die erste `project.list` und der Takt jedes Projekt je einmal (11 Aufrufe statt 4, der
+    Takt des Dienstes und der des Tests dazu), zwei Clients mit der Liste zugleich ebenso (8 statt 4). Das
+    ist der Fall bei jedem Start der Oberfläche, die den Dienst mitstartet und als Erstes die Liste holt.
+    Dazu ein zweiter Fehler an derselben Stelle: eine Marke „hier hat sich etwas geändert", die während
+    eines Lesens kam, löschte dieses Lesen an seinem Ende mit; der Stand von davor blieb bis zum nächsten
+    Lesen von selbst stehen (30 Sekunden mit verbundenem Client). In einem von drei Läufen gesehen.
+    **Jetzt** liest je Projekt nur einer: wer dazukommt, wartet auf das laufende Lesen und nimmt dessen
+    Stand; die Marke gilt als eingelöst, wenn ein Lesen beginnt, nicht wenn es endet. Die Frage oben ist
+    damit anders beantwortet als gestellt: der Takt lässt das Projekt nicht aus, er wartet – sonst zeigte
+    eine Liste, die neben dem Takt kommt, „kein Git-Repo" für ein Projekt, das nur noch nicht gelesen ist.
+    Nachweis: `ProjectReadOnceTests`, vier Tests, am Stand davor in drei Läufen 4, 3 und 3 rot, danach
+    0 rot in elf Läufen (davor ein roter Lauf an einer Erwartung des Tests selbst, die gestrichen ist: die
+    Mitteilung über das neue Projekt kann nach der Antwort ankommen); Gegenprobe mit acht Veränderungen,
+    sieben machen Tests rot, die achte ist die
+    Vorsorge für ein Lesen, das mit einer Ausnahme endet – das kommt nach dem Code nicht vor und ist nicht
+    geprüft. `scripts/verify.ps1`: 2647 Tests, 0 rot, 7 übersprungen; `scripts/verify.sh` im Linux-Container:
+    2647 Tests, 0 rot, 48 übersprungen. **Nicht geprüft:** an der Native-AOT-Datei; am echten `git`, wo ein
+    Lesen Bruchteile einer Sekunde dauert; an der Oberfläche.
 34. [Claude-prüfbar] **Der Testlauf dauert seit Schritt 32 unter Windows 54 s statt 40 s** (niedrig;
     betrifft nur die Tests). Im Prüflauf sind es 60 s statt 42 s, unter Linux 48 s statt 35 s. Die längste
     Klasse bestimmt die Dauer, und das ist jetzt `HostCommandTests`
@@ -749,7 +771,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0001 (Nachtrag vom
    2026-12-13 zur Kurzform je Plattform), Vertrag 0002 (Zeile `-32603`
    unter „Fehler"; Nachtrag vom 2026-12-13 zur Frist der Anmeldung, mit der Abweichung für
-   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 bis N50 (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes; N50 folgt deiner Entscheidung vom 2026-12-14), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
+   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 bis N51 (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes; N50 folgt deiner Entscheidung vom 2026-12-14), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
    Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war; bei N37: ob die Grenze von 16 Befehlen passt), Vertrag 0009
    N29 a bis f.
 8. Punkt 29 entscheiden: ob ein Client sehen soll, dass der Git-Stand eines Projekts alt ist, weil `git`

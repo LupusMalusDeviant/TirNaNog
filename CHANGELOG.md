@@ -319,6 +319,12 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Der Dienst las den Git-Stand eines Projekts unter Umständen zweimal zugleich: beim Anlegen neben seinem
+  Sekundentakt, und nach einem Start für die Liste der Projekte neben dem Takt – also jedes Mal, wenn die
+  Oberfläche mit dem Dienst startet. Jetzt wartet, wer dazukommt, auf das laufende Lesen und nimmt dessen
+  Stand. Dazu: eine Änderung, die während eines Lesens gemeldet wurde, ging mit dessen Ende verloren, und
+  das Projekt zeigte bis zu 30 Sekunden den Stand von davor; sie wird jetzt danach gelesen (Vertrag 0004,
+  N51; Plan 0006, Schritt 33).
 - Tests, die ein Skript an der Stelle von `git` oder einer CLI starten, scheiterten auf einem ausgelasteten
   Rechner: die Frist von einer halben Sekunde lief auch bei Aufrufen ab, die antworten sollten. Die Fristen
   stehen jetzt an einer Stelle (`tests/TirNaNog.Tests/Support/Limits.cs`): eine großzügige, wo eine Antwort

@@ -460,8 +460,50 @@ public sealed class ProjectManager
         }
     }
 
-    /// <summary>Liest vom Ordner, was sich von selbst ändert. Läuft ohne Riegel: git kann dauern.</summary>
+    /// <summary>
+    /// Liest vom Ordner, was sich von selbst ändert. Läuft ohne Riegel: git kann dauern. Ein Projekt wird
+    /// dabei nie zweimal zugleich gelesen: wer dazukommt – der Takt neben dem Anlegen, die Liste neben dem
+    /// Takt –, wartet auf das laufende Lesen und nimmt dessen Stand (Vertrag 0004, N51).
+    /// </summary>
     private void Inspect(Entry entry)
+    {
+        Task? running;
+        var mine = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_lock)
+        {
+            running = entry.Reading;
+            if (running is null)
+            {
+                entry.Reading = mine.Task;
+
+                // Die Marke gilt als eingelöst, sobald das Lesen beginnt. Was danach markiert wird, ist nach
+                // diesem Lesen noch markiert und wird im nächsten Takt gelesen.
+                entry.Stale = false;
+            }
+        }
+
+        if (running is not null)
+        {
+            running.Wait();
+            return;
+        }
+
+        try
+        {
+            Read(entry);
+        }
+        finally
+        {
+            lock (_lock)
+            {
+                entry.Reading = null;
+            }
+
+            mine.SetResult();
+        }
+    }
+
+    private void Read(Entry entry)
     {
         var path = entry.Stored.Path;
         var exists = Directory.Exists(path);
@@ -485,7 +527,6 @@ public sealed class ProjectManager
             entry.Brokkr = brokkr;
             entry.CheckedAt = _time.GetUtcNow();
             entry.Inspected = true;
-            entry.Stale = false;
         }
 
         if (fellSilent)
@@ -579,6 +620,9 @@ public sealed class ProjectManager
         public bool Inspected { get; set; }
 
         public bool Stale { get; set; }
+
+        /// <summary>Das Lesen, das gerade läuft; endet mit ihm. Ohne Lesen leer.</summary>
+        public Task? Reading { get; set; }
 
         public DateTimeOffset CheckedAt { get; set; }
 

@@ -191,6 +191,7 @@
     "tests/TirNaNog.Tests/ProjectBoardTests.cs": "sha256:e75e8a5547cc429734af717439ce714f14a7063715e81607bcfd4b2db5a8ac34",
     "tests/TirNaNog.Tests/ProjectCommandTests.cs": "sha256:f5bb1e78b69fb2303f64ec1cb7697f250f823cd372bef1a5347b724a75dc1826",
     "tests/TirNaNog.Tests/ProjectGitAnswerTests.cs": "sha256:b9421cf91be9653eda9def4299ab86aa38ddcf0e14047c234f0e188f15758d0d",
+    "tests/TirNaNog.Tests/ProjectReadOnceTests.cs": "sha256:e5e1c8ef5e9a98acd4038633cffd4a9ce6b6474e6d41bfc04d62118a18f0142a",
     "tests/TirNaNog.Tests/ProjectRulesTests.cs": "sha256:2650de35c046d63bfd91ed6f740731c8d97f2da771c3747862f35f7bbf373d94",
     "tests/TirNaNog.Tests/ProjectServiceTests.cs": "sha256:f5df86f537923e9754cb5862b8d1b81f890d176cf8eb01cfb320d45b9ecfe632",
     "tests/TirNaNog.Tests/ReleaseScriptsTests.cs": "sha256:a8e20948f9b7a22c755fb905d5713161c405471d82b82a99c6bd467e2af0a098",
@@ -759,6 +760,11 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "Executable"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "ProjectReadOnce"
     }
   ],
   "resolvedCatalog": [

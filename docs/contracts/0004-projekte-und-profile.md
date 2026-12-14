@@ -12,7 +12,8 @@ von dem der Hub nur den Namen der Variable kennt; dafür gelten dort die Regeln 
 die Regeln für Argumente oder für die Umgebung nicht erfüllt) zur Abnahme, unten · Nachtrag N48 vom
 2026-12-14 (die Frist eines `git`-Aufrufs gilt auch für seine Ausgabe) und Nachtrag N49 vom 2026-12-14
 (antwortet `git` nicht, gilt der letzte bekannte Git-Stand – und kein halber) und Nachtrag N50 vom
-2026-12-14 (lassen sich ungesicherte Änderungen nicht feststellen, heißt das nicht „sauber") zur Abnahme, unten
+2026-12-14 (lassen sich ungesicherte Änderungen nicht feststellen, heißt das nicht „sauber") und Nachtrag
+N51 vom 2026-12-14 (der Stand eines Projekts wird nie zweimal zugleich gelesen) zur Abnahme, unten
 
 Deckt Stufe C des Plans 0002 (Schritte 16 bis 20). Entscheidung dahinter: ADR 0004 (Profile aus CLI mal
 Modell-Quelle). Der Nutzer hat den Vertrag am 2026-12-09 abgenommen, mit den Änderungen an den Verträgen
@@ -814,6 +815,68 @@ Nachweis:
   erste Lauf ließ die letzte grün; dafür kam der Test am gelöschten Ordner dazu.
 - **Nicht geprüft:** an der Native-AOT-Datei; an der Oberfläche (was sie bei der neuen Ablehnung zeigt, ist
   am Code gelesen); mit einem echten `git status`, das hängt – das Skript schweigt nur.
+
+## Nachtrag vom 2026-12-14 – der Stand eines Projekts wird nie zweimal zugleich gelesen (N51, zur Abnahme)
+
+Aus Plan 0006, Schritt 33. Den Stand eines Projekts liest der Dienst an drei Stellen: bei `project.add`, für
+`project.list` (ein Projekt, das seit dem Start des Dienstes noch nicht gelesen ist) und im Takt (N10,
+N49 e). Die drei wussten nichts voneinander:
+
+- Bei `project.add` las der Takt dasselbe Projekt daneben noch einmal, sobald er in die Zeit des ersten
+  Lesens fiel; nach der Antwort lief das zweite Lesen noch.
+- Nach einem Start des Dienstes lasen die erste `project.list` und der Takt jedes Projekt je einmal, zwei
+  Clients mit der Liste zur selben Zeit ebenso. Das ist der Fall, der bei jedem Start der Oberfläche
+  eintreten kann: der Dienst startet mit ihr, und sie fragt als Erstes nach der Liste.
+- Eine Marke „hier hat sich etwas geändert" (eine Sitzung im Projekt wechselt den Zustand), die während
+  eines Lesens kam, löschte dieses Lesen an seinem Ende mit – obwohl es begonnen hatte, bevor sich etwas
+  änderte. Der Stand von davor blieb dann stehen, bis der Dienst nach 30 Sekunden von selbst wieder las,
+  und ohne verbundenen Client länger.
+
+Nachgestellt mit einem Skript an der Stelle von `git`, dessen erste Frage zwei Sekunden braucht: beim
+Anlegen 8 Aufrufe statt 4, bei Liste und Takt nach einem Start 11 statt 4, bei zwei Listen 8 statt 4; die
+verlorene Marke in einem von drei Läufen.
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N51 a | N10, N49 e | **Der Stand eines Projekts wird nie zweimal zugleich gelesen.** Wer dazukommt, während gelesen wird – der Takt neben `project.add`, `project.list` neben dem Takt, eine zweite `project.list` –, wartet auf das laufende Lesen und nimmt dessen Stand. `git` wird dafür nicht noch einmal gerufen. |
+| N51 b | `project.list` | **Die Liste zeigt für ein Projekt, das gerade zum ersten Mal gelesen wird, den gelesenen Stand** – sie wartet darauf wie bisher auf ihr eigenes Lesen, und zeigt nicht „kein Git-Repo", weil ein anderer noch liest. |
+| N51 c | N10, N49 e | **Eine Marke gilt als eingelöst, sobald ein Lesen beginnt, nicht wenn es endet.** Was während eines Lesens markiert wird, ist danach noch markiert und wird im nächsten Takt gelesen. Wer nur wartet (a), löst keine Marke ein. |
+| N51 d | N49 e | **Antwortet `git` bei einem Lesen nicht, bleibt es beim gewohnten Takt** (N49 e): die Marke ist mit dem Versuch eingelöst, der nächste folgt beim nächsten Wechsel einer Sitzung oder nach 30 Sekunden. Das war vorher so. |
+
+Was bleibt:
+
+- **Wer wartet, wartet so lange wie der, der liest** – im ungünstigsten Fall vier Fristen von `git` und
+  viermal die Frist für die Ausgabe (N48). `project.list` und `project.add` warteten bisher ebenso lange,
+  auf ihr eigenes Lesen. Der Takt liest die Projekte nacheinander; wartet er bei einem, kommen die übrigen
+  entsprechend später an die Reihe, wie bisher bei einem `git`, das langsam antwortet.
+- **`worktree.list`, `worktree.create` und `worktree.remove` rufen `git` weiter für sich**, auch neben
+  einem Lesen des Projekts. Das sind andere Fragen (N7), und sie ändern den Stand des Projekts nicht.
+- Dass ein Lesen mit einer Ausnahme endet, kommt nach dem Code nicht vor (`Git` meldet einen Fehlstart als
+  Antwort, die Datei von Brokkr wird mit Fang gelesen). Für den Fall ist vorgesorgt – die Wartenden werden
+  trotzdem entlassen –, geprüft ist es nicht.
+
+Nachweis:
+
+- `ProjectReadOnceTests`, vier Tests über den Dienst mit einem Skript an der Stelle von `git`, das eine
+  Frage zwei Sekunden lang nicht beantwortet; gezählt werden seine Aufrufe. Beim Anlegen mit einem Takt
+  daneben: 4 Aufrufe. Nach einem Start mit einem Projekt in der Ablage, Liste und Takt zugleich: 4 Aufrufe,
+  die Liste zeigt den Stand. Zwei Clients mit der Liste zugleich: 4 Aufrufe, beide zeigen den Stand. Und
+  eine Marke während des Lesens, mit einem Takt, der danach dazukommt: das Anlegen antwortet mit dem alten
+  Zweig, danach wird einmal neu gelesen und der neue Zweig mitgeteilt, weitere Takte lesen nichts mehr –
+  8 Aufrufe.
+- Am Stand davor: 3 bis 4 von 4 rot, in drei Läufen.
+- Gegenprobe unter Windows, acht Veränderungen an der Stelle, die liest; sieben machen 1 bis 10 Tests rot.
+  Darunter die beiden Stände von vorher (niemand wartet, jeder liest selbst; die Marke wird am Ende des
+  Lesens gelöscht) und: die Marke wird nie gelöscht; auch wer nur wartet, löscht sie; wer dazukommt, wartet
+  nicht und nimmt, was gerade dasteht; nach dem Lesen bleibt stehen, dass gelesen wird; das Ende des Lesens
+  wird den Wartenden nicht gemeldet – dabei blieb der Testlauf stehen und wurde nach 15 Minuten
+  abgebrochen, zwei Tests waren bis dahin rot. Ohne roten Test blieb die achte: die Vorsorge für ein
+  Lesen, das mit einer Ausnahme endet (oben unter „Was bleibt").
+- Zusammen mit `ProjectGitAnswerTests`, `ProjectServiceTests`, `ProjectCommandTests` und
+  `WorktreeGitAnswerTests` 81 Tests, unter Windows 0 rot; im Linux-Container mit `ProjectGitAnswerTests`
+  und `ProjectServiceTests` 48 Tests, 0 rot, drei Läufe.
+- **Nicht geprüft:** an der Native-AOT-Datei; am echten `git` – dort dauert ein Lesen auf diesem Rechner
+  Bruchteile einer Sekunde, und das doppelte Lesen fällt nur als doppelte Arbeit auf; an der Oberfläche.
 
 ## Befund zur Bindung je CLI – abgenommen am 2026-12-09
 

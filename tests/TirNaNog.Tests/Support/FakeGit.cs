@@ -5,7 +5,8 @@ namespace TirNaNog.Tests.Support;
 /// <summary>
 /// Ein Skript an der Stelle von git, für Tests, in denen git schweigen oder scheitern soll. Es schreibt jeden
 /// Aufruf in eine Datei und antwortet wie ein Repo auf dem Zweig aus <c>zweig.txt</c> mit einer ungesicherten
-/// Änderung – es sei denn, daneben liegt eine der Dateien <c>stumm</c> (kein Aufruf antwortet), <c>stumm</c>
+/// Änderung – es sei denn, daneben liegt eine der Dateien <c>stumm</c> (kein Aufruf antwortet), <c>langsam</c>
+/// mit dem zweiten Wort eines Aufrufs dahinter (dieser Aufruf antwortet erst nach zwei Sekunden), <c>stumm</c>
 /// mit dem zweiten Wort eines Aufrufs dahinter (nur dieser Aufruf antwortet nicht), <c>fehler</c> mit dem
 /// zweiten Wort dahinter (dieser Aufruf endet mit einem Fehler), <c>sauber</c> (es gibt keine ungesicherte
 /// Änderung) oder <c>keinrepo</c> (git sagt, der Ordner sei kein Repo). Für Worktrees: <c>worktree list</c> gibt aus, was der Test hinterlegt hat,
@@ -28,6 +29,7 @@ public sealed class FakeGit : IDisposable
                 "setlocal",
                 "set d=%~dp0",
                 "echo %*>>\"%d%rufe.txt\"",
+                "if exist \"%d%langsam%2\" ping -n 3 127.0.0.1 >nul",
                 "if exist \"%d%stumm\" goto haengt",
                 "if exist \"%d%stumm%2\" goto haengt",
                 "if exist \"%d%fehler%2\" (echo fatal: index file corrupt 1>&2& exit /b 128)",
@@ -60,6 +62,7 @@ public sealed class FakeGit : IDisposable
             "#!/bin/sh",
             "d=$(dirname \"$0\")",
             "echo \"$*\" >> \"$d/rufe.txt\"",
+            "if [ -e \"$d/langsam$2\" ]; then sleep 2; fi",
             "if [ -e \"$d/stumm\" ] || [ -e \"$d/stumm$2\" ]; then sleep 30; exit 0; fi",
             "if [ -e \"$d/fehler$2\" ]; then echo 'fatal: index file corrupt' >&2; exit 128; fi",
             "case \"$1 $2\" in",
@@ -104,6 +107,9 @@ public sealed class FakeGit : IDisposable
 
     /// <summary>Nur dieser eine Aufruf antwortet nicht mehr.</summary>
     public void SilentAt(IReadOnlyList<string> command, bool on) => Mark("stumm" + command[1], on);
+
+    /// <summary>Dieser eine Aufruf antwortet erst nach zwei Sekunden.</summary>
+    public void SlowAt(IReadOnlyList<string> command, bool on) => Mark("langsam" + command[1], on);
 
     /// <summary>Dieser eine Aufruf endet mit einem Fehler, wie bei einem beschädigten Index.</summary>
     public void FailingAt(IReadOnlyList<string> command, bool on) => Mark("fehler" + command[1], on);
