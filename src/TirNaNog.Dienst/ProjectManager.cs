@@ -64,7 +64,7 @@ public sealed class ProjectManager
         {
             if (!entry.Inspected)
             {
-                Inspect(entry);
+                Inspect(entry, NeverRead);
             }
 
             projects.Add(Snapshot(entry, running));
@@ -98,7 +98,7 @@ public sealed class ProjectManager
         }
 
         _store.SaveProject(entry.Stored);
-        Inspect(entry);
+        Inspect(entry, NeverRead);
         return Publish(entry);
     }
 
@@ -223,8 +223,7 @@ public sealed class ProjectManager
         List<Entry> due;
         lock (_lock)
         {
-            due = [.. _projects.Values.Where(p =>
-                p.Stale || !p.Inspected || (clientConnected && now - p.CheckedAt >= GitRefresh))];
+            due = [.. _projects.Values.Where(p => Due(p, clientConnected, now))];
         }
 
         if (due.Count == 0 || Interlocked.CompareExchange(ref _refreshing, 1, 0) != 0)
@@ -238,7 +237,9 @@ public sealed class ProjectManager
             {
                 foreach (var entry in due)
                 {
-                    Inspect(entry);
+                    // Fällig war das Projekt, als der Takt kam. Bis dieser Faden an der Reihe ist, kann es
+                    // ein anderer gelesen haben: dann wird nur noch mitgeteilt, nicht noch einmal gelesen.
+                    Inspect(entry, p => Due(p, clientConnected, now));
                     Publish(entry);
                 }
             }
@@ -464,8 +465,13 @@ public sealed class ProjectManager
     /// Liest vom Ordner, was sich von selbst ändert. Läuft ohne Riegel: git kann dauern. Ein Projekt wird
     /// dabei nie zweimal zugleich gelesen: wer dazukommt – der Takt neben dem Anlegen, die Liste neben dem
     /// Takt –, wartet auf das laufende Lesen und nimmt dessen Stand (Vertrag 0004, N51).
+    /// <para>
+    /// Ob noch gelesen werden muss, entscheidet <paramref name="needed"/> in dem Augenblick, in dem das Lesen
+    /// begänne, und unter dem Riegel: wer sich vorher entschieden hat und erst später an die Reihe kommt,
+    /// liest nicht noch einmal, was inzwischen ein anderer gelesen hat (N51 e).
+    /// </para>
     /// </summary>
-    private void Inspect(Entry entry)
+    private void Inspect(Entry entry, Func<Entry, bool> needed)
     {
         Task? running;
         var mine = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -474,6 +480,11 @@ public sealed class ProjectManager
             running = entry.Reading;
             if (running is null)
             {
+                if (!needed(entry))
+                {
+                    return;
+                }
+
                 entry.Reading = mine.Task;
 
                 // Die Marke gilt als eingelöst, sobald das Lesen beginnt. Was danach markiert wird, ist nach
@@ -502,6 +513,13 @@ public sealed class ProjectManager
             mine.SetResult();
         }
     }
+
+    /// <summary>Noch nie gelesen: der Grund, aus dem die Liste und das Anlegen lesen.</summary>
+    private static bool NeverRead(Entry entry) => !entry.Inspected;
+
+    /// <summary>Der Grund, aus dem der Takt liest: markiert, noch nie gelesen, oder die Zeit ist um.</summary>
+    private static bool Due(Entry entry, bool clientConnected, DateTimeOffset now) =>
+        entry.Stale || !entry.Inspected || (clientConnected && now - entry.CheckedAt >= GitRefresh);
 
     private void Read(Entry entry)
     {

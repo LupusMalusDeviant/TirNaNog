@@ -13,7 +13,8 @@ die Regeln für Argumente oder für die Umgebung nicht erfüllt) zur Abnahme, un
 2026-12-14 (die Frist eines `git`-Aufrufs gilt auch für seine Ausgabe) und Nachtrag N49 vom 2026-12-14
 (antwortet `git` nicht, gilt der letzte bekannte Git-Stand – und kein halber) und Nachtrag N50 vom
 2026-12-14 (lassen sich ungesicherte Änderungen nicht feststellen, heißt das nicht „sauber") und Nachtrag
-N51 vom 2026-12-14 (der Stand eines Projekts wird nie zweimal zugleich gelesen) zur Abnahme, unten
+N51 vom 2026-12-14 (der Stand eines Projekts wird nie zweimal zugleich gelesen; mit der Ergänzung N51 e:
+auch nicht gleich danach noch einmal) zur Abnahme, unten
 
 Deckt Stufe C des Plans 0002 (Schritte 16 bis 20). Entscheidung dahinter: ADR 0004 (Profile aus CLI mal
 Modell-Quelle). Der Nutzer hat den Vertrag am 2026-12-09 abgenommen, mit den Änderungen an den Verträgen
@@ -842,6 +843,7 @@ verlorene Marke in einem von drei Läufen.
 | N51 b | `project.list` | **Die Liste zeigt für ein Projekt, das gerade zum ersten Mal gelesen wird, den gelesenen Stand** – sie wartet darauf wie bisher auf ihr eigenes Lesen, und zeigt nicht „kein Git-Repo", weil ein anderer noch liest. |
 | N51 c | N10, N49 e | **Eine Marke gilt als eingelöst, sobald ein Lesen beginnt, nicht wenn es endet.** Was während eines Lesens markiert wird, ist danach noch markiert und wird im nächsten Takt gelesen. Wer nur wartet (a), löst keine Marke ein. |
 | N51 d | N49 e | **Antwortet `git` bei einem Lesen nicht, bleibt es beim gewohnten Takt** (N49 e): die Marke ist mit dem Versuch eingelöst, der nächste folgt beim nächsten Wechsel einer Sitzung oder nach 30 Sekunden. Das war vorher so. |
+| N51 e | N51 a | **Ob gelesen werden muss, entscheidet sich in dem Augenblick, in dem das Lesen beginnt.** Wer sich vorher entschieden hat – der Takt hält ein Projekt für fällig und liest es danach in einem eigenen Faden – und erst an die Reihe kommt, wenn ein anderer das Projekt inzwischen gelesen hat, liest nicht noch einmal; der Takt teilt dann nur mit, was der andere gelesen hat. Ergänzung aus Plan 0006, Schritt 34 (unten). |
 
 Was bleibt:
 
@@ -877,6 +879,42 @@ Nachweis:
   und `ProjectServiceTests` 48 Tests, 0 rot, drei Läufe.
 - **Nicht geprüft:** an der Native-AOT-Datei; am echten `git` – dort dauert ein Lesen auf diesem Rechner
   Bruchteile einer Sekunde, und das doppelte Lesen fällt nur als doppelte Arbeit auf; an der Oberfläche.
+
+### Ergänzung N51 e – nicht gleich danach noch einmal (aus Plan 0006, Schritt 34; zur Abnahme)
+
+N51 a schließt aus, dass zwei zugleich lesen. Es blieb eine Lücke davor: der Takt stellt fest, welche
+Projekte fällig sind, und liest sie danach in einem eigenen Faden. Kommt dieser Faden erst an die Reihe,
+wenn das laufende Lesen – von `project.list` oder `project.add` – schon zu Ende ist, findet er niemanden
+mehr, auf den er warten könnte, und las das Projekt ein zweites Mal. Auf einem Rechner unter Last ist das
+eine Frage von Sekundenbruchteilen bis Sekunden.
+
+Gesehen in einem Prüflauf zu Schritt 34 (1 von 2653 rot: `ProjectReadOnceTests`, 8 Aufrufe von `git`
+statt 4), nachdem die Testklassen, die am längsten warten, an den Anfang des Laufs gerückt waren und die
+Last dort stieg. Nachgestellt am Stand davor mit einer eingebauten Verzögerung von 2,5 s im Faden des
+Takts: 2 von 4 Tests rot, in zwei Läufen, mit derselben Meldung.
+
+Jetzt gilt N51 e: was der Aufrufer für nötig hielt, wird unter demselben Riegel noch einmal gefragt, unter
+dem das Lesen beginnt – für den Takt „markiert, noch nie gelesen oder die 30 Sekunden sind um", für
+`project.list` und `project.add` „noch nie gelesen". Mitgeteilt wird im Takt weiterhin, ob er selbst
+gelesen hat oder nicht.
+
+Nachweis:
+
+- Mit der Korrektur und derselben eingebauten Verzögerung: 4 von 4 grün, zwei Läufe. Die Verzögerung ist
+  danach wieder entfernt.
+- Ein fünfter Test in `ProjectReadOnceTests`: nach einem Start ohne Client liest der Takt des Dienstes
+  einmal, was noch nie gelesen ist, und danach nichts mehr. Das galt schon; geprüft war es nicht.
+- Gegenprobe unter Windows mit acht Veränderungen am Takt und an der neuen Stelle, je gebaut und mit
+  `ProjectReadOnceTests`, `ProjectServiceTests` und `ProjectGitAnswerTests` gelaufen (48 Tests, dann 49):
+  sechs machen 1 bis 13 Tests rot – darunter der Stand von vorher mit dem verspäteten Faden (2 rot), eine
+  Marke oder die Zeit, die ein Projekt nicht fällig machen, und ein nie gelesenes Projekt, das der Takt
+  nicht liest (erst mit dem fünften Test rot).
+- **Ohne roten Test** blieben zwei: dass auch `project.list` und `project.add` unter dem Riegel noch
+  einmal fragen. Zwischen ihrer Entscheidung und dem Lesen liegt kein Wechsel des Fadens; die Lücke ist
+  dort so schmal, dass sie sich nicht nachstellen ließ. Die Vorsorge steht, geprüft ist sie nicht.
+- Der ganze Testlauf danach sechsmal unter Windows: 2655 Tests, 0 rot.
+- **Nicht geprüft:** ohne eingebaute Verzögerung lässt sich der Fall nicht gezielt herbeiführen – dass er
+  unter Last nicht mehr eintritt, zeigen nur die Läufe ohne roten Test.
 
 ## Befund zur Bindung je CLI – abgenommen am 2026-12-09
 

@@ -57,6 +57,26 @@ public sealed class ProjectReadOnceTests
         (fake.Calls - before).ShouldBe(OneRead);
     }
 
+    /// <summary>
+    /// Nach einem Start ist kein Client verbunden, und niemand fragt nach der Liste: dann liest der Takt des
+    /// Dienstes, was noch nie gelesen ist – einmal, und beim nächsten Mal nichts mehr. Ohne Client gilt die
+    /// Regel „alle 30 Sekunden" nicht; hier greift allein, dass das Projekt noch nie gelesen wurde.
+    /// </summary>
+    [Fact]
+    public async Task After_a_start_without_a_client_the_tick_reads_once_what_has_never_been_read()
+    {
+        using var fake = new FakeGit();
+        var data = Directory.CreateTempSubdirectory("tirnanog-test-").FullName;
+        await StoreAsync(data, fake);
+        var before = fake.Calls;
+
+        await using var hub = new HubFixture(dataDir: data, git: new Git(fake.Program, Limits.Answer));
+        (await UntilAsync(() => fake.Calls - before >= OneRead)).ShouldBeTrue();
+        await hub.Hub.Projects.Tick(clientConnected: false).WaitAsync(Limits.Answer, Cancel);
+
+        (fake.Calls - before).ShouldBe(OneRead);
+    }
+
     /// <summary>Wer dazukommt, wartet auf das laufende Lesen und zeigt dessen Stand – nicht „kein Git-Repo".</summary>
     [Fact]
     public async Task Two_clients_asking_for_the_list_at_once_get_the_same_state_from_one_read()

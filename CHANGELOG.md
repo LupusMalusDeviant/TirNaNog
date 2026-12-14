@@ -319,6 +319,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Der Takt des Dienstes las den Git-Stand eines Projekts unter Last noch ein zweites Mal, gleich nachdem
+  die Liste der Projekte oder das Anlegen ihn gelesen hatte: er hatte das Projekt vorher für fällig
+  gehalten und kam erst danach an die Reihe. Jetzt entscheidet sich in dem Augenblick, in dem das Lesen
+  beginnt, ob es noch nötig ist (Vertrag 0004, N51 e; Plan 0006, Schritt 34).
 - Eine Pipe, die es gibt, an der aber keine Instanz frei ist, galt unter Windows als fehlender Dienst:
   `tirnanog serve --stop` meldete „Es läuft kein Dienst" mit Exitcode 0, und Befehle und Oberfläche
   starteten einen zweiten Dienst, der die Pipe nicht belegen kann. Jetzt gilt sie als belegt, wie eine
