@@ -11,7 +11,8 @@ von dem der Hub nur den Namen der Variable kennt; dafür gelten dort die Regeln 
 · Nachtrag N45 vom 2026-12-12 und Nachträge N46 und N47 vom 2026-12-13 (ein schon gespeichertes Profil, das
 die Regeln für Argumente oder für die Umgebung nicht erfüllt) zur Abnahme, unten · Nachtrag N48 vom
 2026-12-14 (die Frist eines `git`-Aufrufs gilt auch für seine Ausgabe) und Nachtrag N49 vom 2026-12-14
-(antwortet `git` nicht, gilt der letzte bekannte Git-Stand – und kein halber) zur Abnahme, unten
+(antwortet `git` nicht, gilt der letzte bekannte Git-Stand – und kein halber) und Nachtrag N50 vom
+2026-12-14 (lassen sich ungesicherte Änderungen nicht feststellen, heißt das nicht „sauber") zur Abnahme, unten
 
 Deckt Stufe C des Plans 0002 (Schritte 16 bis 20). Entscheidung dahinter: ADR 0004 (Profile aus CLI mal
 Modell-Quelle). Der Nutzer hat den Vertrag am 2026-12-09 abgenommen, mit den Änderungen an den Verträgen
@@ -72,7 +73,7 @@ Aufgerufen wird das von der Oberfläche und der Befehlszeile über das Dienst-Pr
   "head": "2ee09f6",
   "main": false,                           // true: der Hauptordner des Projekts
   "managed": true,                         // true: vom Hub angelegt
-  "dirty": false,
+  "dirty": false,                          // true auch, wenn es sich nicht feststellen lässt (N50)
   "sessionIds": ["01JE…"]                  // laufende Sitzungen darin
 }
 
@@ -700,10 +701,10 @@ dieser Nachtrag sagt, was er im Einzelnen heißt.
 |---|---|---|
 | N49 a | Fehler und Grenzen; Datentyp `Project` | **Hat `git` beim Lesen des Stands nicht geantwortet, bleibt `git` am Projekt, wie es zuletzt gelesen wurde.** „Nicht geantwortet" heißt: der Aufruf wurde nach der Frist beendet, oder seine Ausgabe war nicht zu Ende gelesen (N48 b). Eine Mitteilung `project.changed` gibt es deswegen nicht. |
 | N49 b | Regel 3 | **Einen halben Stand gibt es nicht.** Der Stand entsteht aus vier Aufrufen (Arbeitsbaum, Commit, Zweig, Änderungen); antwortet einer davon nicht, gilt das ganze Lesen als ohne Antwort, und die Aufrufe danach entfallen. Ein Lesen kostet bei einem `git`, das schweigt, damit eine Frist (im Fall von N48 a die doppelte) statt bis zu drei. |
-| N49 c | Datentyp `Project` | **Eine Antwort bleibt eine Antwort.** Sagt `git`, der Ordner sei kein Arbeitsbaum, fehlt `git` oder lässt es sich nicht starten, ist `git` am Projekt `null` wie bisher; fehlt der Ordner, ebenso, mit `exists: false`. Auch ein Aufruf, der mit einem Fehler endet, hat geantwortet: ein Repo ohne Commit hat einen Zweig und keinen `head`. |
+| N49 c | Datentyp `Project` | **Eine Antwort bleibt eine Antwort.** Sagt `git`, der Ordner sei kein Arbeitsbaum, fehlt `git` oder lässt es sich nicht starten, ist `git` am Projekt `null` wie bisher; fehlt der Ordner, ebenso, mit `exists: false`. Auch ein Aufruf, der mit einem Fehler endet, hat geantwortet: ein Repo ohne Commit hat einen Zweig und keinen `head`. *Die Frage nach den Änderungen ist seit N50 c ausgenommen.* |
 | N49 d | – | **Gab es noch keinen Stand, gibt es auch keinen letzten:** bei einem eben angelegten Projekt und nach einem Neustart des Dienstes bleibt `git` so lange `null`, bis ein Lesen antwortet. In der Ablage steht der Stand nicht. |
 | N49 e | Mitteilungen | **Der Dienst versucht es im gewohnten Takt wieder** – wenn eine Sitzung im Projekt den Zustand wechselt, sonst alle 30 Sekunden, solange ein Client verbunden ist. `project.list` fragt `git` dafür nicht eigens: die Liste wartet nicht jedes Mal von neuem auf ein `git`, das schweigt. |
-| N49 f | Protokoll des Dienstes | **Im Protokoll steht es einmal je Schweigen:** „Projekt `<id>`: git hat nicht geantwortet; der letzte bekannte Git-Stand gilt weiter." Die nächste solche Zeile kommt erst, nachdem `git` für das Projekt wieder geantwortet hat. |
+| N49 f | Protokoll des Dienstes | **Im Protokoll steht es einmal je Schweigen:** „Projekt `<id>`: der Git-Stand ließ sich nicht lesen; der letzte bekannte gilt weiter." *(Wortlaut seit N50 e.)* Die nächste solche Zeile kommt erst, nachdem `git` für das Projekt wieder geantwortet hat. |
 | N49 g | Regel 3 | **`Git` sagt beim Stand dazu, ob `git` geantwortet hat**, und der Dienst lässt sich mit einem eigenen Zugriff auf `git` öffnen (ohne Angabe das `git` des Rechners); so prüfen die Tests den Fall über den Dienst. Die Aufrufe von `git` sind dieselben wie in N7. |
 
 Was bleibt:
@@ -714,9 +715,10 @@ Was bleibt:
 - **Nur die Auskunft zum Projekt ist geändert.** Die Liste der Worktrees zeigt für einen Worktree weiter
   `dirty: false`, wenn die Frage nach seinen Änderungen ohne Antwort bleibt, und `worktree.remove` ohne
   `force` ruft dann `git worktree remove` ohne `--force` – das lehnt `git` bei Änderungen selbst ab. Am
-  Code gelesen, nicht nachgestellt (Plan 0006, Punkt 30).
+  Code gelesen, nicht nachgestellt (Plan 0006, Punkt 30). *Seit N50 behoben.*
 - **Antwortet die Frage nach den Änderungen mit einem Fehler** (ein beschädigter Index etwa), zeigt das
   Projekt `dirty: false`. Das war vor diesem Nachtrag so und fällt unter c; es steht mit in Punkt 30.
+  *Seit N50 c gilt dann der letzte bekannte Stand.*
 - Ein Lesen, das nicht antwortet, hält den Takt für alle Projekte so lange auf, wie es dauert – wie bisher.
 
 Nachweis:
@@ -744,6 +746,74 @@ Nachweis:
   Lauf ließ eine grün (Schweigen nur bei der Frage nach dem Zweig); dafür kam der Test je Frage dazu.
 - **Nicht geprüft:** an der Native-AOT-Datei; mit einem echten `git`, das hängt (ein Repo auf einem
   Netzlaufwerk, das nicht antwortet, etwa) – das Skript schweigt nur; an der Oberfläche.
+
+## Nachtrag vom 2026-12-14 – lassen sich ungesicherte Änderungen nicht feststellen, heißt das nicht „sauber" (N50, zur Abnahme)
+
+Aus Plan 0006, Schritt 30. Nach den Änderungen eines Ordners fragt der Dienst mit `git status --porcelain`.
+Antwortete das nicht in der Frist oder endete es mit einem Fehler, nahm der Dienst „keine Änderungen" an:
+
+- `worktree.list` zeigte den Worktree mit `dirty: false`.
+- `worktree.remove` ohne `force` hielt ihn für sauber und rief `git worktree remove` ohne `--force`.
+- Ein Projekt, dessen `status` mit einem Fehler endete, zeigte `dirty: false`.
+
+Nachgestellt, auch am echten `git`: mit einem beschädigten Index endet `git status` mit Exitcode 128, während
+`rev-parse`, `branch` und `worktree list` weiter antworten. Ein Worktree mit einer neuen Datei stand dann als
+„sauber" in der Liste, und ein Projekt mit einer ungesicherten Datei wurde „sauber". Verloren ging dabei
+nichts: `git worktree remove` ohne `--force` lehnt in dem Fall selbst ab.
+
+Der Nutzer hat am 2026-12-14 entschieden: **im Zweifel „ungesichert"**, ohne neuen Wert im Datentyp. (Zur
+Wahl standen außerdem ein dritter Wert „unbekannt" für `dirty` und „nur das Entfernen absichern".)
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N50 a | Datentyp `Worktree` | **`dirty` ist `true`, wenn der Worktree ungesicherte Änderungen hat – oder wenn es sich nicht feststellen lässt.** Nicht feststellen lässt es sich, wenn `git status` in der Frist nicht antwortet, seine Ausgabe nicht zu Ende gelesen ist (N48 b) oder es mit einem Fehler endet. `false` heißt: `git status` hat geantwortet und nichts genannt. Ein Worktree, dessen Ordner fehlt, hat keine Änderungen (wie bisher). |
+| N50 b | Regel 9 | **`worktree.remove` ohne `force` scheitert mit `-32009`, wenn sich die Änderungen nicht feststellen lassen.** Regel 9 verlangt „keine ungesicherten Änderungen"; wer es nicht weiß, hat es nicht gezeigt. Die Meldung sagt das, `data.detail` trägt, was `git` gesagt hat (oder dass es nicht geantwortet hat), `data.files` fehlt. `git worktree remove` wird dafür nicht aufgerufen; der Worktree bleibt stehen und bleibt `managed`. |
+| N50 c | N49 b und c | **Für den Stand eines Projekts gilt ein `status`, das mit einem Fehler endet, wie keine Antwort:** der letzte bekannte Stand bleibt (N49 a), einen halben gibt es nicht. Für die drei Fragen davor bleibt ein Fehler eine Antwort (ein Repo ohne Commit hat keinen `head`). |
+| N50 d | Regel 9 | **Mit `force: true` wird entfernt wie bisher**, auch wenn niemand die Änderungen kennt: damit hat der Aufrufer gesagt, dass er sie nicht braucht. |
+| N50 e | N49 f | **Die Zeile im Protokoll des Dienstes heißt** „Projekt `<id>`: der Git-Stand ließ sich nicht lesen; der letzte bekannte gilt weiter." – so stimmt sie auch für c. |
+| N50 f | Regel 3 | **`Git` gibt für die Änderungen „nicht feststellbar" zurück** statt einer leeren Liste, und dazu, was `git` gesagt hat. Die Aufrufe von `git` sind dieselben wie in N7. |
+
+Was bleibt:
+
+- **Die Oberfläche unterscheidet „ungesichert" und „nicht feststellbar" nicht** – sie zeigt für beides
+  „ungesichert". Und sie fragt nur dann nach `force`, wenn die Ablehnung Dateien nennt (Regel 9): einen
+  Worktree, dessen Änderungen sich nicht feststellen lassen, entfernt man in der Oberfläche also nicht, sie
+  zeigt die Meldung mit dem Grund. Am Code gelesen (`ProjectsPane`), nicht an der Oberfläche geprüft; ob
+  sie dafür eine eigene Rückfrage bekommen soll, ist offen (Plan 0006, Punkt 31).
+- **Ein Projekt, dessen `status` nie gelingt** – ein dauerhaft beschädigter Index –, hat nach einem
+  Neustart des Dienstes keinen letzten Stand (N49 d) und zeigt `git: null`, obwohl Zweig und Commit lesbar
+  wären.
+- `worktree.list` fragt für jeden Worktree einzeln nach den Änderungen; antwortet `git status` nicht,
+  kostet jeder Eintrag eine Frist, und `worktree.remove` fragt zweimal. Das war vorher so.
+- Welche Fehler von `git status` auf dem Rechner des Nutzers vorkommen, ist nicht bekannt; nachgestellt ist
+  der beschädigte Index.
+
+Nachweis:
+
+- `WorktreeGitAnswerTests`, dreizehn Tests. Sieben über den Dienst mit einem Skript an der Stelle von
+  `git`, je einmal für ein `status`, das schweigt, und eines, das scheitert: die Liste zeigt für Hauptordner
+  und Worktree `dirty: true`, wo sie vorher bei sauberem Skript `false` zeigte; `worktree.remove` ohne
+  `force` scheitert mit `-32009`, nennt den Grund und in `data.detail`, was `git` gesagt hat, ruft
+  `git worktree remove` nicht auf und lässt den Worktree `managed`; mit `force` wird entfernt; und lassen
+  sich die Änderungen lesen, lehnt der Hub mit der Dateiliste ab oder entfernt wie bisher. Drei an `Git`
+  selbst: „nicht feststellbar" statt einer leeren Liste, mit dem Grund; und ein `status`, das scheitert, ist
+  für den Stand keine Antwort.
+- Drei am echten `git`. Mit beschädigtem Index eines Worktrees, in dem eine neue Datei liegt: die Liste
+  zeigt `dirty: true`, das Entfernen ohne `force` lehnt der Hub ab, `data.detail` nennt den Index, die
+  Datei steht noch. Mit beschädigtem Index des Hauptordners: das Projekt behält den Stand von davor. Und ein
+  Worktree, dessen Ordner von Hand gelöscht ist, steht weiter in der Liste, mit `dirty: false`.
+- Am Stand davor: 9 von 12 rot. Die Liste zeigte `false`, wo niemand es wusste; das Entfernen ohne `force`
+  ging an `git` weiter; das Projekt wurde `dirty: false`.
+- Zusammen mit `ProjectGitAnswerTests`, `GitChildTests`, `GitTests`, `ProjectServiceTests` und
+  `ArchitectureTests` 110 Tests, unter Windows und im Linux-Container 0 rot, je drei Läufe.
+- Gegenprobe unter Windows, zwölf Veränderungen an `Git` und an der Projektverwaltung; jede macht 1 bis 8
+  Tests rot. Darunter die drei Stellen von vorher (leere Liste statt „nicht feststellbar"; ein Worktree,
+  dessen Änderungen niemand kennt, heißt „sauber"; ohne `force` wird trotzdem entfernt; ein `status`, das
+  scheitert, heißt für den Stand „sauber") und die Gegenrichtung (ein sauberer Ordner gilt als nicht
+  feststellbar; mit `force` wird nicht mehr entfernt; ein Worktree ohne Ordner heißt „ungesichert"). Der
+  erste Lauf ließ die letzte grün; dafür kam der Test am gelöschten Ordner dazu.
+- **Nicht geprüft:** an der Native-AOT-Datei; an der Oberfläche (was sie bei der neuen Ablehnung zeigt, ist
+  am Code gelesen); mit einem echten `git status`, das hängt – das Skript schweigt nur.
 
 ## Befund zur Bindung je CLI – abgenommen am 2026-12-09
 

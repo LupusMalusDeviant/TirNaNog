@@ -319,6 +319,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Ließen sich die ungesicherten Änderungen eines Ordners nicht feststellen – `git status` antwortete nicht
+  oder endete mit einem Fehler, etwa bei einem beschädigten Index –, galt der Ordner als „sauber". Jetzt
+  zeigt die Liste der Worktrees dann „ungesichert", `worktree.remove` ohne `force` lehnt ab und nennt den
+  Grund, und ein Projekt behält seinen letzten bekannten Git-Stand (Vertrag 0004, N50; Plan 0006,
+  Schritt 30).
 - Antwortete `git` nicht in der Frist, verlor ein Projekt seinen Git-Stand, als wäre der Ordner kein Repo
   mehr; blieb nur die Frage nach den Änderungen ohne Antwort, zeigte es „sauber". Jetzt gilt der letzte
   bekannte Stand weiter, bis `git` wieder antwortet, einen halben Stand gibt es nicht, und das Protokoll des

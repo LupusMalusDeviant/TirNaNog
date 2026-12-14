@@ -153,7 +153,7 @@ public sealed class GitTests
         clean.Head.ShouldBe(repo.Git("rev-parse", "--short", "HEAD").Trim());
         clean.Dirty.ShouldBeFalse();
         dirty!.Dirty.ShouldBeTrue();
-        git.Changes(repo.Path).ShouldBe(["neu.txt"]);
+        git.Changes(repo.Path, out _).ShouldBe(["neu.txt"]);
     }
 
     [Fact]

@@ -151,8 +151,10 @@ public sealed class Git
             return null;
         }
 
+        // Endet die Frage nach den Änderungen mit einem Fehler – ein beschädigter Index etwa –, weiß niemand,
+        // ob der Ordner sauber ist. Für den Stand ist das wie keine Antwort (Vertrag 0004, N50 c).
         var status = Run(folder, GitCommands.Status);
-        if (status.TimedOut)
+        if (status.TimedOut || !status.Ok)
         {
             return null;
         }
@@ -161,7 +163,7 @@ public sealed class Git
         return new ProjectGit(
             branch.Ok && branch.Output.Trim() is { Length: > 0 } name ? name : null,
             head.Ok && head.Output.Trim() is { Length: > 0 } sha ? sha : null,
-            status.Ok && status.Output.Trim().Length > 0);
+            status.Output.Trim().Length > 0);
     }
 
     public bool IsWorkTree(string folder) => IsInside(Run(folder, GitCommands.InsideWorkTree));
@@ -173,11 +175,17 @@ public sealed class Git
         return list.Ok ? GitOutput.ParseWorktrees(list.Output) : null;
     }
 
-    /// <summary>Die geänderten und neuen Dateien des Arbeitsbaums; leer heißt sauber.</summary>
-    public IReadOnlyList<string> Changes(string folder)
+    /// <summary>
+    /// Die geänderten und neuen Dateien des Arbeitsbaums; leer heißt sauber. Null heißt: es ließ sich nicht
+    /// feststellen, weil git nicht geantwortet hat oder mit einem Fehler endete – „sauber" ist das nicht
+    /// (Vertrag 0004, N50).
+    /// </summary>
+    /// <param name="failure">Was git dazu gesagt hat, wenn es keine Liste gibt; sonst null.</param>
+    public IReadOnlyList<string>? Changes(string folder, out string? failure)
     {
         var status = Run(folder, GitCommands.Status);
-        return status.Ok ? GitOutput.ParseStatus(status.Output) : [];
+        failure = status.Ok ? null : status.Message;
+        return status.Ok ? GitOutput.ParseStatus(status.Output) : null;
     }
 
     public GitResult AddWorktree(string repo, string path, string branch, string? @base) =>

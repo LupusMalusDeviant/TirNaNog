@@ -14,7 +14,7 @@ namespace TirNaNog.Tests;
 /// </summary>
 public sealed class ProjectGitAnswerTests
 {
-    private const string SilentLine = "git hat nicht geantwortet";
+    private const string SilentLine = "der Git-Stand ließ sich nicht lesen";
 
     private static readonly TimeSpan Limit = TimeSpan.FromMilliseconds(500);
 
@@ -145,7 +145,7 @@ public sealed class ProjectGitAnswerTests
         await ReadAgainAsync(hub, fake);
         var second = SilentLines(hub);
 
-        first.ShouldBe(["Projekt projekt: git hat nicht geantwortet; der letzte bekannte Git-Stand gilt weiter."]);
+        first.ShouldBe(["Projekt projekt: der Git-Stand ließ sich nicht lesen; der letzte bekannte gilt weiter."]);
         answered.Count.ShouldBe(1);
         second.Count.ShouldBe(2);
     }
@@ -250,124 +250,6 @@ public sealed class ProjectGitAnswerTests
             hub.Time.Advance(TimeSpan.FromSeconds(31));
             await hub.Hub.Projects.Tick(clientConnected: true);
             await Task.Delay(20, timeout.Token);
-        }
-    }
-
-    /// <summary>
-    /// Ein Skript an der Stelle von git. Es schreibt jeden Aufruf in eine Datei und antwortet wie ein Repo auf
-    /// dem Zweig aus <c>zweig.txt</c> mit einer ungesicherten Änderung – es sei denn, daneben liegt eine der
-    /// Dateien <c>stumm</c> (kein Aufruf antwortet), <c>stumm</c> mit dem zweiten Wort eines Aufrufs dahinter
-    /// (nur dieser Aufruf antwortet nicht) oder <c>keinrepo</c> (git sagt, der Ordner sei kein Repo).
-    /// </summary>
-    private sealed class FakeGit : IDisposable
-    {
-        private readonly string _folder = Directory.CreateTempSubdirectory("tirnanog-git-antwort-").FullName;
-
-        public FakeGit()
-        {
-            Branch("main");
-            if (OperatingSystem.IsWindows())
-            {
-                Program = Path.Combine(_folder, "git.cmd");
-                File.WriteAllLines(Program,
-                [
-                    "@echo off",
-                    "setlocal",
-                    "set d=%~dp0",
-                    "echo %*>>\"%d%rufe.txt\"",
-                    "if exist \"%d%stumm\" goto haengt",
-                    "if exist \"%d%stumm%2\" goto haengt",
-                    "if \"%1\"==\"rev-parse\" if \"%2\"==\"--is-inside-work-tree\" goto drin",
-                    "if \"%1\"==\"rev-parse\" echo abc1234& exit /b 0",
-                    "if \"%1\"==\"branch\" type \"%d%zweig.txt\"& exit /b 0",
-                    "if \"%1\"==\"status\" echo  M datei.txt& exit /b 0",
-                    "exit /b 1",
-                    ":drin",
-                    "if exist \"%d%keinrepo\" (echo fatal: not a git repository 1>&2& exit /b 128)",
-                    "echo true",
-                    "exit /b 0",
-                    ":haengt",
-                    "ping -n 30 127.0.0.1 >nul",
-                    "exit /b 0",
-                ]);
-                return;
-            }
-
-            Program = Path.Combine(_folder, "git");
-            File.WriteAllText(Program, string.Join('\n',
-            [
-                "#!/bin/sh",
-                "d=$(dirname \"$0\")",
-                "echo \"$*\" >> \"$d/rufe.txt\"",
-                "if [ -e \"$d/stumm\" ] || [ -e \"$d/stumm$2\" ]; then sleep 30; exit 0; fi",
-                "case \"$1 $2\" in",
-                "  \"rev-parse --is-inside-work-tree\")",
-                "    if [ -e \"$d/keinrepo\" ]; then echo 'fatal: not a git repository' >&2; exit 128; fi",
-                "    echo true;;",
-                "  \"rev-parse --short\") echo abc1234;;",
-                "  \"branch --show-current\") cat \"$d/zweig.txt\";;",
-                "  \"status --porcelain\") echo ' M datei.txt';;",
-                "  *) exit 1;;",
-                "esac",
-                "exit 0",
-            ]) + "\n");
-            File.SetUnixFileMode(
-                Program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-
-        public string Program { get; }
-
-        /// <summary>Wie oft das Skript bisher aufgerufen wurde.</summary>
-        public int Calls
-        {
-            get
-            {
-                try
-                {
-                    var file = Path.Combine(_folder, "rufe.txt");
-                    return File.Exists(file) ? File.ReadAllLines(file).Length : 0;
-                }
-                catch (IOException)
-                {
-                    // Das Skript schreibt gerade; beim nächsten Blick ist die Zeile da.
-                    return 0;
-                }
-            }
-        }
-
-        public void Branch(string name) => File.WriteAllText(Path.Combine(_folder, "zweig.txt"), name);
-
-        /// <summary>Kein Aufruf antwortet mehr.</summary>
-        public void Silent(bool on) => Mark("stumm", on);
-
-        /// <summary>Nur dieser eine Aufruf antwortet nicht mehr.</summary>
-        public void SilentAt(IReadOnlyList<string> command, bool on) => Mark("stumm" + command[1], on);
-
-        public void NoRepository(bool on) => Mark("keinrepo", on);
-
-        public void Dispose()
-        {
-            try
-            {
-                Directory.Delete(_folder, recursive: true);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // Ein Wegwerfordner, der sich nicht löschen lässt, ist kein Fehler des Tests.
-            }
-        }
-
-        private void Mark(string name, bool on)
-        {
-            var file = Path.Combine(_folder, name);
-            if (on)
-            {
-                File.WriteAllText(file, string.Empty);
-            }
-            else
-            {
-                File.Delete(file);
-            }
         }
     }
 }

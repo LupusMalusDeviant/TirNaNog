@@ -347,8 +347,15 @@ public sealed class ProjectManager
         }
 
         var force = parameters.Force == true;
-        var changes = _git.Changes(worktree.Path);
-        if (changes.Count > 0 && !force)
+        var changes = _git.Changes(worktree.Path, out var failure);
+        if (changes is null && !force)
+        {
+            // Regel 9 verlangt „keine ungesicherten Änderungen". Wer es nicht weiß, hat es nicht gezeigt
+            // (Vertrag 0004, N50 b); git wird nach dem Entfernen gar nicht erst gefragt.
+            throw Failed("Ob der Worktree ungesicherte Änderungen hat, ließ sich nicht feststellen.", failure);
+        }
+
+        if (changes is { Count: > 0 } && !force)
         {
             throw new RpcException(
                 ErrorCodes.WorktreeFailed,
@@ -484,7 +491,7 @@ public sealed class ProjectManager
         if (fellSilent)
         {
             // Einmal, nicht bei jedem Versuch: sonst füllte ein hängendes git das Protokoll.
-            _log.Write($"Projekt {entry.Stored.Id}: git hat nicht geantwortet; der letzte bekannte Git-Stand gilt weiter.");
+            _log.Write($"Projekt {entry.Stored.Id}: der Git-Stand ließ sich nicht lesen; der letzte bekannte gilt weiter.");
         }
     }
 
@@ -545,9 +552,15 @@ public sealed class ProjectManager
             worktree.Head,
             main,
             managed,
-            Directory.Exists(path) && _git.Changes(path).Count > 0,
+            Dirty(path),
             sessions);
     }
+
+    /// <summary>
+    /// Hat der Worktree ungesicherte Änderungen? Im Zweifel ja: lassen sie sich nicht feststellen, sagt der
+    /// Dienst nicht „sauber" (Vertrag 0004, N50 a). Ein Ordner, den es nicht gibt, hat keine.
+    /// </summary>
+    private bool Dirty(string path) => Directory.Exists(path) && _git.Changes(path, out _) is not { Count: 0 };
 
     /// <summary>Ein Projekt mit dem, was der Dienst zuletzt darüber gelesen hat.</summary>
     private sealed class Entry(Project stored)

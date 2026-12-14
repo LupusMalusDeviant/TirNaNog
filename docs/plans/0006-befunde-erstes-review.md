@@ -534,7 +534,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     der Start gab nach 20 ms kein Ergebnis; in den Läufen der Schritte davor nicht. Ursache ist die Vorrichtung, nicht der Dienst: spaltet ein anderer Test in dem
     Augenblick einen Prozess ab, in dem das Skript noch zum Schreiben offen ist, hält dessen Kind die Datei
     kurz offen, und Linux verweigert den Start (`ETXTBSY`). Probe im Container: allein 0 von 3000 Starts,
-    neben sechs Fäden, die Prozesse starten, 792 von 3000. Dieselbe Stelle haben `GitChildTests` (seit Schritt 27), `ProjectGitAnswerTests` (seit Schritt 28), `ReleaseScriptsTests` (das
+    neben sechs Fäden, die Prozesse starten, 792 von 3000. Dieselbe Stelle haben `GitChildTests` (seit Schritt 27), `ProjectGitAnswerTests` und `WorktreeGitAnswerTests` (seit den Schritten 28 und 30, über `Support/FakeGit`), `ReleaseScriptsTests` (das
     nachgestellte `tirnanog` für `tnn`) und jede Klasse, die so vorgeht. Behebung in der Vorrichtung: das
     Skript von einem Kindprozess schreiben lassen (`sh -c`), dessen Dateizugriff kein anderer Test erbt,
     oder den Start bei genau diesem Fehler kurz wiederholen – an einer gemeinsamen Stelle für alle Klassen.
@@ -601,7 +601,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     ohne dass `Project` es sagt; nur das Protokoll des Dienstes nennt es. Ein Feld am Datentyp (seit wann
     der Stand gilt, oder dass das letzte Lesen ohne Antwort blieb) wäre eine Änderung an Vertrag 0004 und am
     Protokoll, und die Oberfläche müsste es zeigen. Zu entscheiden: so lassen, oder ein Feld – und welches.
-30. [Claude-prüfbar] **Für einen Worktree heißt „`git status` antwortet nicht" weiter „sauber" – und für
+30. [erledigt] [Claude-prüfbar] **Für einen Worktree heißt „`git status` antwortet nicht" weiter „sauber" – und für
     ein Projekt heißt „`git status` endet mit einem Fehler" dasselbe** (niedrig; am Code gelesen, nicht
     nachgestellt). `src/TirNaNog.Dienst/Git.cs`, `Changes` und `Info`; `ProjectManager.cs`, `Describe` und
     `RemoveWorktree`. `Changes` gibt eine leere Liste, wenn der Aufruf nicht antwortet oder scheitert:
@@ -610,6 +610,35 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     geht also nichts, aber die Meldung nennt dann nicht die Dateien. In `Info` wird ein `status`, das mit
     einem Fehler endet (ein beschädigter Index etwa), zu `dirty: false`. Zuerst nachstellen; dann
     entscheiden, was eine Liste zeigt, wenn sie es nicht weiß – `Worktree.dirty` kennt nur ja und nein.
+    *Ergebnis (2026-12-14):* der Befund stimmt und ist behoben. Nachgestellt, auch am echten `git`: mit
+    einem beschädigten Index endet `git status` mit Exitcode 128, während die übrigen Aufrufe antworten.
+    Ein Worktree mit einer neuen Datei stand dann als „sauber" in der Liste, das Entfernen ohne `force`
+    ging an `git` weiter (das selbst ablehnte), und ein Projekt mit einer ungesicherten Datei wurde
+    „sauber"; am Stand davor 9 von 12 neuen Tests rot. **Entschieden vom Nutzer am 2026-12-14: im Zweifel
+    „ungesichert"**, ohne neuen Wert im Datentyp. Jetzt zeigt die Liste dann `dirty: true`;
+    `worktree.remove` ohne `force` lehnt der Hub selbst ab, mit dem Grund und dem, was `git` gesagt hat;
+    mit `force` wird entfernt wie bisher; und für ein Projekt gilt ein `status`, das scheitert, wie keine
+    Antwort – der letzte bekannte Stand bleibt. Die Zeile im Protokoll aus Schritt 28 heißt deshalb jetzt
+    „der Git-Stand ließ sich nicht lesen". Vertrag 0004, N50 (zur Abnahme). Nachweis:
+    `WorktreeGitAnswerTests`, dreizehn Tests, drei davon am echten `git`; zusammen mit
+    `ProjectGitAnswerTests`, `GitChildTests`, `GitTests`, `ProjectServiceTests` und `ArchitectureTests`
+    110 Tests, unter Windows und Linux 0 rot; Gegenprobe mit zwölf Veränderungen, alle rot (im ersten Lauf
+    elf; für die zwölfte kam ein Test dazu). **Nicht geprüft:** an der Native-AOT-Datei; an der
+    Oberfläche; mit einem echten `git status`, das hängt. **Was bleibt:** Punkt 31. Das Skript an der Stelle
+    von `git` aus Schritt 28 liegt jetzt in `tests/TirNaNog.Tests/Support/FakeGit.cs` und kennt Worktrees;
+    `Git.Changes` hat ein zweites Argument, zwei bestehende Tests tragen es mit, und der Test aus Schritt 27
+    erwartet für eine nicht zu Ende gelesene Ausgabe jetzt „nicht feststellbar" statt einer leeren Liste.
+
+### Offen aus Schritt 30
+
+31. [braucht Nutzer/Unreal/Hardware] **Soll die Oberfläche einen Worktree entfernen können, dessen
+    Änderungen sich nicht feststellen lassen?** Seit Schritt 30 lehnt der Hub `worktree.remove` ohne `force`
+    dann ab und nennt den Grund. Die Oberfläche fragt nur nach `force`, wenn die Ablehnung Dateien nennt
+    (Regel 9); in dem Fall nennt sie keine, also zeigt die Oberfläche die Meldung und entfernt nicht. Zu
+    entscheiden: so lassen (der Nutzer bringt `git` erst in Ordnung), oder eine eigene Rückfrage ohne
+    Dateiliste – das wäre eine Änderung an Regel 9. Am Code gelesen (`ProjectsPane`), nicht an der
+    Oberfläche geprüft. Gehört zur selben Frage wie Punkt 29: wie die Oberfläche zeigt, was der Dienst nicht
+    weiß.
 
 ## Risiken
 
@@ -636,8 +665,9 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0001 (Nachtrag vom
    2026-12-13 zur Kurzform je Plattform), Vertrag 0002 (Zeile `-32603`
    unter „Fehler"; Nachtrag vom 2026-12-13 zur Frist der Anmeldung, mit der Abweichung für
-   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 bis N49 (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
+   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 bis N50 (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes; N50 folgt deiner Entscheidung vom 2026-12-14), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
    Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war; bei N37: ob die Grenze von 16 Befehlen passt), Vertrag 0009
    N29 a bis f.
 8. Punkt 29 entscheiden: ob ein Client sehen soll, dass der Git-Stand eines Projekts alt ist, weil `git`
-   nicht antwortet (seit Schritt 28 gilt dann der letzte bekannte Stand weiter).
+   nicht antwortet (seit Schritt 28 gilt dann der letzte bekannte Stand weiter). Dazu Punkt 31: ob die
+   Oberfläche einen Worktree entfernen können soll, dessen Änderungen sich nicht feststellen lassen.
