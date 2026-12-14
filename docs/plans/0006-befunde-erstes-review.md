@@ -534,14 +534,14 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     der Start gab nach 20 ms kein Ergebnis; in den Läufen der Schritte davor nicht. Ursache ist die Vorrichtung, nicht der Dienst: spaltet ein anderer Test in dem
     Augenblick einen Prozess ab, in dem das Skript noch zum Schreiben offen ist, hält dessen Kind die Datei
     kurz offen, und Linux verweigert den Start (`ETXTBSY`). Probe im Container: allein 0 von 3000 Starts,
-    neben sechs Fäden, die Prozesse starten, 792 von 3000. Dieselbe Stelle haben `ReleaseScriptsTests` (das
+    neben sechs Fäden, die Prozesse starten, 792 von 3000. Dieselbe Stelle haben `GitChildTests` (seit Schritt 27), `ReleaseScriptsTests` (das
     nachgestellte `tirnanog` für `tnn`) und jede Klasse, die so vorgeht. Behebung in der Vorrichtung: das
     Skript von einem Kindprozess schreiben lassen (`sh -c`), dessen Dateizugriff kein anderer Test erbt,
     oder den Start bei genau diesem Fehler kurz wiederholen – an einer gemeinsamen Stelle für alle Klassen.
 
 ### Offen aus Schritt 24
 
-27. [Claude-prüfbar] **`Git` liest die Ausgabe von `git` nach dem Muster, das Schritt 24 im Rechnerzugang
+27. [erledigt] [Claude-prüfbar] **`Git` liest die Ausgabe von `git` nach dem Muster, das Schritt 24 im Rechnerzugang
     behoben hat – und wartet danach ohne Frist** (mittel; am Code gelesen, nicht nachgestellt).
     `src/TirNaNog.Dienst/Git.cs`, `Run`. Die beiden Leseaufträge laufen ohne Abbruch, die Leser schließt
     niemand; und nach dem Ende von `git` wartet `Task.WaitAll([output, error], Limit)` zwar mit Frist, das
@@ -550,6 +550,34 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     Dateisystemwächter), steht der Aufruf, bis das Kind endet, und unter Windows hängt bis dahin je Leitung
     ein Faden des Dienstes. Zuerst nachstellen (ein `git` aus einem Skript, das ein Kind zurücklässt), dann
     wie im Rechnerzugang: Frist auch für die Ausgabe, Lesen abbrechen, Offenes an den Abfluss geben.
+    *Ergebnis (2026-12-14):* der Befund stimmt und ist behoben. Nachgestellt am Stand davor mit einem
+    Skript an der Stelle von `git`, das ein Kind zurücklässt: 3 von 6 neuen Tests rot, jeder Aufruf kam
+    erst zurück, als das Kind endete. Am echten `git` kommt der Fall vor: ein Hook `post-checkout`, der
+    etwas im Hintergrund startet, hält bei `worktree add` die Ausgabe offen. Jetzt gilt die Frist auch für
+    die Ausgabe (höchstens die doppelte Frist, dazu bis zu zwei Sekunden); ein lesender Aufruf gibt dann
+    keine Antwort, ein ändernder behält den Exitcode von `git` – sonst stünde nach einem gelungenen
+    Anlegen ein Worktree da, den der Hub nicht als seinen kennt. Was das Kind noch schreibt, liest der
+    Dienst abseits weiter. Den Mechanismus teilen sich `Git` und der Rechnerzugang jetzt
+    (`src/TirNaNog.Dienst/ChildOutput.cs`); am Verhalten des Rechnerzugangs ändert das nichts. Vertrag
+    0004, N48 (zur Abnahme). Nachweis: `GitChildTests`, acht Tests, einer davon am echten `git`; zusammen
+    mit `HostCommandTests`, `GitTests` und `ArchitectureTests` 72 Tests, unter Windows und Linux 0 rot;
+    Gegenprobe mit fünfzehn Veränderungen, vierzehn rot. **Grün bleibt** wie in Schritt 24: eine zu Ende
+    gelesene Ausgabe nicht schließen. **Nicht geprüft:** an der Native-AOT-Datei und über den Dienst – die
+    Tests rufen `Git` direkt. **Was bleibt:** der Architekturtest zu `Git` prüft Methoden und Eigenschaften
+    jetzt getrennt, weil `Git` zwei Zahlen zeigt; ein `worktree add`, das der Dienst nach der Frist
+    beendet, kann seinen Worktree schon angelegt haben (nicht untersucht); und Punkt 28.
+
+### Offen aus Schritt 27
+
+28. [Claude-prüfbar] **Antwortet `git` nicht, zeigt ein Projekt keinen Git-Stand – der Vertrag sagt „den
+    letzten bekannten"** (niedrig; am Code gelesen, nicht nachgestellt).
+    `src/TirNaNog.Dienst/ProjectManager.cs`, `Inspect`. Gibt `Git.Info` nichts zurück – weil `git` die Frist
+    überschritt oder, seit N48, weil ein Kind seine Ausgabe offen hielt –, setzt `Inspect` den Stand des
+    Projekts auf „keiner": Zweig, Commit und „ungesichert" verschwinden, als wäre der Ordner kein Repo.
+    Vertrag 0004 sagt unter „Fehler und Grenzen", für die Auskunft gelte dann der letzte bekannte Stand.
+    Zuerst nachstellen (ein `git` aus einem Skript, das nicht antwortet, über den Dienst); dann entweder
+    den alten Stand behalten, wenn `git` nicht geantwortet hat – dazu müsste `Git.Info` „kein Repo" von
+    „keine Antwort" unterscheiden –, oder den Satz im Vertrag ändern.
 
 ## Risiken
 
@@ -576,6 +604,6 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0001 (Nachtrag vom
    2026-12-13 zur Kurzform je Plattform), Vertrag 0002 (Zeile `-32603`
    unter „Fehler"; Nachtrag vom 2026-12-13 zur Frist der Anmeldung, mit der Abweichung für
-   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 und N47, Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
+   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 bis N48 (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
    Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war; bei N37: ob die Grenze von 16 Befehlen passt), Vertrag 0009
    N29 a bis f.

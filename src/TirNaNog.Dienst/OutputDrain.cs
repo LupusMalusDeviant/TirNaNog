@@ -16,9 +16,25 @@ internal sealed partial class OutputDrain(int limit)
     private readonly Lock _gate = new();
     private readonly LinkedList<Leftover> _leftovers = [];
     private int _reads;
+    private int _pending;
 
     /// <summary>Wie viele Leitungen der Abfluss gerade liest.</summary>
     public int Reads => Volatile.Read(ref _reads);
+
+    /// <summary>
+    /// Wie viele Leseaufträge von Aufrufen noch an den Fäden hängen, die der Dienst für alles andere braucht.
+    /// Zwischen zwei Aufrufen sind es null, auch wenn ein Kind die Ausgabe noch offen hält.
+    /// </summary>
+    public int Pending => Volatile.Read(ref _pending);
+
+    /// <summary>Liest die beiden Ausgaben eines Kindprozesses für einen Aufruf; mit dem Ende des Aufrufs schließen.</summary>
+    public ChildOutput Follow(StreamReader output, StreamReader error) => new(this, output, error);
+
+    /// <summary>Ein Aufruf hat begonnen, eine Ausgabe zu lesen.</summary>
+    public void Began() => Interlocked.Increment(ref _pending);
+
+    /// <summary>Das Lesen eines Aufrufs ist zu Ende, abgebrochen oder gescheitert.</summary>
+    public void Finished() => Interlocked.Decrement(ref _pending);
 
     /// <summary>Übernimmt die noch offenen Ausgaben eines Befehls; die Leser gehören von hier an dem Abfluss.</summary>
     public void Take(IReadOnlyList<StreamReader> readers)

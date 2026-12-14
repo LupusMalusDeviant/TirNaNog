@@ -87,13 +87,26 @@ public sealed class Git
     /// <summary>Länger darf kein Aufruf dauern (Vertrag 0004, Fehler und Grenzen).</summary>
     public static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
 
+    private readonly OutputDrain _drain = new(SystemHost.LeftoverLimit);
     private readonly string _program;
+    private readonly TimeSpan _limit;
 
     /// <param name="program">Name oder Pfad von git; gesucht wird wie in der Shell.</param>
-    public Git(string program = "git")
+    /// <param name="limit">Die Frist, wenn sie nicht <see cref="Limit"/> sein soll.</param>
+    public Git(string program = "git", TimeSpan? limit = null)
     {
         _program = program;
+        _limit = limit ?? Limit;
     }
+
+    /// <summary>
+    /// Wie viele Leseaufträge noch an den Fäden hängen, die der Dienst für alles andere braucht. Zwischen zwei
+    /// Aufrufen sind es null, auch wenn ein Kind von git dessen Ausgabe noch offen hält (Vertrag 0004, N48).
+    /// </summary>
+    public int OpenReads => _drain.Pending;
+
+    /// <summary>Wie viele Leitungen gerade abseits weitergelesen werden, weil ein Kind von git sie offen hält.</summary>
+    public int LeftoverReads => _drain.Reads;
 
     /// <summary>Der Git-Stand des Ordners; null, wenn er kein Arbeitsbaum ist oder git fehlt.</summary>
     public ProjectGit? Info(string folder)
@@ -133,12 +146,13 @@ public sealed class Git
     }
 
     public GitResult AddWorktree(string repo, string path, string branch, string? @base) =>
-        Run(repo, GitCommands.WorktreeAdd(branch, path, @base));
+        Run(repo, GitCommands.WorktreeAdd(branch, path, @base), changing: true);
 
     public GitResult RemoveWorktree(string repo, string path, bool force) =>
-        Run(repo, GitCommands.WorktreeRemove(path, force));
+        Run(repo, GitCommands.WorktreeRemove(path, force), changing: true);
 
-    private GitResult Run(string folder, IReadOnlyList<string> arguments)
+    /// <param name="changing">Der Aufruf ändert etwas; was daraus wurde, sagt sein Exitcode, nicht seine Ausgabe.</param>
+    private GitResult Run(string folder, IReadOnlyList<string> arguments, bool changing = false)
     {
         if (!GitCommands.IsAllowed(arguments))
         {
@@ -182,16 +196,34 @@ public sealed class Git
             }
 
             process.StandardInput.Close();
-            var output = process.StandardOutput.ReadToEndAsync();
-            var error = process.StandardError.ReadToEndAsync();
-            if (!process.WaitForExit(Limit))
+
+            // Mit dem Ende des Aufrufs hört sein Lesen auf; was ein Kind von git noch offen hält, liest der
+            // Abfluss abseits weiter (Vertrag 0004, N48).
+            using var reads = _drain.Follow(process.StandardOutput, process.StandardError);
+            if (!process.WaitForExit(_limit))
             {
                 process.Kill(entireProcessTree: true);
-                return new GitResult(-1, string.Empty, $"git hat nach {Limit.TotalSeconds:0} Sekunden nicht geantwortet.");
+                return new GitResult(-1, string.Empty, $"git hat nach {_limit.TotalSeconds:0.#} Sekunden nicht geantwortet.");
             }
 
-            Task.WaitAll([output, error], Limit);
-            return new GitResult(process.ExitCode, output.Result, error.Result);
+            // git ist zu Ende, seine Ausgabe nicht unbedingt: ein Kind, das es zurücklässt – ein Hook etwa, der
+            // etwas im Hintergrund startet –, erbt sie und hält sie offen. Auf sie wartet der Dienst noch
+            // einmal so lange und dann nicht mehr.
+            if (!reads.Wait(_limit))
+            {
+                // Eine Ausgabe, die nicht zu Ende gelesen ist, deutet der Dienst nicht. Ob ein Worktree
+                // angelegt oder entfernt ist, sagt aber der Exitcode: der bleibt.
+                var code = process.ExitCode;
+                var seconds = $"{_limit.TotalSeconds:0.#}";
+                return changing
+                    ? new GitResult(
+                        code,
+                        string.Empty,
+                        code == 0 ? string.Empty : $"git endete mit Exitcode {code}; seine Meldung dazu war nach {seconds} Sekunden nicht zu Ende gelesen.")
+                    : new GitResult(-1, string.Empty, $"Die Ausgabe von git war nach {seconds} Sekunden nicht zu Ende gelesen.");
+            }
+
+            return new GitResult(process.ExitCode, reads.Output, reads.Error);
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException or AggregateException)
         {

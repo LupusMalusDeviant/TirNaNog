@@ -9,7 +9,8 @@ jeweils a) · F3 bleibt bis zur Abnahme in Schritt 20 offen · geändert durch V
 von dem der Hub nur den Namen der Variable kennt; dafür gelten dort die Regeln 19 bis 25 statt der Regeln
 12, 13 und 20 hier, und die Regeln 19 und 21 hier sind ergänzt; die offenen Punkte 2 und 4 sind beantwortet
 · Nachtrag N45 vom 2026-12-12 und Nachträge N46 und N47 vom 2026-12-13 (ein schon gespeichertes Profil, das
-die Regeln für Argumente oder für die Umgebung nicht erfüllt) zur Abnahme, unten
+die Regeln für Argumente oder für die Umgebung nicht erfüllt) zur Abnahme, unten · Nachtrag N48 vom
+2026-12-14 (die Frist eines `git`-Aufrufs gilt auch für seine Ausgabe) zur Abnahme, unten
 
 Deckt Stufe C des Plans 0002 (Schritte 16 bis 20). Entscheidung dahinter: ADR 0004 (Profile aus CLI mal
 Modell-Quelle). Der Nutzer hat den Vertrag am 2026-12-09 abgenommen, mit den Änderungen an den Verträgen
@@ -376,7 +377,8 @@ Mit diesem Vertrag am 2026-12-09 abgenommen:
 - Scheitert das Anlegen des Worktrees bei `session.create`, entsteht keine Sitzung. Scheitert danach der
   Start der CLI, bleibt der Worktree stehen (er ist leer und sauber) und wird in der Fehlermeldung genannt.
 - Ein `git`-Aufruf, der länger als 10 Sekunden braucht, wird abgebrochen; für die Auskunft gilt dann der
-  letzte bekannte Stand, das Anlegen meldet `-32009`.
+  letzte bekannte Stand, das Anlegen meldet `-32009`. *Was gilt, wenn `git` selbst endet, ein Kind von ihm
+  aber die Ausgabe offen hält, steht in N48 (unten).*
 - Verschwindet ein Projektordner, bleibt das Projekt mit `exists: false` stehen; neue Sitzungen darin
   scheitern mit `-32004`.
 - Ändert sich der Endpunkt einer Quelle, sind die Profile, die sie nennen, bis zur nächsten Abfrage nicht
@@ -618,6 +620,65 @@ Nachweis:
   auch der Eintrag ohne Wert; Großschreibung unterschieden; immer eine neue Umgebung) – jedes Mal scheitern
   1 bis 9 der 135 Tests.
 - Nicht an der Native-AOT-Datei geprüft.
+
+## Nachtrag vom 2026-12-14 – die Frist eines `git`-Aufrufs gilt auch für seine Ausgabe (N48, zur Abnahme)
+
+Aus Plan 0006, Schritt 27. Die Frist von 10 Sekunden („Fehler und Grenzen") galt dem Prozess. Endete `git`
+in der Frist, wartete der Dienst noch einmal so lange auf das Ende der Ausgabe – und las sie danach
+trotzdem zu Ende, ohne Frist. Ein Kind, das `git` zurücklässt, erbt die Ausgabe und hält sie offen: ein
+Hook etwa, der etwas im Hintergrund startet (`post-checkout` läuft bei `git worktree add`). Der Aufruf
+stand dann, bis das Kind endete, und unter Windows hing so lange an jeder der beiden Leitungen ein Faden,
+den der Dienst für alles andere braucht (Vertrag 0006, N37). Die Leser eines Aufrufs schloss niemand.
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N48 a | Fehler und Grenzen | **Ist die Ausgabe nach dem Ende von `git` nicht noch einmal innerhalb der Frist zu Ende, wartet der Dienst nicht weiter.** Ein Aufruf kostet höchstens die doppelte Frist und dazu bis zu zwei Sekunden, in denen sein Lesen aufhört. |
+| N48 b | Regeln 3 und 7 | **Ein lesender Aufruf gibt dann keine Antwort** – wie einer, der die Frist überschreitet: kein Stand, keine Liste der Worktrees, keine Liste der Änderungen. Eine Ausgabe, die nicht zu Ende gelesen ist, deutet der Dienst nicht, auch nicht den Teil, der schon da ist. |
+| N48 c | Regeln 8 und 9 | **Ein ändernder Aufruf (`worktree add`, `worktree remove`) behält den Exitcode von `git`.** Mit 0 gilt er als gelungen: der Worktree ist angelegt oder entfernt, und der Hub führt ihn so. Mit einem anderen Exitcode scheitert er wie bisher (`-32009`); die Meldung nennt dann den Exitcode statt des Textes von `git`. Ginge der Exitcode verloren, stünde nach einem gelungenen Anlegen ein Worktree da, den der Hub nicht als seinen kennt und deshalb nie entfernt. |
+| N48 d | – | **Das Kind beendet der Dienst nicht.** Was es noch schreibt, liest er abseits weiter und wirft es weg, wie in Vertrag 0006, N37 b und c: für höchstens 16 `git`-Aufrufe zugleich, darüber schließt er die Leitungen des ältesten. Die Grenze zählt für `git` eigens, neben der des Rechnerzugangs. |
+| N48 e | – | **Die Leser eines Aufrufs schließt der Aufruf selbst**, nicht erst das Aufräumen des Speichers. |
+| N48 f | Regel 3 | **`Git` nimmt die Frist im Konstruktor entgegen** (ohne Angabe 10 Sekunden) und zeigt zwei Zahlen, die Tests ablesen: wie viele Leseaufträge noch an den Fäden des Dienstes hängen und wie viele Leitungen abseits gelesen werden. Wege zu `git` sind weiter nur die sechs Methoden; der Architekturtest prüft das jetzt für Methoden und Eigenschaften getrennt. |
+
+Was bleibt:
+
+- **c weicht vom Rechnerzugang ab.** Dort gibt ein Befehl, dessen Ausgabe nicht zu Ende ist, kein Ergebnis,
+  auch keinen Exitcode (Vertrag 0006, N35 a; ob `IHost` ihn mitgeben soll, ist offen). Bei `git` trägt das
+  Ergebnis den Exitcode schon, und an ihm hängt, ob der Hub einen Worktree führt.
+- **Ein `worktree add`, das der Dienst nach der Frist beendet, kann seinen Worktree schon angelegt haben.**
+  Das war vor diesem Nachtrag so und ist nicht untersucht.
+- Für die Auskunft heißt „keine Antwort", was es im Code schon für einen Aufruf hieß, der die Frist
+  überschreitet: das Projekt zeigt keinen Git-Stand, bis ein Aufruf wieder antwortet. „Fehler und Grenzen"
+  sagt dazu „der letzte bekannte Stand" – das passt nicht zusammen und ist nicht untersucht (Plan 0006,
+  Punkt 28).
+- Solange solche Kinder leben, kosten sie wie in Vertrag 0006, N37: unter Windows zwei Fäden je Aufruf,
+  unter Linux bis zu zwei Deskriptoren, durch die Grenze höchstens 32.
+- Welche Hooks oder Helfer auf dem Rechner des Nutzers ein solches Kind zurücklassen, ist nicht bekannt.
+
+Nachweis:
+
+- `GitChildTests`, acht Tests. Sieben mit einem Skript an der Stelle von `git`, das ausgibt, ein Kind
+  zurücklässt und endet: ein lesender Aufruf gibt keine Antwort und wartet nicht auf das Kind; ein
+  ändernder behält den Exitcode (0 und 128) und sagt beim Scheitern, womit `git` endete; danach hängt kein
+  Lesen an den Fäden des Dienstes, die offenen Leitungen werden abseits gelesen, und das endet mit dem
+  Kind; ein Kind, das später gut hundert Kilobyte schreibt, kommt damit zu Ende; schließt das Kind die
+  Ausgabe in der Frist, kommt die ganze Antwort; ein `git`, das selbst nicht endet, wird wie bisher
+  beendet. Am Stand davor, nur mit der Frist als Parameter: 3 von 6 rot, und die Klasse brauchte 63 statt
+  18 Sekunden, weil jeder Aufruf auf sein Kind wartete.
+- Einer am echten `git`: ein Wegwerf-Repo mit einem Hook `post-checkout`, der ein Kind zurücklässt, das
+  zwölf Sekunden lebt. `worktree add` gilt als gelungen, der Ordner steht, der Aufruf kommt in unter zehn
+  Sekunden zurück, und eine Leitung wird abseits weitergelesen – der Fall kommt mit echtem `git` also vor.
+- Unter Windows und im Linux-Container 0 rot, je drei Läufe zusammen mit `HostCommandTests`, `GitTests`
+  und `ArchitectureTests`.
+- Gegenprobe unter Windows, fünfzehn Veränderungen an `Git`, an der gemeinsamen Klasse und am
+  Rechnerzugang. Vierzehn machen 1 bis 12 der Tests von `GitChildTests` und `HostCommandTests` rot, darunter:
+  nach der zweiten Frist trotzdem zu Ende lesen; einem lesenden Aufruf den Exitcode mit leerer Ausgabe
+  geben; einem ändernden den Exitcode nehmen; beim Scheitern nichts sagen; das Lesen nicht mit dem Aufruf
+  beenden; auf die Ausgabe gar nicht warten. Die ersten beiden treffen auch den Test am echten `git`.
+  **Eine bleibt grün:** eine zu Ende gelesene Ausgabe nicht schließen (e) – wie in Vertrag 0006, N37 zeigt
+  das nur die Messung dort.
+- **Nicht geprüft:** an der Native-AOT-Datei und über den Dienst – die Tests rufen `Git` direkt. Dass ein
+  Projekt oder ein Worktree über `project.list` und `worktree.create` so ankommt, wie b und c sagen, ist
+  nicht nachgestellt.
 
 ## Befund zur Bindung je CLI – abgenommen am 2026-12-09
 

@@ -319,6 +319,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Ließ `git` ein Kind zurück, das seine Ausgabe offen hielt – ein Hook etwa, der etwas im Hintergrund
+  startet –, wartete der Dienst ohne Frist, bis das Kind endete, und mit ihm alles, was auf den Stand des
+  Projekts oder auf einen Worktree wartete. Jetzt gilt die Frist auch für die Ausgabe: ein lesender Aufruf
+  gibt dann keine Antwort, ein `worktree add` oder `worktree remove` behält den Exitcode von `git`, und was
+  das Kind noch schreibt, liest der Dienst abseits weiter (Vertrag 0004, N48; Plan 0006, Schritt 27).
 - Ließ ein Befehl ohne Terminal (Fassung, Verbrauch, `mcp`) ein Kind zurück, das seine Ausgabe offen hielt,
   blieb das Lesen im Dienst hängen, solange das Kind lebte – unter Windows mit je einem Faden, den der
   Dienst für alles andere braucht: nach 20 solchen Befehlen antwortete ein gewöhnlicher Befehl 20 Sekunden

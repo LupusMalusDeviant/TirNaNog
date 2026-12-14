@@ -315,9 +315,15 @@ public sealed class ArchitectureTests
         Should.Throw<InvalidOperationException>(() => git.AddWorktree(folder, "relativ", "tnn/a", null));
         Should.Throw<InvalidOperationException>(() => git.RemoveWorktree(folder, "--force", force: true));
 
-        // Was die Klasse von sich aus aufruft, steht vollständig in GitCommands; mehr öffentliche Wege gibt es nicht.
+        // Was die Klasse von sich aus aufruft, steht vollständig in GitCommands; mehr öffentliche Wege gibt es
+        // nicht. Die beiden Zahlen, die sie zeigt (wie viel noch gelesen wird), rufen nichts auf.
+        typeof(Git).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.DeclaredOnly)
+            .Select(p => p.Name).Order()
+            .ShouldBe(["LeftoverReads", "OpenReads"]);
         typeof(Git).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance
                 | System.Reflection.BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName)
             .Select(m => m.Name).Order()
             .ShouldBe(["AddWorktree", "Changes", "Info", "IsWorkTree", "RemoveWorktree", "Worktrees"]);
     }

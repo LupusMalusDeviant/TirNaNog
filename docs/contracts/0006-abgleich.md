@@ -873,7 +873,8 @@ Was bleibt:
   später noch schreiben, verliert unter Umständen das erste.
 - Ließe sich ein Lesen in den zwei Sekunden nicht abbrechen, bliebe es anhängig wie vor diesem Nachtrag;
   seine Leitung schließt, sobald es zurückkommt. Gesehen wurde das nicht.
-- `Git` liest die Ausgabe von `git` noch nach dem alten Muster (Plan 0006, Punkt 27).
+- `Git` liest die Ausgabe von `git` noch nach dem alten Muster (Plan 0006, Punkt 27). *Seit Vertrag 0004,
+  N48 nicht mehr: `Git` und der Rechnerzugang gehen denselben Weg.*
 - Welche der CLIs bei einem Auskunfts- oder `mcp`-Befehl ein Kind zurücklässt, das die Ausgabe hält, ist
   weiter nicht bekannt.
 
