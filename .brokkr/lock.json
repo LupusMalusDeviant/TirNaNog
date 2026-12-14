@@ -184,6 +184,7 @@
     "tests/TirNaNog.Tests/NewCommandTests.cs": "sha256:d1aaa3e5bdff4708789a3d1bcc2382e5567fc496e6e43a0e8a0c7714b804e76a",
     "tests/TirNaNog.Tests/OpenCodeAdapterTests.cs": "sha256:0580356e49dec35511d892062003601e0250573c32070ef2a1363851522f10fc",
     "tests/TirNaNog.Tests/OutputBufferTests.cs": "sha256:99dd53b98dcd558c3da67702d52f68ebbe011bcf6a4c8d6e96b0a39da6fdf827",
+    "tests/TirNaNog.Tests/OutputDrainTests.cs": "sha256:b9e23ba4db598606f3bc1e00683b431f9ddf5d3f004d2015d6ba3d63f4a54d01",
     "tests/TirNaNog.Tests/PipeTakenTests.cs": "sha256:fbe59d6d5d1003a63396caf0f89b822554d13fbe8fca293441185013aeb619c0",
     "tests/TirNaNog.Tests/ProfileBindingTests.cs": "sha256:2527f44d3cc55987148b490927361d293616e7a19c62b89aa5005b4d0f16e621",
     "tests/TirNaNog.Tests/ProfileBoardTests.cs": "sha256:21d796b7e7e9310547d1a32b10e55e9cb581c484b5b1a3cbb2026d04a335fd3f",
@@ -783,6 +784,11 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "TestOrder"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "OutputDrain"
     }
   ],
   "resolvedCatalog": [

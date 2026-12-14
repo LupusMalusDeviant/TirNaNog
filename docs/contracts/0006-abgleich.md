@@ -13,7 +13,8 @@ vom 2026-12-13 (unten, **zur Abnahme**): die Frist eines Befehls ohne Terminal g
 Nachtrag N36 vom 2026-12-14 (unten, **zur Abnahme**): auch nach einem `mcp`-Befehl ohne Ergebnis liest der
 Dienst den Stand neu · Nachtrag N37 vom 2026-12-14 (unten, **zur Abnahme**; der Nutzer hat am selben Tag
 „weiterlesen, begrenzt" gewählt): was ein zurückgelassenes Kind in die Ausgabe eines Befehls schreibt, liest
-der Dienst abseits weiter
+der Dienst abseits weiter – mit N37 g vom 2026-12-15 (Plan 0006, Schritt 40, **zur Abnahme**): das Verdrängen
+hat eine Frist für beide Leser, und wer in ihr nicht endet, behält seinen Platz
 
 Deckt Stufe E des Plans 0002 (Schritte 24 bis 27). Grundlage: ADR 0005 (ein MCP-Eintrag für Bifröst, Skills
 als abgeglichene Dateien, führend ist `~/.claude/skills`) und Vertrag 0001, Grenze 3 (dauerhafte Änderungen
@@ -860,6 +861,7 @@ begrenzt" gewählt.
 | N37 d | N35 a | **Am Ergebnis ändert sich nichts:** ist die Ausgabe nach der zweiten Frist nicht zu Ende, gibt es kein Ergebnis. Ein Befehl kostet höchstens die doppelte Frist und dazu die zwei Sekunden aus a. |
 | N37 e | – | **Eine zu Ende gelesene Ausgabe schließt der Aufruf selbst**, nicht erst das Aufräumen des Speichers. |
 | N37 f | Vertrag 0003, `IHost` | **`IHost` bleibt, wie es ist.** `SystemHost` nimmt die Grenze aus c im Konstruktor entgegen (ohne Angabe 16) und zeigt zwei Zahlen, die Tests und Messung ablesen: wie viele Leseaufträge noch an den Fäden des Dienstes hängen (`OpenReads`) und wie viele Leitungen abseits gelesen werden (`LeftoverReads`). |
+| N37 g | c | **Das Verdrängen hat eine Frist, und wer in ihr nicht endet, behält seinen Platz** (ergänzt am 2026-12-15, Plan 0006, Schritt 40, zur Abnahme; Befund aus dem Review vor dem zweiten Push). Der Aufruf, der einen Befehl verdrängt, wartet höchstens zwei Sekunden darauf, dass dessen Leser enden – auf beide zusammen; bisher waren es zwei Sekunden je Leser. Endet ein Leser in der Frist nicht, liest er noch: der Befehl bleibt gezählt und belegt weiter einen der Plätze aus c, bis sein letzter Leser zu Ende ist. Bisher fiel er aus der Zählung, und der Dienst konnte mehr Leitungen lesen, als die Grenze erlaubt. Solange er zählt, weicht der nächstälteste Befehl – zuletzt der neue selbst, dessen Leitungen dann niemand liest. Der Abbruch wird mit jedem weiteren Befehl wiederholt. |
 
 Was bleibt:
 
@@ -873,6 +875,18 @@ Was bleibt:
   später noch schreiben, verliert unter Umständen das erste.
 - Ließe sich ein Lesen in den zwei Sekunden nicht abbrechen, bliebe es anhängig wie vor diesem Nachtrag;
   seine Leitung schließt, sobald es zurückkommt. Gesehen wurde das nicht.
+- **Zu N37 g:** ein Leser, der sich nicht anhalten lässt, ist an wirklichen Kindprozessen nicht gesehen
+  worden – Windows bricht das Lesen einer solchen Leitung ab. Die Regel sagt, was gilt, falls doch: die
+  Grenze hält, auf Kosten des jüngsten Befehls. Ein Verdrängen kostet den Aufruf, der es auslöst, im
+  gewöhnlichen Fall Millisekunden und höchstens die zwei Sekunden; die kommen zu dem hinzu, was d nennt.
+  Unter Linux liest der Dienst ohne Faden und wartet beim Verdrängen auf nichts; dort ändert sich nichts.
+  Nachweis: drei Tests in `OutputDrainTests` an Lesern, die erst enden, wenn der Test sie freigibt (nur
+  unter Windows; `TirNaNog.Dienst` zeigt den Tests dafür sein Inneres). Am Stand davor las der Abfluss
+  nach dem Verdrängen 4 statt 2 Leitungen und 3 statt 1, und das Verdrängen dauerte bis zu 6,2 Sekunden.
+  Gegenprobe mit sieben Veränderungen (doppelte Frist, keine Frist, nicht behalten, nicht gezählt, Platz
+  nie frei, Schließen meldet immer Erfolg, je Aufruf weicht nur einer), jede rot.
+  Nicht geprüft: dass ein wiederholter Abbruch einen verfehlten Leser trifft – dazu fehlt ein Leser, der
+  sich abbrechen lässt und trotzdem stehen bleibt.
 - `Git` liest die Ausgabe von `git` noch nach dem alten Muster (Plan 0006, Punkt 27). *Seit Vertrag 0004,
   N48 nicht mehr: `Git` und der Rechnerzugang gehen denselben Weg.*
 - Welche der CLIs bei einem Auskunfts- oder `mcp`-Befehl ein Kind zurücklässt, das die Ausgabe hält, ist

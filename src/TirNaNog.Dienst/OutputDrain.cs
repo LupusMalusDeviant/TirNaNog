@@ -13,8 +13,17 @@ namespace TirNaNog.Dienst;
 /// </summary>
 internal sealed partial class OutputDrain(int limit)
 {
+    /// <summary>
+    /// So lange wartet ein Aufruf höchstens darauf, dass die Leser enden, die er verdrängt – auf alle
+    /// zusammen, nicht auf jeden für sich (Vertrag 0006, N37 g).
+    /// </summary>
+    private const int ClosingMilliseconds = 2000;
+
     private readonly Lock _gate = new();
     private readonly LinkedList<Leftover> _leftovers = [];
+
+    /// <summary>Verdrängte Befehle, deren Leser in der Frist nicht endeten: sie lesen noch und belegen ihren Platz.</summary>
+    private readonly List<Leftover> _unstopped = [];
     private int _reads;
     private int _pending;
 
@@ -41,19 +50,59 @@ internal sealed partial class OutputDrain(int limit)
     {
         Interlocked.Add(ref _reads, readers.Count);
         var leftover = new Leftover(this, readers);
-        Leftover? oldest = null;
+        Leftover[] unstopped;
         lock (_gate)
         {
             _leftovers.AddLast(leftover);
-            if (_leftovers.Count > limit)
+            unstopped = [.. _unstopped];
+        }
+
+        foreach (var late in unstopped)
+        {
+            // Ein Abbruch, der einen Leser verfehlt hat, wird mit jedem weiteren Befehl wiederholt.
+            late.Urge();
+        }
+
+        // Eine Frist für alles, was dieser Aufruf verdrängt. Wer in ihr nicht endet, bleibt gezählt, und dann
+        // weicht der nächstälteste – zuletzt der neue Befehl selbst, bevor jemand seine Leitungen liest.
+        var until = Environment.TickCount64 + ClosingMilliseconds;
+        while (Oldest() is { } oldest)
+        {
+            if (!oldest.Close(until))
             {
-                oldest = _leftovers.First!.Value;
-                _leftovers.RemoveFirst();
+                Keep(oldest);
             }
         }
 
-        oldest?.Close();
         leftover.Start();
+    }
+
+    /// <summary>Nimmt den ältesten Befehl aus der Reihe, solange mehr lesen, als die Grenze erlaubt.</summary>
+    private Leftover? Oldest()
+    {
+        lock (_gate)
+        {
+            if (_leftovers.Count == 0 || _leftovers.Count + _unstopped.Count <= limit)
+            {
+                return null;
+            }
+
+            var oldest = _leftovers.First!.Value;
+            _leftovers.RemoveFirst();
+            return oldest;
+        }
+    }
+
+    private void Keep(Leftover leftover)
+    {
+        lock (_gate)
+        {
+            // Ist er inzwischen doch zu Ende, hat er sich schon abgemeldet und käme nie wieder heraus.
+            if (!leftover.HasEnded)
+            {
+                _unstopped.Add(leftover);
+            }
+        }
     }
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
@@ -69,6 +118,7 @@ internal sealed partial class OutputDrain(int limit)
             lock (_gate)
             {
                 _leftovers.Remove(leftover);
+                _unstopped.Remove(leftover);
             }
         }
     }
@@ -81,6 +131,10 @@ internal sealed partial class OutputDrain(int limit)
         private readonly List<(Thread Thread, SafeFileHandle? Handle)> _threads = [];
         private int _open = readers.Count;
         private volatile bool _closing;
+        private volatile bool _ended;
+
+        /// <summary>Ob der letzte Leser zu Ende ist; gesetzt, bevor der Befehl sich beim Abfluss abmeldet.</summary>
+        public bool HasEnded => _ended;
 
         public void Start()
         {
@@ -115,8 +169,12 @@ internal sealed partial class OutputDrain(int limit)
             }
         }
 
-        /// <summary>Hört auf zu lesen und schließt die Leitungen, auch wenn das Kind noch lebt.</summary>
-        public void Close()
+        /// <summary>
+        /// Hört auf zu lesen und schließt die Leitungen, auch wenn das Kind noch lebt. false: bis
+        /// <paramref name="until"/> (in Millisekunden von <see cref="Environment.TickCount64"/>) war nicht jeder
+        /// Leser zu Ende.
+        /// </summary>
+        public bool Close(long until)
         {
             (Thread Thread, SafeFileHandle? Handle)[] threads;
             lock (_gate)
@@ -134,15 +192,42 @@ internal sealed partial class OutputDrain(int limit)
                 // Schon zu Ende gelesen.
             }
 
-            foreach (var (thread, handle) in threads)
+            while (true)
             {
-                // Abgebrochen wird nur ein Lesen, das gerade läuft; ist der Faden eben dazwischen, noch einmal.
-                for (var attempt = 0; attempt < 100; attempt++)
+                // Abgebrochen wird nur ein Lesen, das gerade läuft; ist ein Faden eben dazwischen, noch einmal –
+                // für alle Leser reihum, bis jeder zu Ende ist oder die gemeinsame Frist.
+                var reading = false;
+                foreach (var (thread, handle) in threads)
                 {
-                    Cancel(handle);
-                    if (thread.Join(TimeSpan.FromMilliseconds(20)))
+                    if (thread.IsAlive)
                     {
-                        break;
+                        Cancel(handle);
+                        reading |= !thread.Join(TimeSpan.FromMilliseconds(10));
+                    }
+                }
+
+                if (!reading)
+                {
+                    return true;
+                }
+
+                if (Environment.TickCount64 >= until)
+                {
+                    return false;
+                }
+            }
+        }
+
+        /// <summary>Bricht noch einmal ab, was beim Schließen nicht endete; gewartet wird nicht.</summary>
+        public void Urge()
+        {
+            lock (_gate)
+            {
+                foreach (var (thread, handle) in _threads)
+                {
+                    if (thread.IsAlive)
+                    {
+                        Cancel(handle);
                     }
                 }
             }
@@ -216,6 +301,11 @@ internal sealed partial class OutputDrain(int limit)
         private void Ended()
         {
             var last = Interlocked.Decrement(ref _open) == 0;
+            if (last)
+            {
+                _ended = true;
+            }
+
             drain.Ended(this, last);
             if (last)
             {

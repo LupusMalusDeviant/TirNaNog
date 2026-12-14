@@ -827,12 +827,24 @@ zwei stehen offen (40, 41).
 39. [erledigt] [Claude-prüfbar] **Scheitert das Beenden von `git` nach der Frist, gilt das als Antwort** (mittel) –
     gegen N49. *Ergebnis:* behoben (Vertrag 0004, N52 b). **Ohne Test:** das Scheitern lässt sich ohne
     eigenen Hebel nicht herbeiführen.
-40. [Claude-prüfbar] **Das Verdrängen eines zurückgelassenen Lesers kann die Frist überziehen und einen
+40. [erledigt] [Claude-prüfbar] **Das Verdrängen eines zurückgelassenen Lesers kann die Frist überziehen und einen
     Faden hinterlassen** (mittel; `OutputDrain.cs`). Verdrängt wird der älteste Befehl, bevor seine Leser
     stehen; jeder der zwei kann noch einmal zwei Sekunden kosten, und ein Abbruch, der einen Leser zwischen
-    seiner Prüfung und dem blockierenden Lesen verfehlt, hält ihn nicht an. Offen: braucht eine gemeinsame
+    seiner Prüfung und dem blockierenden Lesen verfehlt, hält ihn nicht an. Braucht eine gemeinsame
     Frist für beide Leser und eine Buchführung, die bis zum bestätigten Ende reicht – mehr als eine kleine
-    Änderung, deshalb nicht in dieser Runde.
+    Änderung, deshalb nicht in jener Runde.
+    *Ergebnis:* behoben (Vertrag 0006, N37 g, zur Abnahme). Das Verdrängen wartet höchstens zwei Sekunden
+    auf beide Leser zusammen. Wer in der Frist nicht endet, bleibt gezählt und belegt seinen Platz, bis
+    sein letzter Leser zu Ende ist; solange weicht der nächstälteste Befehl, zuletzt der neue selbst. Der
+    Abbruch wird mit jedem weiteren Befehl wiederholt. *Nachweis:* drei Tests in der neuen Klasse
+    `OutputDrainTests` an Lesern, die sich nicht anhalten lassen (nur unter Windows); am Stand davor 2 und
+    3 von 3 rot (4 statt 2 Leitungen, 3 statt 1; das Verdrängen dauerte bis zu 6,2 s), danach vier Klassen
+    mit 30 Tests, 0 rot (drei Läufe). Gegenprobe mit sieben Veränderungen, jede rot. Dazu zeigt
+    `TirNaNog.Dienst` den Tests sein Inneres, wie es `TirNaNog.Protocol` schon tut. **Nicht geprüft:** dass
+    ein wiederholter Abbruch einen verfehlten Leser trifft, und der Wettlauf zwischen dem Ende eines
+    Lesers und dem Ende der Frist – beides lässt sich mit den Mitteln der Tests nicht herstellen.
+    **Entscheidung des Nutzers offen:** ob der neue Befehl weichen soll, wenn sich ein alter nicht anhalten
+    lässt, oder ob die Grenze dann überschritten werden darf.
 41. [erledigt] [Claude-prüfbar] **Die Prüfung eines Schlüssels hängt an einer heilen Schlüsseltabelle** (mittel, in der
     Wirkung niedrig; `SecretManager.cs`). Ist `source_keys` beschädigt, kommt bei einem ungültigen
     Schlüssel `-32603` statt `-32011` mit `field: "key"`; die Tests beschädigen nur `secret_vault`.
@@ -937,7 +949,7 @@ lag es nicht.
    2026-12-13 zur Kurzform je Plattform), Vertrag 0002 (Zeile `-32603`
    unter „Fehler"; Nachtrag vom 2026-12-13 zur Frist der Anmeldung, mit der Abweichung für
    `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert; Nachtrag vom 2026-12-14 zur Pipe ohne freie Instanz; zweiter Nachtrag vom 2026-12-14 aus dem Review vor dem Push; dritter Nachtrag vom 2026-12-14: nur „nicht gefunden" heißt „kein Dienst da"), Vertrag 0003 (Nachtrag zu B5, mit der Ergänzung vom 2026-12-14 zum leeren Namen), Vertrag 0004 N46 bis N52 mit der Ergänzung N51 e (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes; N50 folgt deiner Entscheidung vom 2026-12-14), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
-   Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war; bei N37: ob die Grenze von 16 Befehlen passt), Vertrag 0009
+   Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war; bei N37: ob die Grenze von 16 Befehlen passt; bei N37 g: ob der neue Befehl weichen soll, wenn sich ein alter nicht anhalten lässt), Vertrag 0009
    N29 a bis g.
 8. Punkt 29 entscheiden: ob ein Client sehen soll, dass der Git-Stand eines Projekts alt ist, weil `git`
    nicht antwortet (seit Schritt 28 gilt dann der letzte bekannte Stand weiter). Dazu Punkt 31: ob die

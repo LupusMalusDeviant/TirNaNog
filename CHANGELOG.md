@@ -319,6 +319,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Verdrängte der Dienst die weitergelesene Ausgabe des ältesten Befehls und ließ sich deren Lesen nicht
+  anhalten, wartete der Aufruf bis zu zwei Sekunden je Leitung, und der Befehl fiel danach aus der Zählung:
+  der Dienst konnte mehr Leitungen lesen, als die Grenze erlaubt. Jetzt gilt eine Frist für beide
+  Leitungen, und wer in ihr nicht endet, behält seinen Platz, bis er zu Ende ist (Vertrag 0006, N37 g;
+  Plan 0006, Schritt 40).
 - War in der Ablage die Tabelle der gespeicherten Schlüssel beschädigt, bekam ein Schlüssel in falscher
   Form bei `source.key.set` einen inneren Fehler (`-32603`) statt der Auskunft, was an ihm falsch ist
   (`-32011` mit `field: "key"`). Jetzt prüft der Dienst die Anfrage, bevor er die Ablage liest (Vertrag

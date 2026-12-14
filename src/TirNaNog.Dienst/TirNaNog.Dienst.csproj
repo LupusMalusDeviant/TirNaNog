@@ -12,6 +12,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Der Abfluss für zurückgelassene Ausgaben wird an Lesern geprüft, die es mit wirklichen Kindern nicht gibt. -->
+    <InternalsVisibleTo Include="TirNaNog.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\TirNaNog.Core\TirNaNog.Core.csproj" />
     <ProjectReference Include="..\TirNaNog.Protocol\TirNaNog.Protocol.csproj" />
     <ProjectReference Include="..\TirNaNog.Pty\TirNaNog.Pty.csproj" />
