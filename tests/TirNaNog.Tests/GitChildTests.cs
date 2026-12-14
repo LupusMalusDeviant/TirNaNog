@@ -144,11 +144,7 @@ public sealed class GitChildTests : IDisposable
         var hooks = Path.Combine(repo.Path, ".git", "hooks");
         Directory.CreateDirectory(hooks);
         var hook = Path.Combine(hooks, "post-checkout");
-        File.WriteAllText(hook, "#!/bin/sh\n(cd / && sleep 12) &\nexit 0\n");
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
+        Executable.Write(hook, "#!/bin/sh\n(cd / && sleep 12) &\nexit 0\n");
 
         var git = new Git("git", TimeSpan.FromSeconds(3));
         var path = Path.Combine(repo.Root, "projekt.worktrees", "a");
@@ -228,9 +224,7 @@ public sealed class GitChildTests : IDisposable
         }
 
         var shell = Path.Combine(_folder, name);
-        File.WriteAllText(shell, string.Join('\n', ["#!/bin/sh", .. unix, $"exit {code}"]) + "\n");
-        File.SetUnixFileMode(
-            shell, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        Executable.Write(shell, string.Join('\n', ["#!/bin/sh", .. unix, $"exit {code}"]) + "\n");
         return shell;
     }
 }

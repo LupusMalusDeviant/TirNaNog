@@ -528,7 +528,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     gibt (unter Windows etwa über `WaitNamedPipe` oder die Liste unter `\\.\pipe\`, ohne dabei selbst eine
     Verbindung aufzubauen), und eine besetzte Pipe wie eine stumme melden. Punkt 22 nimmt dem Fall den
     häufigsten Anlass, behebt ihn aber nicht für ein fremdes Programm unter demselben Namen.
-26. [Claude-prüfbar] **Tests, die unter Linux ein Skript schreiben und sofort starten, scheitern
+26. [erledigt] [Claude-prüfbar] **Tests, die unter Linux ein Skript schreiben und sofort starten, scheitern
     gelegentlich an „Text file busy"** (niedrig; betrifft nur die Tests). Gesehen einmal, im ersten der
     beiden Linux-Läufe zu Schritt 21, an `HostCommandTests.A_command_tells_its_exit_code_and_its_output`:
     der Start gab nach 20 ms kein Ergebnis; in den Läufen der Schritte davor nicht. Ursache ist die Vorrichtung, nicht der Dienst: spaltet ein anderer Test in dem
@@ -538,6 +538,23 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     nachgestellte `tirnanog` für `tnn`) und jede Klasse, die so vorgeht. Behebung in der Vorrichtung: das
     Skript von einem Kindprozess schreiben lassen (`sh -c`), dessen Dateizugriff kein anderer Test erbt,
     oder den Start bei genau diesem Fehler kurz wiederholen – an einer gemeinsamen Stelle für alle Klassen.
+    *Ergebnis (2026-12-14):* behoben, auf dem ersten der beiden Wege. Neu ist
+    `tests/TirNaNog.Tests/Support/Executable.cs` mit `Write` und `Copy`: außerhalb von Windows schreibt
+    oder kopiert ein Kind (`/bin/sh`) die Datei und setzt ihre Rechte, unter Windows bleibt es beim
+    einfachen Schreiben. Alle fünf Stellen gehen jetzt dort durch: `Support/FakeGit`, `GitChildTests`
+    (das Skript und der Hook), `HostCommandTests` und `ReleaseScriptsTests` (das nachgestellte `tirnanog`
+    und die Kopie von `tnn` – auch eine Kopie hält die Zieldatei zum Schreiben offen). Den Start zu
+    wiederholen wäre die schwächere Lösung gewesen: die Tests starten nicht selbst, sondern der Dienst.
+    Gemessen im Container, je 3000 Starts gleich nach dem Schreiben: allein 0 Fehlstarts auf jedem Weg;
+    neben sechs Fäden, die Prozesse starten, 1012 (selbst geschrieben) und 960 (selbst kopiert), über die
+    neue Stelle 0 und 0. Nachweis: `ExecutableTests`, sechs Tests – darunter einer, der neben vier solchen
+    Fäden dreihundertmal schreibt oder kopiert und sofort startet, und einer, der im Testordner nach dem
+    Setzen der Rechte von Hand sucht, damit es bei der einen Stelle bleibt. Zusammen mit den fünf
+    betroffenen Klassen 84 Tests, unter Windows (6 übersprungen) und Linux 0 rot. Gegenprobe unter Linux,
+    sieben Veränderungen an der neuen Stelle, alle rot – darunter „der Testprozess schreibt wieder selbst"
+    und „kopiert wieder selbst". **Nicht geprüft:** unter macOS; der Fehler selbst war in den Testklassen
+    nur einmal zu sehen, belegt ist die Behebung durch die Messung und den Test mit den Störfäden.
+    **Was bleibt:** Punkt 32, im Prüflauf zu diesem Schritt gesehen.
 
 ### Offen aus Schritt 24
 
@@ -639,6 +656,23 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     Dateiliste – das wäre eine Änderung an Regel 9. Am Code gelesen (`ProjectsPane`), nicht an der
     Oberfläche geprüft. Gehört zur selben Frage wie Punkt 29: wie die Oberfläche zeigt, was der Dienst nicht
     weiß.
+
+### Offen aus Schritt 26
+
+32. [Claude-prüfbar] **Die Tests mit einem Skript an der Stelle von `git` geben jedem Aufruf 500 ms; unter
+    Last ist das knapp** (niedrig; betrifft nur die Tests). Gesehen einmal, unter Windows im Prüflauf zu
+    Schritt 26, während daneben der Linux-Container baute und testete:
+    `ProjectGitAnswerTests.A_git_that_leaves_one_question_unanswered_says_so_and_is_not_asked_the_remaining_ones`
+    (Frage 2) bekam von dem Skript, das antworten sollte, keinen Stand; der Test lief 1,9 s. Nicht wieder
+    gesehen: sechs Läufe der beiden Klassen, zum Teil neben dem Container, und fünf ganze Läufe, vier davon neben dem
+    Container, alle 0 rot. Gemessen (ein `cmd`-Skript, das sofort antwortet): allein in der Mitte 27 ms,
+    längstens 46 ms; neben dem ganzen Testlauf längstens 167 ms; neben Testlauf und Container längstens
+    380 ms, bei 4800 Aufrufen keiner über 500 ms. Die Ursache ist also vermutlich die Vorrichtung – die
+    Frist liegt nur beim 1,3-fachen des längsten gemessenen Starts –, nachgestellt ist der Fehler nicht.
+    Mit dem Dienst und mit Schritt 26 hat es nichts zu tun: unter Windows schreibt `FakeGit` wie vorher.
+    Dieselbe Frist haben `WorktreeGitAnswerTests` und `GitChildTests`. Abzuwägen: eine längere Frist macht
+    jeden Test langsamer, der das Schweigen abwartet, denn dort läuft sie ganz ab. In der CI läuft kein
+    Container neben den Tests; ein langsamer Runner hätte dieselbe Wirkung.
 
 ## Risiken
 

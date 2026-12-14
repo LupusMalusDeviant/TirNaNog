@@ -55,7 +55,7 @@ public sealed class FakeGit : IDisposable
         }
 
         Program = Path.Combine(_folder, "git");
-        File.WriteAllText(Program, string.Join('\n',
+        Executable.Write(Program, string.Join('\n',
         [
             "#!/bin/sh",
             "d=$(dirname \"$0\")",
@@ -76,7 +76,6 @@ public sealed class FakeGit : IDisposable
             "esac",
             "exit 0",
         ]) + "\n");
-        File.SetUnixFileMode(Program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
     /// <summary>Der Pfad des Skripts, für <see cref="Git"/>.</summary>

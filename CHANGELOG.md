@@ -319,6 +319,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Tests, die unter Linux ein Skript schreiben und gleich starten, scheiterten gelegentlich an „Text file
+  busy", wenn ein anderer Test im selben Augenblick einen Prozess abspaltete. Solche Dateien schreibt und
+  kopiert jetzt ein Kindprozess, an einer Stelle für alle Testklassen
+  (`tests/TirNaNog.Tests/Support/Executable.cs`). Am Dienst ändert sich nichts (Plan 0006, Schritt 26).
 - Ließen sich die ungesicherten Änderungen eines Ordners nicht feststellen – `git status` antwortete nicht
   oder endete mit einem Fehler, etwa bei einem beschädigten Index –, galt der Ordner als „sauber". Jetzt
   zeigt die Liste der Worktrees dann „ungesichert", `worktree.remove` ohne `force` lehnt ab und nennt den

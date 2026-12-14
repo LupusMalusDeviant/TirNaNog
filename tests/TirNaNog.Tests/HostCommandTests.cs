@@ -1,4 +1,5 @@
 using TirNaNog.Dienst;
+using TirNaNog.Tests.Support;
 
 namespace TirNaNog.Tests;
 
@@ -251,9 +252,7 @@ public sealed class HostCommandTests : IDisposable
         }
 
         var shell = Path.Combine(_folder, name);
-        File.WriteAllText(shell, string.Join('\n', ["#!/bin/sh", .. unix, $"exit {code}"]) + "\n");
-        File.SetUnixFileMode(
-            shell, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        Executable.Write(shell, string.Join('\n', ["#!/bin/sh", .. unix, $"exit {code}"]) + "\n");
         return shell;
     }
 }

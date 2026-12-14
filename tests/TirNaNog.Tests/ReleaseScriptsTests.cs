@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using TirNaNog.Tests.Support;
 
 namespace TirNaNog.Tests;
 
@@ -215,10 +216,9 @@ public sealed class ReleaseScriptsTests
             var home = Directory.CreateDirectory(Path.Combine(root, "ein ordner")).FullName;
             var links = Directory.CreateDirectory(Path.Combine(root, "bin")).FullName;
             var shortForm = Path.Combine(home, "tnn");
-            File.Copy(Path.Combine(AppContext.BaseDirectory, "tnn"), shortForm);
+            Executable.Copy(Path.Combine(AppContext.BaseDirectory, "tnn"), shortForm);
             var program = Path.Combine(home, "tirnanog");
-            File.WriteAllText(program, "#!/bin/sh\nfor a in \"$@\"; do printf '[%s]\\n' \"$a\"; done\n");
-            File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Executable.Write(program, "#!/bin/sh\nfor a in \"$@\"; do printf '[%s]\\n' \"$a\"; done\n");
 
             var called = shortForm;
             if (way != "direkt")
