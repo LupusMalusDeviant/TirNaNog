@@ -836,6 +836,37 @@ zwei stehen offen (40, 41).
 41. [Claude-prüfbar] **Die Prüfung eines Schlüssels hängt an einer heilen Schlüsseltabelle** (mittel, in der
     Wirkung niedrig; `SecretManager.cs`). Ist `source_keys` beschädigt, kommt bei einem ungültigen
     Schlüssel `-32603` statt `-32011` mit `field: "key"`; die Tests beschädigen nur `secret_vault`. Offen.
+42. [Claude-prüfbar] **Ein unerwarteter Fehler bei der Nachfrage heißt weiter „Pipe fehlt"** (mittel; aus dem
+    Nachreview zu Schritt 38, `LocalPipeClient.cs`). Meldet Windows auf die Nachfrage weder „nicht gefunden"
+    noch „keine Instanz frei" – etwa Ressourcenmangel –, gilt die Pipe als fehlend: `serve --stop` meldete
+    „Es läuft kein Dienst", ein Befehl versuchte einen zweiten zu starten (der an der besetzten Pipe
+    scheitert). Gewollt ist: nur „nicht gefunden" heißt „kein Dienst da". Offen; eine Zeile.
+
+### Der Lauf der CI nach dem zweiten Push (2026-12-14)
+
+`security` grün, `ci` unter Linux grün (2659 Tests, 0 rot), unter Windows **rot: 1 von 2659**. Am Programm
+lag es nicht.
+
+43. [erledigt] [Claude-prüfbar] **Ein Test hängt an der Geschwindigkeit des Rechners.**
+    `ProjectGitAnswerTests.When_only_one_of_the_calls_does_not_answer_no_half_read_state_is_shown` erwartete
+    als ersten mitgeteilten Git-Stand `main` und bekam `null`. Die Tests dieser Klasse geben dem Skript an
+    der Stelle von `git` zwei Sekunden – die Frist soll später ablaufen, wenn das Skript schweigt; beim
+    Anlegen des Projekts muss sie reichen. Auf dem Windows-Rechner der CI reichte sie einmal nicht (der
+    Testschritt brauchte dort 9 min 4 s, lokal 41 s). Der Dienst tat dabei das Richtige: ohne Antwort und
+    ohne früheren Stand zeigt er keinen (Vertrag 0004, N49 d). Die Klasse lief zum ersten Mal in der CI.
+    *Ergebnis:* Die Tests warten jetzt auf den ersten Stand, statt ihn beim Anlegen vorauszusetzen; ein
+    fehlender Stand davor zählt nicht, einer danach weiterhin. Das Protokoll wird ab dem ersten Stand
+    gezählt, die Antwort nach einem Schweigen an einem neuen Zweig erkannt, und der Test mit den vier
+    Fragen liest noch einmal, wenn schon eine Frage vor der stummen die Frist überzog. Am Dienst ändert
+    sich nichts. *Nachweis:* mit einem Aufruf, der beim Anlegen einmal länger braucht als die Frist, waren
+    vor dem Umbau 5 von 11 Tests rot (zwei Läufe, darunter der aus der CI mit derselben Meldung), danach
+    0 von 11 (drei Läufe). Gegenprobe mit den 15 Veränderungen aus Schritt 28 nur gegen diese Klasse:
+    14 rot; die fünfzehnte prüft `GitChildTests`, wie zuvor. **Nicht geprüft:** welcher der vier Aufrufe in
+    der CI zu langsam war, und ob die Reihenfolge aus Schritt 34 dazu beiträgt, weil die Klassen mit
+    vielen Prozessen jetzt zugleich beginnen. **Was bleibt:** dieselbe Annahme kann in anderen Klassen
+    stecken, die einem Skript eine kurze Frist geben und zugleich eine Antwort erwarten; gefunden habe ich
+    dort keine weitere Stelle mit einem Dienst dahinter (`WorktreeGitAnswerTests` trennt die Fristen
+    schon).
 
 ## Risiken
 

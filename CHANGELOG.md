@@ -319,6 +319,9 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Die Tests in `ProjectGitAnswerTests` hängen nicht mehr daran, dass das Skript an der Stelle von `git`
+  beim Anlegen des Projekts innerhalb von zwei Sekunden antwortet. Auf dem Windows-Rechner der CI tat es
+  das einmal nicht, und ein Test war rot; am Dienst lag es nicht (Plan 0006, Schritt 43).
 - Fünf Befunde aus dem Review vor dem Push (Plan 0006, Schritte 35 bis 39):
   - Konnte der Dienst keinen neuen Zuhörer anlegen und ging in der Pause sein einziger Client, stand die
     Pipe leer; ein zweiter Dienst konnte sie nehmen, und der erste stieg dazu. Jetzt bleibt die Instanz der

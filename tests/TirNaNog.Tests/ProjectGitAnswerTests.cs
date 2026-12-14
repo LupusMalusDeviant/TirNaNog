@@ -28,7 +28,7 @@ public sealed class ProjectGitAnswerTests
         using var fake = new FakeGit();
         await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Silence));
         var client = await hub.ConnectAsync();
-        var added = await client.AddProjectAsync(Sub(hub, "projekt"), null, Cancel);
+        var added = await AddKnownAsync(hub, client);
 
         fake.Silent(true);
         await ReadAgainAsync(hub, fake);
@@ -48,7 +48,7 @@ public sealed class ProjectGitAnswerTests
 
         // Zwischen den beiden Ständen hat git geschwiegen. Mitgeteilt wurde in der Zeit nichts – vor allem
         // nicht, das Projekt habe keinen Git-Stand mehr.
-        Told(hub, "projekt").ShouldBe([Main, Main with { Branch = "tnn/neu" }]);
+        ToldSinceKnown(hub, "projekt").ShouldBe([Main, Main with { Branch = "tnn/neu" }]);
     }
 
     /// <summary>
@@ -61,7 +61,7 @@ public sealed class ProjectGitAnswerTests
         using var fake = new FakeGit();
         await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Silence));
         var client = await hub.ConnectAsync();
-        await client.AddProjectAsync(Sub(hub, "projekt"), null, Cancel);
+        await AddKnownAsync(hub, client);
 
         // Der Zweig ist schon ein anderer, aber die Frage nach den Änderungen bleibt ohne Antwort.
         fake.SilentAt(GitCommands.Status, true);
@@ -71,7 +71,7 @@ public sealed class ProjectGitAnswerTests
         fake.SilentAt(GitCommands.Status, false);
         await ChangedAsync(hub, p => p.Git is { Branch: "tnn/ganz" });
 
-        Told(hub, "projekt").ShouldBe([Main, Main with { Branch = "tnn/ganz" }]);
+        ToldSinceKnown(hub, "projekt").ShouldBe([Main, Main with { Branch = "tnn/ganz" }]);
     }
 
     [Fact]
@@ -133,18 +133,23 @@ public sealed class ProjectGitAnswerTests
         using var fake = new FakeGit();
         await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Silence));
         var client = await hub.ConnectAsync();
-        await client.AddProjectAsync(Sub(hub, "projekt"), null, Cancel);
+        await AddKnownAsync(hub, client);
 
+        // Gezählt wird ab hier: auf einem langsamen Rechner kann schon das Anlegen ohne Antwort geblieben sein.
+        var before = SilentLines(hub).Count;
         fake.Silent(true);
         await ReadAgainAsync(hub, fake);
         await ReadAgainAsync(hub, fake);
-        var first = SilentLines(hub);
+        var first = SilentLines(hub)[before..];
         fake.Silent(false);
-        await ReadAgainAsync(hub, fake);
-        var answered = SilentLines(hub);
+
+        // Dass git wieder geantwortet hat, zeigt der neue Zweig – ein Lesen allein muss dafür nicht reichen.
+        fake.Branch("tnn/antwort");
+        await ChangedAsync(hub, p => p.Git is { Branch: "tnn/antwort" });
+        var answered = SilentLines(hub)[before..];
         fake.Silent(true);
         await ReadAgainAsync(hub, fake);
-        var second = SilentLines(hub);
+        var second = SilentLines(hub)[before..];
 
         first.ShouldBe(["Projekt projekt: der Git-Stand ließ sich nicht lesen; der letzte bekannte gilt weiter."]);
         answered.Count.ShouldBe(1);
@@ -169,9 +174,21 @@ public sealed class ProjectGitAnswerTests
 
         var whole = new Git(fake.Program, Limits.Answer).Info(folder, out var wholeAnswered);
         fake.SilentAt(questions[question - 1], true);
-        var calls = fake.Calls;
-        var half = new Git(fake.Program, Limits.Silence).Info(folder, out var halfAnswered);
-        var asked = fake.Calls - calls;
+
+        // Auf einem langsamen Rechner kann schon eine der Fragen davor die Frist überziehen; dann war es nicht
+        // die stumme, an der das Lesen endete, und es wird noch einmal gelesen. Zu viele Fragen stellt ein
+        // Fehler im Dienst bei jedem Lesen – das fängt die Wiederholung nicht ab.
+        ProjectGit? half;
+        bool halfAnswered;
+        int asked;
+        var attempts = 0;
+        do
+        {
+            var calls = fake.Calls;
+            half = new Git(fake.Program, Limits.Silence).Info(folder, out halfAnswered);
+            asked = fake.Calls - calls;
+        }
+        while (asked < question && ++attempts < 5);
 
         whole.ShouldBe(Main);
         wholeAnswered.ShouldBeTrue();
@@ -262,6 +279,25 @@ public sealed class ProjectGitAnswerTests
             .Where(p => p?.Id == projectId)
             .Select(p => p!.Git)];
 
+    /// <summary>
+    /// Wie <see cref="Told"/>, aber erst ab dem ersten Stand: was davor war, ist ein Projekt, dessen Stand noch
+    /// nie gelesen wurde (N49 d). Ein fehlender Stand danach bleibt in der Liste.
+    /// </summary>
+    private static List<ProjectGit?> ToldSinceKnown(HubFixture hub, string projectId) =>
+        [.. Told(hub, projectId).SkipWhile(git => git is null)];
+
+    /// <summary>
+    /// Legt das Projekt an und wartet, bis der Dienst seinen Git-Stand kennt. Die Frist dieser Tests ist die
+    /// kurze, weil sie später ablaufen soll; beim Anlegen kann sie auf einem langsamen Rechner auch ablaufen,
+    /// obwohl das Skript antwortet (so im Lauf der CI vom 2026-12-14 unter Windows). Dann hat das Projekt noch
+    /// keinen Stand, und der Dienst liest ihn mit dem nächsten Takt.
+    /// </summary>
+    private static async Task<Project> AddKnownAsync(HubFixture hub, HubClient client)
+    {
+        var added = await client.AddProjectAsync(Sub(hub, "projekt"), null, Cancel);
+        return added.Git is not null ? added : await ChangedAsync(hub, p => p.Git is not null);
+    }
+
     /// <summary>Lässt den Dienst den Git-Stand einmal ganz neu lesen und wartet, bis er damit fertig ist.</summary>
     private static async Task ReadAgainAsync(HubFixture hub, FakeGit fake)
     {
@@ -290,8 +326,10 @@ public sealed class ProjectGitAnswerTests
     /// </summary>
     private static async Task UntilAsync(HubFixture hub, Func<bool> condition)
     {
+        // Die lange Frist: sie läuft nur ab, wenn etwas nicht stimmt, und ein Lesen, bei dem ein Aufruf die
+        // kurze überzieht, kostet auf einem langsamen Rechner schon mehrere Sekunden.
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
-        timeout.CancelAfter(HubFixture.Limit);
+        timeout.CancelAfter(Limits.Answer);
         while (!condition())
         {
             hub.Time.Advance(TimeSpan.FromSeconds(31));
