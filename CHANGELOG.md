@@ -319,6 +319,21 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Fünf Befunde aus dem Review vor dem Push (Plan 0006, Schritte 35 bis 39):
+  - Konnte der Dienst keinen neuen Zuhörer anlegen und ging in der Pause sein einziger Client, stand die
+    Pipe leer; ein zweiter Dienst konnte sie nehmen, und der erste stieg dazu. Jetzt bleibt die Instanz der
+    zuletzt angenommenen Verbindung offen, bis wieder ein Zuhörer steht (Vertrag 0002, zweiter Nachtrag vom
+    2026-12-14).
+  - Standen in den Argumenten eines Profils zwei Schalter für Zugangsdaten direkt hintereinander, blieb der
+    Wert dahinter in der Anzeige stehen. Jetzt ist er geschwärzt (Vertrag 0004, N52 a).
+  - Ein leerer Name in der Nutzlast eines Signals umging den Filter der Aufzeichnung
+    (`TIRNANOG_RECORD_SIGNALS`): ein Wert darunter stand in `signale.jsonl`, obwohl der Hub ihn nicht
+    auswertet (Vertrag 0003).
+  - Wurde an einer besetzten Pipe genau beim Ablauf der Frist eine Instanz frei, galt die Pipe als fehlend:
+    `tirnanog serve --stop` hätte „Es läuft kein Dienst" gemeldet. Jetzt gilt sie als vorhanden (Vertrag
+    0002, zweiter Nachtrag vom 2026-12-14).
+  - Ließ sich ein `git`, das nicht antwortete, nach der Frist nicht beenden, wurde der letzte bekannte
+    Git-Stand des Projekts verworfen. Jetzt bleibt er stehen (Vertrag 0004, N52 b).
 - Der Takt des Dienstes las den Git-Stand eines Projekts unter Last noch ein zweites Mal, gleich nachdem
   die Liste der Projekte oder das Anlegen ihn gelesen hatte: er hatte das Projekt vorher für fällig
   gehalten und kam erst danach an die Reihe. Jetzt entscheidet sich in dem Augenblick, in dem das Lesen

@@ -145,6 +145,18 @@ public sealed class ProfileRulesTests
     }
 
     [Fact]
+    public void Two_credential_switches_in_a_row_leave_no_value_standing()
+    {
+        const string X = ProfileRules.Redacted;
+
+        // Der zweite Schalter steht an der Stelle des Wertes des ersten – und hat trotzdem seinen eigenen.
+        ProfileRules.Redact(["--api-key", "--token", "wert-im-klartext"]).ShouldBe(["--api-key", X, X]);
+        ProfileRules.Redact(["--api-key", "--token", "wert-im-klartext", "--verbose"])
+            .ShouldBe(["--api-key", X, X, "--verbose"]);
+        ProfileRules.Redact(["--api-key", "--token=wert-im-klartext", "danach"]).ShouldBe(["--api-key", X, "danach"]);
+    }
+
+    [Fact]
     public void An_environment_without_a_credential_variable_comes_back_as_it_is()
     {
         IReadOnlyDictionary<string, string?> environment = new Dictionary<string, string?>

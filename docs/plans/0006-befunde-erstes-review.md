@@ -801,6 +801,42 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     Und die Liste der langen Klassen pflegt niemand von selbst: fehlt eine neue, wird der Lauf länger,
     nicht falsch.
 
+### Aus dem Review vor dem zweiten Push (2026-12-14)
+
+Codex (gpt-6.3-astra) hat die 24 Commits seit dem ersten Push gelesen und sieben Befunde genannt, alle
+„mittel", keiner „hoch"; nachgestellt hat es keinen. Am Code stimmen alle sieben. Drei hielten nach der
+Hausregel den Push auf (35 bis 37: Daten oder Sicherheit), zwei waren klein genug zum Mitnehmen (38, 39),
+zwei stehen offen (40, 41).
+
+35. [erledigt] [Claude-prüfbar] **Zwei Dienste können dieselbe Pipe bedienen** (mittel; Daten). Ließ sich der nächste
+    Zuhörer nicht anlegen, war die gerade angenommene Verbindung die einzige Instanz des Dienstes; ging ihr
+    Client in der Pause vor dem nächsten Versuch, stand die Pipe leer, ein zweiter Dienst konnte sie
+    nehmen, und der erste stieg dazu. *Ergebnis:* behoben – die Instanz dieser Verbindung bleibt offen, bis
+    wieder ein Zuhörer steht (Vertrag 0002, zweiter Nachtrag vom 2026-12-14). Keine eigene Sperre, wie das
+    Review sie vorschlug. Nachweis: ein Test in `HubServiceTests`, am Stand davor rot.
+36. [erledigt] [Claude-prüfbar] **Zwei Schalter für Zugangsdaten hintereinander lassen einen Wert stehen** (mittel;
+    Sicherheit). `--api-key --token wert` zeigte den Wert. *Ergebnis:* behoben (Vertrag 0004, N52 a).
+    Nachweis: ein Test in `ProfileRulesTests`, am Stand davor rot.
+37. [erledigt] [Claude-prüfbar] **Ein leerer JSON-Name umgeht den Filter der Aufzeichnung** (mittel; Sicherheit).
+    *Ergebnis:* behoben, eine Zeile (Vertrag 0003, Ergänzung zum Nachtrag vom 2026-12-13). Nachweis: ein
+    Test in `SignalRecordingTests`, am Stand davor rot.
+38. [erledigt] [Claude-prüfbar] **Eine Instanz, die beim Ablauf der Frist frei wird, gilt als fehlende Pipe** (mittel).
+    Betrifft die Korrektur aus Schritt 25. *Ergebnis:* behoben, eine Zeile (Vertrag 0002, zweiter Nachtrag
+    vom 2026-12-14). Nachweis: ein Test in `PipeTakenTests` an der Nachfrage selbst, am Stand davor rot;
+    der Augenblick lässt sich von außen nicht herbeiführen.
+39. [erledigt] [Claude-prüfbar] **Scheitert das Beenden von `git` nach der Frist, gilt das als Antwort** (mittel) –
+    gegen N49. *Ergebnis:* behoben (Vertrag 0004, N52 b). **Ohne Test:** das Scheitern lässt sich ohne
+    eigenen Hebel nicht herbeiführen.
+40. [Claude-prüfbar] **Das Verdrängen eines zurückgelassenen Lesers kann die Frist überziehen und einen
+    Faden hinterlassen** (mittel; `OutputDrain.cs`). Verdrängt wird der älteste Befehl, bevor seine Leser
+    stehen; jeder der zwei kann noch einmal zwei Sekunden kosten, und ein Abbruch, der einen Leser zwischen
+    seiner Prüfung und dem blockierenden Lesen verfehlt, hält ihn nicht an. Offen: braucht eine gemeinsame
+    Frist für beide Leser und eine Buchführung, die bis zum bestätigten Ende reicht – mehr als eine kleine
+    Änderung, deshalb nicht in dieser Runde.
+41. [Claude-prüfbar] **Die Prüfung eines Schlüssels hängt an einer heilen Schlüsseltabelle** (mittel, in der
+    Wirkung niedrig; `SecretManager.cs`). Ist `source_keys` beschädigt, kommt bei einem ungültigen
+    Schlüssel `-32603` statt `-32011` mit `field: "key"`; die Tests beschädigen nur `secret_vault`. Offen.
+
 ## Risiken
 
 - Die Befunde 7 bis 12 und 14 stammen aus einem Lesen des Codes, nicht aus einem Lauf. Einer oder mehrere
@@ -826,7 +862,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0001 (Nachtrag vom
    2026-12-13 zur Kurzform je Plattform), Vertrag 0002 (Zeile `-32603`
    unter „Fehler"; Nachtrag vom 2026-12-13 zur Frist der Anmeldung, mit der Abweichung für
-   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert; Nachtrag vom 2026-12-14 zur Pipe ohne freie Instanz), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 bis N51 mit der Ergänzung N51 e (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes; N50 folgt deiner Entscheidung vom 2026-12-14), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
+   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert; Nachtrag vom 2026-12-14 zur Pipe ohne freie Instanz; zweiter Nachtrag vom 2026-12-14 aus dem Review vor dem Push), Vertrag 0003 (Nachtrag zu B5, mit der Ergänzung vom 2026-12-14 zum leeren Namen), Vertrag 0004 N46 bis N52 mit der Ergänzung N51 e (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes; N50 folgt deiner Entscheidung vom 2026-12-14), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
    Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war; bei N37: ob die Grenze von 16 Befehlen passt), Vertrag 0009
    N29 a bis f.
 8. Punkt 29 entscheiden: ob ein Client sehen soll, dass der Git-Stand eines Projekts alt ist, weil `git`

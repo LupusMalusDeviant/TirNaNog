@@ -225,31 +225,33 @@ public static class ProfileRules
     public static IReadOnlyList<string> Redact(IReadOnlyList<string> arguments)
     {
         List<string>? shown = null;
+
+        // Ob das Argument davor ein Schalter für Zugangsdaten ohne eigenen Wert war. Entschieden wird das an
+        // der Liste, wie sie gespeichert ist – nicht an dem, was schon ersetzt wurde.
+        var afterSwitch = false;
         for (var i = 0; i < arguments.Count; i++)
         {
             var argument = arguments[i];
-            if (SourceRules.FindSecretArgument([argument]) is not { } name)
+            var name = SourceRules.FindSecretArgument([argument]);
+            var isValue = afterSwitch;
+            afterSwitch = name is not null && name.Length == argument.Length;
+            if (isValue)
+            {
+                // Auch ein Wert, der mit einem Strich beginnt, ist ein Wert. Sieht er selbst aus wie ein
+                // Schalter für Zugangsdaten, gilt zusätzlich das Argument dahinter als dessen Wert.
+                shown ??= [.. arguments.Take(i)];
+                shown.Add(Redacted);
+                continue;
+            }
+
+            if (name is null)
             {
                 shown?.Add(argument);
                 continue;
             }
 
             shown ??= [.. arguments.Take(i)];
-            if (name.Length < argument.Length)
-            {
-                shown.Add(name + argument[name.Length] + Redacted);
-            }
-            else
-            {
-                shown.Add(argument);
-
-                // Auch ein Wert, der mit einem Strich beginnt, ist ein Wert.
-                if (i + 1 < arguments.Count)
-                {
-                    shown.Add(Redacted);
-                    i++;
-                }
-            }
+            shown.Add(name.Length < argument.Length ? name + argument[name.Length] + Redacted : argument);
         }
 
         return shown ?? arguments;

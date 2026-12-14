@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="TirNaNog.Tests" />
     <ProjectReference Include="..\TirNaNog.Core\TirNaNog.Core.csproj" />
   </ItemGroup>
 

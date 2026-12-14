@@ -123,6 +123,30 @@ public sealed class PipeTakenTests
     }
 
     /// <summary>Bricht ab, was länger dauert, als es mit einer Frist dauern darf.</summary>
+    /// <summary>
+    /// Läuft die Frist für das Öffnen ab, fragt der Client, ob es die Pipe gibt. Wird in genau dem Augenblick
+    /// eine Instanz frei, gibt es sie auch – sie darf dann nicht als fehlend gelten, sonst meldete
+    /// <c>serve --stop</c> „kein Dienst", und ein Befehl startete einen zweiten.
+    /// </summary>
+    [Fact]
+    public async Task A_pipe_is_there_whether_an_instance_is_free_or_not_and_a_missing_one_is_not()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Die Nachfrage, ob es die Pipe gibt, stellt der Client nur unter Windows.");
+        using var guard = Guard();
+        var name = HubFixture.NewPipeName();
+
+        LocalPipeClient.IsThere(name).ShouldBeFalse();
+
+        await using var pipe = TestPipes.OwnedByUser(name);
+        var waiting = pipe.WaitForConnectionAsync(guard.Token);
+        LocalPipeClient.IsThere(name).ShouldBeTrue();
+
+        await using var first = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await first.ConnectAsync(HubFixture.Limit, guard.Token);
+        await waiting;
+        LocalPipeClient.IsThere(name).ShouldBeTrue();
+    }
+
     private static CancellationTokenSource Guard(int seconds = 8)
     {
         var guard = CancellationTokenSource.CreateLinkedTokenSource(Cancel);

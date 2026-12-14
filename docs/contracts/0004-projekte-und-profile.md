@@ -14,7 +14,8 @@ die Regeln für Argumente oder für die Umgebung nicht erfüllt) zur Abnahme, un
 (antwortet `git` nicht, gilt der letzte bekannte Git-Stand – und kein halber) und Nachtrag N50 vom
 2026-12-14 (lassen sich ungesicherte Änderungen nicht feststellen, heißt das nicht „sauber") und Nachtrag
 N51 vom 2026-12-14 (der Stand eines Projekts wird nie zweimal zugleich gelesen; mit der Ergänzung N51 e:
-auch nicht gleich danach noch einmal) zur Abnahme, unten
+auch nicht gleich danach noch einmal) und Nachtrag N52 vom 2026-12-14 (zwei Schalter für Zugangsdaten
+hintereinander; ein `git`, das sich nach der Frist nicht beenden lässt) zur Abnahme, unten
 
 Deckt Stufe C des Plans 0002 (Schritte 16 bis 20). Entscheidung dahinter: ADR 0004 (Profile aus CLI mal
 Modell-Quelle). Der Nutzer hat den Vertrag am 2026-12-09 abgenommen, mit den Änderungen an den Verträgen
@@ -916,6 +917,24 @@ Nachweis:
 - Der ganze Testlauf danach sechsmal unter Windows: 2655 Tests, 0 rot.
 - **Nicht geprüft:** ohne eingebaute Verzögerung lässt sich der Fall nicht gezielt herbeiführen – dass er
   unter Last nicht mehr eintritt, zeigen nur die Läufe ohne roten Test.
+
+## Nachtrag vom 2026-12-14 – zwei Befunde aus dem Review vor dem Push (N52, zur Abnahme)
+
+Aus Plan 0006, Schritte 36 und 39.
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N52 a | N46 b | **Stehen zwei Schalter für Zugangsdaten direkt hintereinander, bleibt kein Wert stehen.** `--api-key --token wert` zeigte `--api-key *** wert`: der zweite Schalter galt als Wert des ersten und wurde selbst nicht mehr als Schalter angesehen. Jetzt entscheidet die Liste, wie sie gespeichert ist: was auf einen Schalter ohne eigenen Wert folgt, ist ein Wert – auch wenn es selbst wie ein solcher Schalter aussieht, und dann zusätzlich das Argument dahinter. Gezeigt wird `--api-key *** ***`. Im Zweifel ist ein Argument zu viel geschwärzt, nie eines zu wenig. |
+| N52 b | N48, N49 a | **Lässt sich `git` nach abgelaufener Frist nicht beenden, hat es trotzdem nicht geantwortet.** Scheiterte das Beenden – ganz oder für einen Teil des Prozessbaums –, kam der Aufruf als „`git` ließ sich nicht starten" zurück. Das ist nach N49 c eine Antwort, und der letzte bekannte Stand wurde verworfen. Jetzt bleibt es bei „nicht geantwortet" (N49 a). Beendet wird `git` weiterhin, soweit es geht; was davon übrig bleibt, endet von selbst oder nicht – der Dienst versucht es nicht noch einmal. |
+
+Nachweis:
+
+- N52 a: ein Test in `ProfileRulesTests` mit drei Formen (zwei Schalter und ein Wert; dasselbe mit einem
+  Argument dahinter, das stehen bleibt; ein zweiter Schalter mit eigenem Wert im selben Argument). Am Stand
+  davor rot: der Wert stand im Klartext da.
+- N52 b: **kein Test.** Dass das Beenden scheitert, lässt sich ohne einen eigenen Hebel im Code nicht
+  herbeiführen; die Änderung ist ein Fang um den einen Aufruf. `GitChildTests` und `ProjectGitAnswerTests`
+  laufen unverändert grün.
 
 ## Befund zur Bindung je CLI – abgenommen am 2026-12-09
 

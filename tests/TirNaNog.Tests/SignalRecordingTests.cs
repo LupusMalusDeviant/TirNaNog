@@ -91,6 +91,16 @@ public sealed class SignalRecordingTests
     }
 
     [Fact]
+    public void A_field_below_an_empty_name_does_not_pass_for_a_field_at_the_root()
+    {
+        // Ein leerer Name ergäbe denselben Pfad wie die Wurzel: was darunter liegt, hieße wie ein Feld oben.
+        var hidden = Hidden();
+
+        Reduce($$"""{"":{"action":"{{hidden}}"},"action":"shell"}""", "action")
+            .ShouldBe("""{"":"(objekt)","action":"shell"}""");
+    }
+
+    [Fact]
     public void Of_a_list_only_its_first_text_is_written()
     {
         var hidden = Hidden();

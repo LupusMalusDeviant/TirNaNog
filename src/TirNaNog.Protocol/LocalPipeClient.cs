@@ -55,7 +55,7 @@ internal static partial class LocalPipeClient
         {
             return await ConnectAsync(pipeName, timeout, cancellationToken).ConfigureAwait(false);
         }
-        catch (TimeoutException) when (IsTaken(pipeName))
+        catch (TimeoutException) when (IsThere(pipeName))
         {
             // Weiter unten: wer da ist, bekommt die längere Frist.
         }
@@ -66,7 +66,7 @@ internal static partial class LocalPipeClient
             {
                 return await ConnectAsync(pipeName, takenTimeout - timeout, cancellationToken).ConfigureAwait(false);
             }
-            catch (TimeoutException) when (IsTaken(pipeName))
+            catch (TimeoutException) when (IsThere(pipeName))
             {
                 // Immer noch belegt.
             }
@@ -76,11 +76,12 @@ internal static partial class LocalPipeClient
     }
 
     /// <summary>
-    /// Gibt es die Pipe, ohne dass eine ihrer Instanzen frei ist? Gefragt wird, ohne selbst zu verbinden.
-    /// Außerhalb von Windows gibt es den Fall nicht: dort kommt eine Verbindung zustande, sobald jemand die
-    /// Pipe hält, und es bleibt die Antwort aus.
+    /// Gibt es die Pipe? Gefragt wird, ohne selbst zu verbinden, nachdem die Frist für das Öffnen abgelaufen
+    /// ist: dann ist an ihr keine Instanz frei – oder es ist in genau diesem Augenblick eine frei geworden.
+    /// In beiden Fällen ist jemand da. Außerhalb von Windows gibt es den Fall nicht: dort kommt eine
+    /// Verbindung zustande, sobald jemand die Pipe hält, und es bleibt die Antwort aus.
     /// </summary>
-    private static bool IsTaken(string pipeName)
+    internal static bool IsThere(string pipeName)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -88,8 +89,9 @@ internal static partial class LocalPipeClient
         }
 
         // Gibt es keine Instanz, kehrt der Aufruf sofort zurück und nennt die Pipe als nicht gefunden.
-        // Sonst wartet er die eine Millisekunde auf eine freie und nennt, dass keine frei wurde.
-        return !WaitNamedPipeW(@"\\.\pipe\" + pipeName, 1) && Marshal.GetLastPInvokeError() == NoFreeInstance;
+        // Sonst wartet er die eine Millisekunde auf eine freie: er findet eine, oder er nennt, dass keine
+        // frei wurde.
+        return WaitNamedPipeW(@"\\.\pipe\" + pipeName, 1) || Marshal.GetLastPInvokeError() == NoFreeInstance;
     }
 
     /// <summary>ERROR_SEM_TIMEOUT: so meldet WaitNamedPipe eine Pipe, an der in der Zeit keine Instanz frei wurde.</summary>

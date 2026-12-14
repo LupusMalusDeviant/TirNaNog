@@ -247,7 +247,16 @@ public sealed class Git
             using var reads = _drain.Follow(process.StandardOutput, process.StandardError);
             if (!process.WaitForExit(_limit))
             {
-                process.Kill(entireProcessTree: true);
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException or AggregateException)
+                {
+                    // Das Beenden ist gescheitert, ganz oder für einen Teil des Baums. Abgelaufen ist die Frist
+                    // trotzdem: geantwortet hat git nicht, und so wird es gemeldet (Vertrag 0004, N49).
+                }
+
                 return new GitResult(-1, string.Empty, $"git hat nach {_limit.TotalSeconds:0.#} Sekunden nicht geantwortet.")
                 {
                     TimedOut = true,

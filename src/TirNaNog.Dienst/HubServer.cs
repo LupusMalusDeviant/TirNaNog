@@ -235,6 +235,12 @@ public sealed class HubServer : IAsyncDisposable
 
         // Eine verbrauchte Instanz, die noch dem Server gehört: sie schließt erst, wenn die neue steht.
         NamedPipeServerStream? spent = null;
+
+        // Gesetzt, solange eine bediente Verbindung die einzige Instanz ist, die dem Server sicher bleibt: der
+        // nächste Zuhörer ließ sich nicht anlegen. Ihre Instanz schließt erst, wenn wieder einer steht – auch
+        // wenn ihr Client vorher geht. Sonst stünde die Pipe leer, ein zweiter Dienst könnte sie nehmen, und
+        // dieser stiege beim nächsten Versuch dazu (Vertrag 0002, zweiter Nachtrag vom 2026-12-14).
+        TaskCompletionSource? held = null;
         var failures = 0;
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -245,6 +251,8 @@ public sealed class HubServer : IAsyncDisposable
                     // Erst der neue Zuhörer, dann das Schließen: die Pipe ist nie unbesetzt.
                     _listener = NextListener();
                     fresh = true;
+                    held?.TrySetResult();
+                    held = null;
                     var old = spent;
                     spent = null;
                     if (old is not null)
@@ -279,6 +287,7 @@ public sealed class HubServer : IAsyncDisposable
                 // Die Verbindung gehört von hier an dem, der sie bedient.
                 spent = null;
                 failures = 0;
+                var keep = Task.CompletedTask;
                 try
                 {
                     // Der nächste Zuhörer steht, bevor diese Verbindung bedient wird: geht ihr Client sofort
@@ -286,10 +295,17 @@ public sealed class HubServer : IAsyncDisposable
                     _listener = NextListener();
                     fresh = true;
                 }
+                catch
+                {
+                    // Kein Zuhörer: dann hält die Instanz dieser Verbindung die Pipe, bis wieder einer steht.
+                    held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    keep = held.Task;
+                    throw;
+                }
                 finally
                 {
                     // Bedient wird sie auch dann, wenn sich der nächste Zuhörer nicht anlegen ließ.
-                    _ = ServeAsync(pipe, cancellationToken);
+                    _ = ServeAsync(pipe, keep, cancellationToken);
                 }
             }
             catch (Exception e) when (!cancellationToken.IsCancellationRequested)
@@ -300,6 +316,8 @@ public sealed class HubServer : IAsyncDisposable
                 var kind = $"{e.GetType().Name}, 0x{e.HResult:X8}";
                 if (failures >= AcceptAttempts)
                 {
+                    // Der Dienst endet: dann hält er auch keine Instanz mehr zurück.
+                    held?.TrySetResult();
                     _log.Write($"Annehmen gescheitert ({kind}), zum {failures}. Mal in Folge: der Dienst endet.");
                     throw new HubAcceptFailedException(
                         $"Das Annehmen von Verbindungen ist {failures}-mal in Folge gescheitert, zuletzt mit {kind}.", e);
@@ -372,7 +390,13 @@ public sealed class HubServer : IAsyncDisposable
         }
     }
 
-    private async Task ServeAsync(NamedPipeServerStream pipe, CancellationToken cancellationToken)
+    /// <param name="pipe">Die Instanz der Pipe, an der der Client hängt.</param>
+    /// <param name="keep">
+    /// Bis diese Aufgabe endet, bleibt die Instanz offen, auch wenn der Client gegangen ist: sie hält dann den
+    /// Namen der Pipe für den Dienst. Im gewöhnlichen Fall ist sie schon zu Ende.
+    /// </param>
+    /// <param name="cancellationToken">Endet der Dienst, endet auch das Warten auf <paramref name="keep"/>.</param>
+    private async Task ServeAsync(NamedPipeServerStream pipe, Task keep, CancellationToken cancellationToken)
     {
         var client = new Client();
         client.Connection = new RpcConnection(pipe, (method, parameters, ct) => AnswerAsync(client, method, parameters, ct));
@@ -388,6 +412,15 @@ public sealed class HubServer : IAsyncDisposable
             _sessions.DetachAll(client);
             client.Outbound.Writer.TryComplete();
             await outbound.ConfigureAwait(false);
+            try
+            {
+                await keep.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Der Dienst endet.
+            }
+
             await client.DisposeAsync().ConfigureAwait(false);
         }
     }

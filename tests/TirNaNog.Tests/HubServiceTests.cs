@@ -696,6 +696,54 @@ public sealed class HubServiceTests
         handle.IsClosed.ShouldBeTrue();
     }
 
+    /// <summary>
+    /// Der nächste Zuhörer lässt sich nicht anlegen, die Verbindung wird trotzdem bedient – und ist damit die
+    /// einzige Instanz, die dem Dienst bleibt. Geht ihr Client, darf die Pipe nicht frei werden: sonst nähme
+    /// sie ein zweiter Dienst, und der erste stiege beim nächsten Versuch dazu.
+    /// </summary>
+    [Fact]
+    public async Task While_no_listener_can_be_made_the_pipe_stays_taken_although_the_last_client_has_gone()
+    {
+        await using var hub = new HubFixture();
+        var real = hub.Hub.Server.NextListener;
+        var retrying = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var go = new ManualResetEventSlim();
+        var made = 0;
+        hub.Hub.Server.NextListener = () =>
+        {
+            if (Interlocked.Increment(ref made) == 1)
+            {
+                throw new IOException($"{Staged}: kein Zuhörer");
+            }
+
+            // Der zweite Versuch bleibt stehen, bis der Test ihn lässt: so lange hat der Dienst keinen Zuhörer.
+            retrying.TrySetResult();
+            go.Wait(HubFixture.Limit, Cancel);
+            return real();
+        };
+
+        try
+        {
+            var client = await hub.ConnectAsync();
+            await retrying.Task.WaitAsync(HubFixture.Limit, Cancel);
+            await client.DisposeAsync();
+            await Task.Delay(TimeSpan.FromMilliseconds(500), Cancel);
+
+            // So fragt ein zweiter Dienst: als erste Instanz.
+            var refused = Should.Throw<Exception>(() => new System.IO.Pipes.NamedPipeServerStream(
+                hub.Options.PipeName, System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte,
+                System.IO.Pipes.PipeOptions.Asynchronous | System.IO.Pipes.PipeOptions.CurrentUserOnly
+                    | System.IO.Pipes.PipeOptions.FirstPipeInstance).Dispose());
+            (refused is UnauthorizedAccessException or IOException).ShouldBeTrue();
+        }
+        finally
+        {
+            go.Set();
+        }
+
+        (await hub.ConnectAsync()).Hub.Pid.ShouldBe(Environment.ProcessId);
+    }
+
     [Fact]
     public async Task Four_failures_of_accepting_in_a_row_do_not_end_the_service_and_a_connection_starts_the_count_anew()
     {

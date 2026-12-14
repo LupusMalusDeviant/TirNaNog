@@ -13,7 +13,8 @@ nicht in die Rangfolge der Zustandsquellen · geändert durch Vertrag 0008 (abge
 CLI ohne Signale kommt über eine Beschreibung in den Hub statt über einen Adapter im Code; der Satz, der
 Adapter `generic` starte jedes Programm eines Profils, entfällt zugunsten dieser Beschreibungen; `Billing`
 bekommt `unknown`; die eingebauten Adapter nennen ihre Installationswege · Nachtrag vom 2026-12-13 zu B5
-(die Aufzeichnung hält nur, was der Hub auswertet; `IHarnessAdapter.SignalFields`) zur Abnahme, unten
+(die Aufzeichnung hält nur, was der Hub auswertet; `IHarnessAdapter.SignalFields`; ergänzt am 2026-12-14
+um den leeren Namen) zur Abnahme, unten
 
 ## Zweck
 
@@ -553,7 +554,11 @@ Nachweis:
   `tool_input`, `tool_response` und einem erfundenen Wert darin – der Wert stand in `signale.jsonl`. Jetzt
   steht `detail` mit seinem Wert da, die anderen als `(text)`, `(objekt)`, `(liste)`, `(zahl)`,
   `(wahr|falsch)`. Dazu: ein Feld unter einem Objekt behält seinen Wert, seine Nachbarn nur den Namen; ein
-  Name mit Punkt gilt nicht als Pfad; von einer Liste steht nur der erste Text; ein langer Text wird gekürzt;
+  Name mit Punkt gilt nicht als Pfad – und ein leerer Name auch nicht (Ergänzung vom 2026-12-14 aus dem
+  Review vor dem Push, Plan 0006, Schritt 37: er ergab den Pfad der Wurzel, und ein Wert unter
+  `{"":{"detail":…}}` stand in der Aufzeichnung, obwohl kein Adapter ihn dort liest; am Stand davor rot,
+  jetzt steht für das Objekt unter dem leeren Namen `(objekt)`); von einer Liste steht nur der erste Text;
+  ein langer Text wird gekürzt;
   ein Objekt an der Stelle eines ausgewerteten Wertes wird nicht geschrieben; eine Nutzlast, die kein Objekt
   ist, steht nur als ihre Art da.
 - Für alle acht Testdateien der vier CLIs: was von jeder Nutzlast übrig bleibt, deutet der Adapter genauso

@@ -19,7 +19,9 @@ Ereignis `gate` in `signal.report` verarbeitet der Dienst selbst · ergänzt dur
 Nachtrag vom 2026-12-13 (unten, **zur Abnahme**): die Anmeldung hat eine Frist; eine Pipe, an der niemand
 antwortet, ist kein fehlender Dienst · zweiter Nachtrag vom 2026-12-13 (unten, **zur Abnahme**): scheitert
 das Annehmen von Verbindungen, nimmt der Dienst weiter an und endet erst nach fünf Fehlschlägen in Folge ·
-Nachtrag vom 2026-12-14 (unten, **zur Abnahme**): eine Pipe ohne freie Instanz ist kein fehlender Dienst
+Nachtrag vom 2026-12-14 (unten, **zur Abnahme**): eine Pipe ohne freie Instanz ist kein fehlender Dienst ·
+zweiter Nachtrag vom 2026-12-14 (unten, **zur Abnahme**): eine Instanz, die beim Ablauf der Frist frei wird,
+und ein Dienst ohne Zuhörer, dessen letzter Client geht
 
 ## Zweck
 
@@ -431,3 +433,49 @@ Nachweis:
   eine Pipe, die sich so verhält); ein gesunder Dienst unter so vielen Clients, dass für länger als 400 ms
   keine Instanz frei ist – dass die längere Frist dann trägt, zeigt nur der Test mit der Instanz, die frei
   wird.
+
+## Zweiter Nachtrag vom 2026-12-14 – zwei Lücken an der Pipe aus dem Review vor dem Push (zur Abnahme)
+
+Aus Plan 0006, Schritte 35 und 38. Beide Fälle brauchen einen ungewöhnlichen Augenblick; in beiden hätte am
+Ende ein zweiter Dienst neben dem ersten gestanden oder ein laufender als fehlend gegolten.
+
+**Eine Instanz, die genau beim Ablauf der Frist frei wird.** Der Nachtrag oben fragt nach abgelaufener
+Frist, ob es die Pipe gibt, und nahm nur „keine Instanz frei" als Ja. Wird zwischen dem letzten Versuch
+und der Nachfrage eine Instanz frei, findet die Nachfrage sie – und das galt als „es gibt die Pipe nicht":
+`serve --stop` hätte „Es läuft kein Dienst" gemeldet, ein Befehl einen zweiten Dienst gestartet.
+
+- **Was jetzt gilt.** Die Pipe gibt es, wenn die Nachfrage eine freie Instanz findet **oder** keine frei
+  ist. Nur „nicht gefunden" heißt weiter „kein Dienst da". Wer da ist, bekommt wie oben die längere Frist;
+  in ihr kommt die Verbindung zu der frei gewordenen Instanz zustande.
+- Ist die längere Frist nicht länger als die erste, endet der Versuch auch in diesem Fall mit „Die Pipe …
+  ist belegt, aber dort antwortet kein Dienst" – gestartet wird nichts.
+
+**Ein Dienst ohne Zuhörer, dessen letzter Client geht.** Nach dem zweiten Nachtrag vom 2026-12-13 bedient
+der Dienst eine Verbindung auch dann, wenn sich der nächste Zuhörer nicht anlegen ließ, und versucht es
+nach 200 ms wieder. In dieser Zeit war die bediente Verbindung die einzige Instanz, die ihm sicher blieb.
+Ging ihr Client und war kein anderer verbunden, stand die Pipe leer: ein zweiter Dienst konnte sie als
+erste Instanz nehmen, und der erste stieg beim nächsten Versuch dazu – zwei Dienste auf einem Datenordner.
+
+- **Was jetzt gilt.** Lässt sich der nächste Zuhörer nicht anlegen, bleibt die Instanz der gerade
+  angenommenen Verbindung offen, bis wieder einer steht – auch wenn ihr Client vorher geht. Der Satz „die
+  Pipe bleibt belegt, ein zweiter Dienst kann sie nicht nehmen" gilt damit auch in diesem Fall.
+- Für den Client ändert sich nichts: er ist gegangen, seine Sitzungen sind abgehängt wie sonst. Offen
+  bleibt nur der Griff des Dienstes, höchstens bis zum fünften Fehlschlag in Folge oder bis der Dienst
+  endet.
+- Eine eigene Sperre für die Lebenszeit des Dienstes, wie das Review sie vorschlug, ist das nicht: die
+  Pipe bleibt das eine Zeichen dafür, dass ein Dienst läuft.
+
+Nachweis:
+
+- Am Stand davor rot, in zwei Läufen: `PipeTakenTests` – eine Pipe mit einer freien, wartenden Instanz
+  galt als nicht vorhanden; `HubServiceTests` – während der Dienst keinen Zuhörer anlegen konnte und sein
+  einziger Client gegangen war, ließ sich die Pipe als erste Instanz anlegen, so wie ein zweiter Dienst es
+  tut.
+- Mit den Korrekturen: die fehlende Pipe gilt als fehlend, die mit freier und die mit besetzter Instanz als
+  vorhanden; die Pipe lässt sich in der Lücke nicht als erste Instanz anlegen, und danach nimmt der Dienst
+  wieder an. Zusammen mit `HubHelloLimitTests` und den übrigen Tests von `HubServiceTests` 0 rot, drei
+  Läufe.
+- **Nicht geprüft:** der Augenblick selbst – dass eine Instanz zwischen Fristablauf und Nachfrage frei
+  wird, lässt sich von außen nicht herbeiführen; geprüft ist die Nachfrage für sich. Und der Fall, dass
+  das Anlegen eines Zuhörers an einem wirklichen Fehler von Windows scheitert; im Test scheitert es, weil
+  der Test es so will.

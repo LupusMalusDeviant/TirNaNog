@@ -51,8 +51,9 @@ public static class SignalRecording
             {
                 writer.WritePropertyName(property.Name);
 
-                // Ein Name mit Punkt sähe aus wie ein Pfad und träfe ein Feld, das an anderer Stelle steht.
-                var inner = property.Name.Contains('.', StringComparison.Ordinal)
+                // Ein Name mit Punkt sähe aus wie ein Pfad und träfe ein Feld, das an anderer Stelle steht. Ein
+                // leerer Name ergäbe den Pfad der Wurzel: was darunter liegt, hieße wie ein Feld ganz oben.
+                var inner = property.Name.Length == 0 || property.Name.Contains('.', StringComparison.Ordinal)
                     ? null
                     : string.IsNullOrEmpty(path) ? property.Name : path + "." + property.Name;
                 Write(writer, property.Value, fields, inner);
