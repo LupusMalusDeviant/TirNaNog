@@ -11,7 +11,9 @@ abgeschaltete CLIs sind keine Ziele und fehlen in der MCP-Übersicht · Nachträ
 2026-12-13 (unten, **zur Abnahme**): ein gescheiterter `mcp`-Befehl gilt nicht als gelungen · Nachtrag N35
 vom 2026-12-13 (unten, **zur Abnahme**): die Frist eines Befehls ohne Terminal gilt auch für seine Ausgabe ·
 Nachtrag N36 vom 2026-12-14 (unten, **zur Abnahme**): auch nach einem `mcp`-Befehl ohne Ergebnis liest der
-Dienst den Stand neu
+Dienst den Stand neu · Nachtrag N37 vom 2026-12-14 (unten, **zur Abnahme**; der Nutzer hat am selben Tag
+„weiterlesen, begrenzt" gewählt): was ein zurückgelassenes Kind in die Ausgabe eines Befehls schreibt, liest
+der Dienst abseits weiter
 
 Deckt Stufe E des Plans 0002 (Schritte 24 bis 27). Grundlage: ADR 0005 (ein MCP-Eintrag für Bifröst, Skills
 als abgeglichene Dateien, führend ist `~/.claude/skills`) und Vertrag 0001, Grenze 3 (dauerhafte Änderungen
@@ -830,3 +832,85 @@ Nachweis:
   Protokoll): jede macht 1 bis 8 der 112 Tests von `McpSyncTests` und `McpCommandTests` rot.
 - Nicht an der Native-AOT-Datei und nicht an den echten CLIs geprüft: ein `mcp`-Befehl, der wirklich die
   Frist überschreitet oder ein Kind zurücklässt, ist nicht nachgestellt.
+
+## Nachtrag vom 2026-12-14 – was ein zurückgelassenes Kind schreibt, liest der Dienst abseits weiter (N37, zur Abnahme)
+
+Anlass ist Plan 0006, Schritt 24. N35 ließ offen, was das Lesen im Dienst festhält, solange ein Kind die
+Ausgabe eines Befehls offen hält („nicht gemessen"). Gemessen, an 20 Befehlen, deren Kind 40 Sekunden lebt:
+
+- **Unter Windows hielt jedes offene Lesen einen Faden fest, den der Dienst für alles andere braucht** –
+  die Leitungen eines Kindprozesses lassen sich dort nur blockierend lesen. Nach den 20 Befehlen standen 17
+  statt 4 dieser Fäden, 23 Aufträge warteten, und ein gewöhnlicher Befehl dazwischen bekam in seiner Frist
+  von 20 Sekunden kein Ergebnis. Der Befund war damit schwerer als „niedrig".
+- Unter Linux hielt es keinen Faden, aber je Befehl zwei Deskriptoren, bis das Kind endete.
+- Auf beiden Systemen schloss niemand die Leser eines Befehls; je Befehl blieben zwei Handles oder
+  Deskriptoren bis zum nächsten Aufräumen des Speichers (20 gewöhnliche Befehle: 262 → 302 Handles unter
+  Windows, 77 → 117 Deskriptoren unter Linux).
+
+Zur Wahl standen zwei Wege: das Lesen abbrechen und die Leitungen schließen, oder abseits weiterlesen. Im
+Versuch übersteht ein `cmd`-Kind unter Windows es nicht, wenn es später in eine geschlossene Leitung
+schreibt (Node unter Windows und eine Shell unter Linux schon). Der Nutzer hat am 2026-12-14 „weiterlesen,
+begrenzt" gewählt.
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N37 a | N35, „Was bleibt" | **Nach einem Befehl ohne Terminal hängt kein Lesen mehr an den Fäden, die der Dienst für alles andere braucht.** Das Lesen des Aufrufs wird abgebrochen; der Aufruf wartet bis zu zwei Sekunden darauf, dass es aufgehört hat. Das ersetzt den zweiten Punkt unter „Was bleibt" in N35. |
+| N37 b | N35 b | **Eine Ausgabe, die danach noch jemand offen hält, liest der Dienst abseits weiter und wirft sie weg**, bis sie geschlossen wird – unter Windows auf einem eigenen Faden je Leitung, sonst ohne Faden. Ein zurückgelassenes Kind schreibt so nicht in eine Leitung ohne Leser und bleibt nicht an einer vollen stehen: der Dienst beendet es auch auf diesem Weg nicht. |
+| N37 c | – | **Das gilt für höchstens 16 Befehle zugleich.** Kommt ein weiterer dazu, schließt der Dienst die Leitungen des ältesten, auch wenn dessen Kind noch lebt. Was das für das Kind heißt, hängt von ihm ab (siehe oben). |
+| N37 d | N35 a | **Am Ergebnis ändert sich nichts:** ist die Ausgabe nach der zweiten Frist nicht zu Ende, gibt es kein Ergebnis. Ein Befehl kostet höchstens die doppelte Frist und dazu die zwei Sekunden aus a. |
+| N37 e | – | **Eine zu Ende gelesene Ausgabe schließt der Aufruf selbst**, nicht erst das Aufräumen des Speichers. |
+| N37 f | Vertrag 0003, `IHost` | **`IHost` bleibt, wie es ist.** `SystemHost` nimmt die Grenze aus c im Konstruktor entgegen (ohne Angabe 16) und zeigt zwei Zahlen, die Tests und Messung ablesen: wie viele Leseaufträge noch an den Fäden des Dienstes hängen (`OpenReads`) und wie viele Leitungen abseits gelesen werden (`LeftoverReads`). |
+
+Was bleibt:
+
+- **Solange solche Kinder leben, kosten sie** – unter Windows zwei Fäden je Befehl, unter Linux zwei
+  Deskriptoren, durch die Grenze höchstens 32. Unter Windows erbt ein Kind immer beide Leitungen (N35).
+- **Unter Windows hält die Laufzeit zu jedem beendeten Lesefaden noch einige Handles bis zum nächsten
+  Aufräumen des Speichers.** Gemessen: 120 Befehle mit Kind hintereinander, 254 → 1016 Handles, nach dem
+  Aufräumen 256. Das wächst nicht über das Aufräumen hinaus, bis dahin aber mit jedem solchen Befehl um
+  etwa sechs.
+- **Über der Grenze trifft es das älteste Kind** (c). Wer 17 Befehle hat, deren Kinder zugleich leben und
+  später noch schreiben, verliert unter Umständen das erste.
+- Ließe sich ein Lesen in den zwei Sekunden nicht abbrechen, bliebe es anhängig wie vor diesem Nachtrag;
+  seine Leitung schließt, sobald es zurückkommt. Gesehen wurde das nicht.
+- `Git` liest die Ausgabe von `git` noch nach dem alten Muster (Plan 0006, Punkt 27).
+- Welche der CLIs bei einem Auskunfts- oder `mcp`-Befehl ein Kind zurücklässt, das die Ausgabe hält, ist
+  weiter nicht bekannt.
+
+Nachweis:
+
+- **Messung** mit einem Programm außerhalb des Repos, das `SystemHost` aufruft: 20 Befehle, deren Kind
+  40 Sekunden lebt, Frist 500 ms, dazwischen ein gewöhnlicher Befehl mit einer Frist von 20 Sekunden.
+
+  | | Fäden des Dienstes (Pool) | wartende Aufträge | gewöhnlicher Befehl dazwischen | Fäden insgesamt | Handles / Deskriptoren, solange die Kinder leben |
+  |---|---|---|---|---|---|
+  | Windows, davor | 4 → 17 | 23 | kein Ergebnis nach 20 s | 13 → 26 | 302 → 381 |
+  | Windows, jetzt | 4 → 5 | 0 | Ergebnis nach 30 ms | 13 → 46 | 250 → 415 |
+  | Windows, jetzt, als Native-AOT-Datei | 3 → 5 | 0 | Ergebnis nach 27 ms | 8 → 42 | 159 → 270 |
+  | Linux, davor | 3 → 3 | 0 | Ergebnis nach 1 ms | 13 → 13 | 117 → 157 |
+  | Linux, jetzt | 4 → 4 | 0 | Ergebnis nach 1 ms | 14 → 14 | 67 → 111 |
+
+  Mit 120 solchen Befehlen (Kind lebt 20 Sekunden) jetzt: unter Windows 5 Fäden des Dienstes, 45 Fäden
+  insgesamt, der gewöhnliche Befehl nach 27 ms; unter Linux 115 Deskriptoren. Nach dem Ende der Kinder und
+  dem Aufräumen des Speichers stehen 256 Handles (vorher 250) und 85 Deskriptoren (vorher 67).
+- **Versuch** zum späten Schreiben, je System einmal: liest der Leser weiter, übersteht das Kind sein
+  Schreiben überall; bricht er ab und schließt, übersteht es ein `cmd`-Kind unter Windows nicht.
+- `HostCommandTests` an wirklichen Skripten, acht neue Tests: nach einem Befehl, dessen Kind die Ausgabe
+  hält (drei Formen), hängt kein Lesen an den Fäden des Dienstes, die offenen Leitungen werden abseits
+  gelesen, und das endet mit dem Kind; ein Kind, das drei Sekunden nach dem Aufruf gut hundert Kilobyte in
+  die Ausgabe schreibt, kommt damit zu Ende; mit der Grenze 1 werden nach einem zweiten Befehl nur noch
+  dessen Leitungen gelesen; mit der Grenze 0 keine; nach einem Befehl, der für seine Dauer beendet wurde,
+  und nach einem, der geantwortet hat, bleibt nichts.
+  Zusammen 19 Tests, unter Windows und im Linux-Container 0 rot.
+- Gegenprobe unter Windows, dreizehn Veränderungen. Elf machen 1 bis 9 der 19 Tests rot: das Lesen des
+  Aufrufs nicht abbrechen; das Abbruchzeichen nicht weitergeben; nicht warten, bis das Lesen aufgehört
+  hat; schon abbrechen, sobald der Prozess endet; eine offene Ausgabe schließen statt weiterlesen; ein
+  halb gelesenes Ergebnis herausgeben; keine Grenze; über der Grenze den neuesten statt des ältesten
+  schließen; beim Schließen das laufende Lesen nicht abbrechen; die Leitung offen halten, ohne zu lesen;
+  eine beendete Leitung nicht abzählen. **Zwei bleiben grün:** eine zu Ende gelesene Ausgabe nicht
+  schließen (e), und abseits auf den Fäden des Dienstes lesen statt auf eigenen (b). Für beides steht nur
+  die Messung oben.
+- **Nicht geprüft:** an den echten CLIs und über den Dienst – Tests und Messung rufen den Rechnerzugang
+  direkt. Als Native-AOT-Datei lief das Messprogramm mit dem Code des Dienstes, nicht `tirnanog.exe`
+  selbst. Dass die Fäden des Dienstes frei bleiben und dass eine zu Ende gelesene Ausgabe sofort schließt,
+  zeigt nur die Messung, kein Test.

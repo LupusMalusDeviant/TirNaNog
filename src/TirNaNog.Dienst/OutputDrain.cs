@@ -1,0 +1,210 @@
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
+namespace TirNaNog.Dienst;
+
+/// <summary>
+/// Liest weiter, was die zurückgelassenen Kinder eines Befehls in dessen Ausgabe schreiben, und wirft es weg
+/// (Vertrag 0006, N37). Solange jemand liest, merkt das Kind nichts; schlösse der Dienst sein Ende, träfe das
+/// nächste Schreiben des Kindes eine Leitung ohne Leser. Gelesen wird abseits der Fäden, die der Dienst für
+/// alles andere braucht: unter Windows auf einem eigenen Faden je Leitung, sonst ohne Faden. Mehr als
+/// <paramref name="limit"/> Befehle zugleich bedient der Abfluss nicht – darüber schließt er die Leitungen des
+/// ältesten.
+/// </summary>
+internal sealed partial class OutputDrain(int limit)
+{
+    private readonly Lock _gate = new();
+    private readonly LinkedList<Leftover> _leftovers = [];
+    private int _reads;
+
+    /// <summary>Wie viele Leitungen der Abfluss gerade liest.</summary>
+    public int Reads => Volatile.Read(ref _reads);
+
+    /// <summary>Übernimmt die noch offenen Ausgaben eines Befehls; die Leser gehören von hier an dem Abfluss.</summary>
+    public void Take(IReadOnlyList<StreamReader> readers)
+    {
+        Interlocked.Add(ref _reads, readers.Count);
+        var leftover = new Leftover(this, readers);
+        Leftover? oldest = null;
+        lock (_gate)
+        {
+            _leftovers.AddLast(leftover);
+            if (_leftovers.Count > limit)
+            {
+                oldest = _leftovers.First!.Value;
+                _leftovers.RemoveFirst();
+            }
+        }
+
+        oldest?.Close();
+        leftover.Start();
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CancelIoEx(SafeFileHandle handle, IntPtr overlapped);
+
+    private void Ended(Leftover leftover, bool last)
+    {
+        Interlocked.Decrement(ref _reads);
+        if (last)
+        {
+            lock (_gate)
+            {
+                _leftovers.Remove(leftover);
+            }
+        }
+    }
+
+    /// <summary>Die offenen Ausgaben eines Befehls: eine Leitung oder beide.</summary>
+    private sealed class Leftover(OutputDrain drain, IReadOnlyList<StreamReader> readers) : IDisposable
+    {
+        private readonly Lock _gate = new();
+        private readonly CancellationTokenSource _stop = new();
+        private readonly List<(Thread Thread, SafeFileHandle? Handle)> _threads = [];
+        private int _open = readers.Count;
+        private volatile bool _closing;
+
+        public void Start()
+        {
+            lock (_gate)
+            {
+                foreach (var reader in readers)
+                {
+                    if (_closing)
+                    {
+                        // Schon über der Grenze, bevor jemand las.
+                        reader.Dispose();
+                        Ended();
+                    }
+                    else if (OperatingSystem.IsWindows())
+                    {
+                        // Unter Windows blockiert das Lesen dieser Leitungen einen Faden. Der Griff wird hier
+                        // geholt, solange noch niemand liest; mit ihm lässt sich das Lesen später abbrechen.
+                        var handle = (reader.BaseStream as FileStream)?.SafeFileHandle;
+                        var thread = new Thread(() => Read(reader), 256 * 1024)
+                        {
+                            IsBackground = true,
+                            Name = "tirnanog-ausgabe",
+                        };
+                        _threads.Add((thread, handle));
+                        thread.Start();
+                    }
+                    else
+                    {
+                        _ = Task.Run(() => ReadAsync(reader));
+                    }
+                }
+            }
+        }
+
+        /// <summary>Hört auf zu lesen und schließt die Leitungen, auch wenn das Kind noch lebt.</summary>
+        public void Close()
+        {
+            (Thread Thread, SafeFileHandle? Handle)[] threads;
+            lock (_gate)
+            {
+                _closing = true;
+                threads = [.. _threads];
+            }
+
+            try
+            {
+                _stop.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Schon zu Ende gelesen.
+            }
+
+            foreach (var (thread, handle) in threads)
+            {
+                // Abgebrochen wird nur ein Lesen, das gerade läuft; ist der Faden eben dazwischen, noch einmal.
+                for (var attempt = 0; attempt < 100; attempt++)
+                {
+                    Cancel(handle);
+                    if (thread.Join(TimeSpan.FromMilliseconds(20)))
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+
+        public void Dispose() => _stop.Dispose();
+
+        private static void Cancel(SafeFileHandle? handle)
+        {
+            if (handle is null || !OperatingSystem.IsWindows())
+            {
+                return;
+            }
+
+            try
+            {
+                CancelIoEx(handle, IntPtr.Zero);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Die Leitung ist schon geschlossen.
+            }
+        }
+
+        private static bool Over(Exception e) =>
+            e is IOException or ObjectDisposedException or OperationCanceledException or UnauthorizedAccessException
+                or NotSupportedException;
+
+        private void Read(StreamReader reader)
+        {
+            var buffer = new byte[4096];
+            try
+            {
+                while (!_closing && reader.BaseStream.Read(buffer, 0, buffer.Length) > 0)
+                {
+                    // Was das Kind schreibt, liest niemand; es soll nur ankommen.
+                }
+            }
+            catch (Exception e) when (Over(e))
+            {
+                // Abgebrochen oder gerissen: es gibt nichts mehr zu lesen.
+            }
+            finally
+            {
+                reader.Dispose();
+                Ended();
+            }
+        }
+
+        private async Task ReadAsync(StreamReader reader)
+        {
+            var buffer = new byte[4096];
+            try
+            {
+                while (!_closing && await reader.BaseStream.ReadAsync(buffer, _stop.Token).ConfigureAwait(false) > 0)
+                {
+                    // Wie oben.
+                }
+            }
+            catch (Exception e) when (Over(e))
+            {
+                // Abgebrochen oder gerissen: es gibt nichts mehr zu lesen.
+            }
+            finally
+            {
+                reader.Dispose();
+                Ended();
+            }
+        }
+
+        private void Ended()
+        {
+            var last = Interlocked.Decrement(ref _open) == 0;
+            drain.Ended(this, last);
+            if (last)
+            {
+                Dispose();
+            }
+        }
+    }
+}

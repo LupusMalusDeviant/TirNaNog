@@ -319,6 +319,12 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Ließ ein Befehl ohne Terminal (Fassung, Verbrauch, `mcp`) ein Kind zurück, das seine Ausgabe offen hielt,
+  blieb das Lesen im Dienst hängen, solange das Kind lebte – unter Windows mit je einem Faden, den der
+  Dienst für alles andere braucht: nach 20 solchen Befehlen antwortete ein gewöhnlicher Befehl 20 Sekunden
+  lang nicht. Jetzt bricht der Aufruf sein Lesen ab, und was das Kind noch schreibt, liest der Dienst
+  abseits weiter, für höchstens 16 Befehle zugleich; das Kind beendet er weiter nicht. Die Leser eines
+  Befehls schließt der Aufruf selbst (Vertrag 0006, N37; Plan 0006, Schritt 24).
 - Gab ein `mcp`-Befehl einer CLI kein Ergebnis – er überschritt die Frist, oder ein Kind hielt seine
   Ausgabe offen –, meldete der Hub einen Fehler und zeigte weiter den Stand von vorher, auch wenn der
   Befehl seinen Eintrag geschrieben oder entfernt hatte. Jetzt liest der Dienst danach neu; die Meldung

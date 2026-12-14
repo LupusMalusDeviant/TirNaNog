@@ -485,12 +485,35 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     und ein Kind zurückließ, bleibt ein Fehler, jetzt mit „steht danach da". Ob `IHost` ihn mitgeben soll,
     ist nicht entschieden (Prüfliste, Punkt 7, mit N36). Und der Aufruf dauert im ungünstigsten Fall etwa
     eine Minute statt einer halben, weil nach dem Befehl noch der Lesebefehl seine Frist bekommt.
-24. [Claude-prüfbar] **Das Lesen einer Ausgabe, die ein Kind offen hält, bleibt im Dienst anhängig**
+24. [erledigt] [Claude-prüfbar] **Das Lesen einer Ausgabe, die ein Kind offen hält, bleibt im Dienst anhängig**
     (niedrig; nicht gemessen). `src/TirNaNog.Dienst/SystemHost.cs`, `Run`. Der Aufruf kehrt seit Schritt 17
     zurück, die beiden Leseaufträge enden aber erst, wenn das Kind die Ausgabe schließt. Lässt eine CLI bei
     jedem Auskunftsbefehl einen Dienst zurück, der nie endet, kommt mit jeder Abfrage (Verbrauch, Fassung)
     etwas dazu. Zuerst messen, was die Laufzeit dabei festhält (Fäden, Handles); Behebung dann je nach
     Befund – etwa die Ausgabe in Dateien statt in Leitungen lenken.
+    *Ergebnis (2026-12-14):* der Befund stimmt und war schwerer als „niedrig". Gemessen an 20 Befehlen,
+    deren Kind 40 Sekunden lebt: unter Windows hielt jedes offene Lesen einen Faden fest, den der Dienst
+    für alles andere braucht (17 statt 4, 23 wartende Aufträge), und ein gewöhnlicher Befehl dazwischen
+    bekam in 20 Sekunden kein Ergebnis. Unter Linux kein Faden, aber zwei Deskriptoren je Befehl, bis das
+    Kind endet. Dazu schloss niemand die Leser: zwei Handles je Befehl bis zum Aufräumen des Speichers.
+    Zwei Wege standen zur Wahl – abbrechen und schließen, oder abseits weiterlesen; im Versuch übersteht
+    ein `cmd`-Kind unter Windows ein spätes Schreiben in eine geschlossene Leitung nicht. Der Nutzer hat
+    „weiterlesen, begrenzt" gewählt. Jetzt bricht der Aufruf sein Lesen ab, und was noch offen ist, liest
+    der Dienst abseits weiter (`src/TirNaNog.Dienst/OutputDrain.cs`: unter Windows ein eigener Faden je
+    Leitung, sonst ohne Faden), für höchstens 16 Befehle zugleich; darüber schließt er die Leitungen des
+    ältesten. Vertrag 0006, N37 (zur Abnahme). Nachweis: dieselbe Messung danach – unter Windows 5 Fäden
+    des Dienstes, 0 wartende Aufträge, der gewöhnliche Befehl nach 30 ms (als Native-AOT-Datei 27 ms),
+    unter Linux 1 ms und höchstens 115 Deskriptoren bei 120 Befehlen; `HostCommandTests` mit acht neuen
+    Tests, 19 zusammen, unter Windows und Linux 0 rot.
+    Gegenprobe mit dreizehn Veränderungen: elf machen 1 bis 9 der 19 Tests rot; **zwei bleiben grün** –
+    eine zu Ende gelesene Ausgabe nicht schließen, und abseits auf den Fäden des Dienstes lesen statt auf
+    eigenen. Für beides steht nur die Messung.
+    **Nicht geprüft:** an den echten CLIs und über den Dienst; als Native-AOT-Datei lief das Messprogramm
+    mit dem Code des Dienstes, nicht `tirnanog.exe` selbst. **Was bleibt:** solange solche Kinder leben,
+    kosten sie zwei Fäden (Windows) oder zwei Deskriptoren (Linux) je Befehl, höchstens 32; unter Windows
+    hält die Laufzeit je beendetem Lesefaden einige Handles bis zum nächsten Aufräumen des Speichers
+    (120 Befehle mit Kind: 254 → 1016, danach 256); über der Grenze verliert das älteste Kind seinen
+    Leser. `Git` liest noch nach dem alten Muster (Punkt 27).
 
 ### Offen aus Schritt 21
 
@@ -515,6 +538,18 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     nachgestellte `tirnanog` für `tnn`) und jede Klasse, die so vorgeht. Behebung in der Vorrichtung: das
     Skript von einem Kindprozess schreiben lassen (`sh -c`), dessen Dateizugriff kein anderer Test erbt,
     oder den Start bei genau diesem Fehler kurz wiederholen – an einer gemeinsamen Stelle für alle Klassen.
+
+### Offen aus Schritt 24
+
+27. [Claude-prüfbar] **`Git` liest die Ausgabe von `git` nach dem Muster, das Schritt 24 im Rechnerzugang
+    behoben hat – und wartet danach ohne Frist** (mittel; am Code gelesen, nicht nachgestellt).
+    `src/TirNaNog.Dienst/Git.cs`, `Run`. Die beiden Leseaufträge laufen ohne Abbruch, die Leser schließt
+    niemand; und nach dem Ende von `git` wartet `Task.WaitAll([output, error], Limit)` zwar mit Frist, das
+    Ergebnis des Wartens wird aber nicht angesehen – `output.Result` in der Zeile danach wartet ohne Frist.
+    Hält ein Kind von `git` die Ausgabe offen (ein Hook, ein Anmeldehelfer, `git maintenance`, ein
+    Dateisystemwächter), steht der Aufruf, bis das Kind endet, und unter Windows hängt bis dahin je Leitung
+    ein Faden des Dienstes. Zuerst nachstellen (ein `git` aus einem Skript, das ein Kind zurücklässt), dann
+    wie im Rechnerzugang: Frist auch für die Ausgabe, Lesen abbrechen, Offenes an den Abfluss geben.
 
 ## Risiken
 
@@ -541,6 +576,6 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 7. Die Nachträge abnehmen, die beim Abarbeiten dieses Plans entstanden sind: Vertrag 0001 (Nachtrag vom
    2026-12-13 zur Kurzform je Plattform), Vertrag 0002 (Zeile `-32603`
    unter „Fehler"; Nachtrag vom 2026-12-13 zur Frist der Anmeldung, mit der Abweichung für
-   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 und N47, Vertrag 0006 N30 bis N36 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
-   Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war), Vertrag 0009
+   `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert), Vertrag 0003 (Nachtrag zu B5), Vertrag 0004 N46 und N47, Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
+   Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war; bei N37: ob die Grenze von 16 Befehlen passt), Vertrag 0009
    N29 a bis f.
