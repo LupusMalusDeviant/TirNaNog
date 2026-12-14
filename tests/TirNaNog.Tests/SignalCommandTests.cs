@@ -147,7 +147,7 @@ public sealed class SignalCommandTests
         await using var hub = new HubFixture();
         var session = await hub.CreateAsync(await hub.ConnectAsync());
         using var never = new BlockingReader();
-        var host = InSession(hub, session) with { Input = never, InputRedirected = true };
+        var host = InSession(hub, session) with { Input = never, InputRedirected = true, HookBudget = null };
         var watch = Stopwatch.StartNew();
 
         var (code, output, _) = await CliRunner.RunAsync(host, "signal", "--event", "working");

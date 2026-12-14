@@ -337,6 +337,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   das einmal nicht, und ein Test war rot; am Dienst lag es nicht (Plan 0006, Schritt 43). Zwei Lücken, die
   der Umbau ließ, sind geschlossen: ein Schweigen, das mit unverändertem Stand endet, und ein halber Stand
   in einem wiederholten Versuch fallen wieder auf (Schritt 44).
+- Die Tests zu `signal` und `statusline` hängen nicht mehr daran, dass der Dienst ihrer Vorrichtung in
+  einer halben und einer ganzen Sekunde antwortet. Unter fremder Last auf dem Rechner tat er das zweimal
+  nicht, und je ein Test war rot. Die Fristen der Befehle im Programm sind unverändert; nur die Tests
+  geben ihnen mehr Zeit, wo nicht die Frist selbst geprüft wird (Plan 0006, Schritt 45).
 - Fünf Befunde aus dem Review vor dem Push (Plan 0006, Schritte 35 bis 39):
   - Konnte der Dienst keinen neuen Zuhörer anlegen und ging in der Pause sein einziger Client, stand die
     Pipe leer; ein zweiter Dienst konnte sie nehmen, und der erste stieg dazu. Jetzt bleibt die Instanz der

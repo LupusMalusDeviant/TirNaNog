@@ -41,6 +41,13 @@ internal sealed record CliHost
     /// <summary>Beendet <c>serve</c>; im Programm sind das Strg+C und das Schließen der Sitzung.</summary>
     public CancellationToken Stop { get; init; }
 
+    /// <summary>
+    /// Die Frist der Befehle, die eine CLI als Hook ruft (<c>signal</c>, <c>statusline</c>), wenn sie nicht die
+    /// des Befehls sein soll. Das Programm setzt sie nie: dort gelten die Fristen der Verträge 0003 und 0005.
+    /// Tests geben damit dem Dienst ihrer Vorrichtung Zeit, wo nicht die Frist selbst geprüft wird.
+    /// </summary>
+    public TimeSpan? HookBudget { get; init; }
+
     /// <summary>Der Rechner, wie er ist. Die Standardeingabe reicht das Programm herein.</summary>
     public static CliHost System(TextReader input, bool inputRedirected)
     {

@@ -31,7 +31,7 @@ internal static class Signal
         try
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(host.Stop);
-            limit.CancelAfter(Budget);
+            limit.CancelAfter(host.HookBudget ?? Budget);
             ReportAsync(host, new SignalReportParams(session, token, name, ReadPayload(host, limit.Token)), limit.Token)
                 .GetAwaiter().GetResult();
         }
@@ -46,7 +46,7 @@ internal static class Signal
     private static async Task ReportAsync(CliHost host, SignalReportParams report, CancellationToken cancellationToken)
     {
         var client = await HubClient.ConnectAsync(
-            host.PipeName, Cli.Name, Budget, onNotification: null, cancellationToken).ConfigureAwait(false);
+            host.PipeName, Cli.Name, host.HookBudget ?? Budget, onNotification: null, cancellationToken).ConfigureAwait(false);
         await using (client.ConfigureAwait(false))
         {
             await client.ReportSignalAsync(report, cancellationToken).ConfigureAwait(false);

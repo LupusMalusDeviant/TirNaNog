@@ -909,7 +909,7 @@ lag es nicht.
 
 ### Aus den Prüfläufen zu Schritt 41 (2026-12-14)
 
-45. [Claude-prüfbar] **Zwei Tests hängen an den kurzen Fristen von `statusline` und `signal`.** Beim Prüfen
+45. [erledigt] [Claude-prüfbar] **Zwei Tests hängen an den kurzen Fristen von `statusline` und `signal`.** Beim Prüfen
     von Schritt 41 waren von fünf vollen Läufen unter Windows zwei rot, je 1 von 2670 und je ein anderer
     Test: `StatuslineCommandTests.Inside_a_subscription_session_the_limits_reach_the_service_and_come_back_as_one_line`
     (die Zeile blieb leer) und `SignalCommandTests.A_signal_from_inside_a_session_changes_its_state` (die
@@ -922,6 +922,15 @@ lag es nicht.
     als Ursache plausibel, bewiesen ist es nicht. Offen: die Tests sollten das aushalten – etwa indem der
     nachgestellte Rechner der Tests den Befehlen eine längere Frist gibt, wo nicht gerade die Frist selbst
     geprüft wird. Die Fristen im Programm bleiben, wie die Verträge sie nennen.
+    *Ergebnis:* so gemacht. Der Rechnerzugang der Befehlszeile (`CliHost`) kann den beiden Befehlen eine
+    andere Frist nennen; das Programm setzt sie nie, dort gelten 0,5 s und 1 s wie bisher. Die Vorrichtung
+    der Tests gibt ihnen 60 Sekunden, und der eine Test, der mit einem Dienst die Frist selbst prüft (eine
+    Standardeingabe, die nie endet), nimmt das wieder heraus; die zwei Tests ohne Dienst hatten die
+    wirkliche Frist ohnehin. *Nachweis:* in beiden Befehlen 1,2 s künstliche Verzögerung vor der Meldung –
+    vorher 5 von 20 Tests der beiden Klassen rot (zwei Läufe), darunter die zwei aus den Prüfläufen, danach
+    0 von 20 (zwei Läufe). Gegenprobe: ohne die wirkliche Frist wartet der Test zur Standardeingabe 60
+    Sekunden und ist rot (1 von 10). **Nicht geprüft:** ob die Datenträgerbereinigung wirklich die Ursache
+    der zwei Ausfälle war – nachgestellt ist die Wirkung einer langsamen Antwort, nicht deren Anlass.
 
 ## Risiken
 

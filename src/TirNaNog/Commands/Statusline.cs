@@ -31,7 +31,7 @@ internal static class Statusline
         try
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(host.Stop);
-            limit.CancelAfter(Budget);
+            limit.CancelAfter(host.HookBudget ?? Budget);
             var report = new SignalReportParams(session, token, Event, Signal.ReadPayload(host, limit.Token));
             if (ReportAsync(host, report, limit.Token).GetAwaiter().GetResult() is { Length: > 0 } line)
             {
@@ -50,7 +50,7 @@ internal static class Statusline
     private static async Task<string> ReportAsync(CliHost host, SignalReportParams report, CancellationToken cancellationToken)
     {
         var client = await HubClient.ConnectAsync(
-            host.PipeName, Cli.Name, Budget, onNotification: null, cancellationToken).ConfigureAwait(false);
+            host.PipeName, Cli.Name, host.HookBudget ?? Budget, onNotification: null, cancellationToken).ConfigureAwait(false);
         await using (client.ConfigureAwait(false))
         {
             await client.ReportSignalAsync(report, cancellationToken).ConfigureAwait(false);
