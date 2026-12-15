@@ -14,7 +14,8 @@ Nachtrag N36 vom 2026-12-14 (unten, **zur Abnahme**): auch nach einem `mcp`-Befe
 Dienst den Stand neu · Nachtrag N37 vom 2026-12-14 (unten, **zur Abnahme**; der Nutzer hat am selben Tag
 „weiterlesen, begrenzt" gewählt): was ein zurückgelassenes Kind in die Ausgabe eines Befehls schreibt, liest
 der Dienst abseits weiter – mit N37 g vom 2026-12-15 (Plan 0006, Schritt 40, **zur Abnahme**): das Verdrängen
-hat eine Frist für beide Leser, und wer in ihr nicht endet, behält seinen Platz
+hat eine Frist für beide Leser, und wer in ihr nicht endet, behält seinen Platz – und mit N37 h vom selben
+Tag (Punkt 48, **zur Abnahme**): verdrängt wird der Reihe nach
 
 Deckt Stufe E des Plans 0002 (Schritte 24 bis 27). Grundlage: ADR 0005 (ein MCP-Eintrag für Bifröst, Skills
 als abgeglichene Dateien, führend ist `~/.claude/skills`) und Vertrag 0001, Grenze 3 (dauerhafte Änderungen
@@ -862,12 +863,12 @@ begrenzt" gewählt.
 | N37 e | – | **Eine zu Ende gelesene Ausgabe schließt der Aufruf selbst**, nicht erst das Aufräumen des Speichers. |
 | N37 f | Vertrag 0003, `IHost` | **`IHost` bleibt, wie es ist.** `SystemHost` nimmt die Grenze aus c im Konstruktor entgegen (ohne Angabe 16) und zeigt zwei Zahlen, die Tests und Messung ablesen: wie viele Leseaufträge noch an den Fäden des Dienstes hängen (`OpenReads`) und wie viele Leitungen abseits gelesen werden (`LeftoverReads`). |
 | N37 g | c | **Das Verdrängen hat eine Frist, und wer in ihr nicht endet, behält seinen Platz** (ergänzt am 2026-12-15, Plan 0006, Schritt 40, zur Abnahme; Befund aus dem Review vor dem zweiten Push). Der Aufruf, der einen Befehl verdrängt, wartet höchstens zwei Sekunden darauf, dass dessen Leser enden – auf beide zusammen; bisher waren es zwei Sekunden je Leser. Endet ein Leser in der Frist nicht, liest er noch: der Befehl bleibt gezählt und belegt weiter einen der Plätze aus c, bis sein letzter Leser zu Ende ist. Bisher fiel er aus der Zählung, und der Dienst konnte mehr Leitungen lesen, als die Grenze erlaubt. Solange er zählt, weicht der nächstälteste Befehl – zuletzt der neue selbst, dessen Leitungen dann niemand liest. Der Abbruch wird mit jedem weiteren Befehl wiederholt. |
+| N37 h | g | **Verdrängt wird der Reihe nach** (ergänzt am 2026-12-15, Plan 0006, Punkt 48, zur Abnahme; der Nutzer hat am selben Tag entschieden, dass der neue Befehl weicht). Enden zwei Befehle zugleich, verdrängt erst der eine Aufruf, dann der andere: ein Befehl, auf dessen Leser ein Aufruf noch wartet, fehlt so in keiner Zählung. Das Warten auf die Reihe gehört zur Frist aus g. Ist sie um, bevor der Aufruf an der Reihe war, weicht sein eigener Befehl, ohne dass er einen anderen verdrängt. |
 
 Was bleibt:
 
 - **Solange solche Kinder leben, kosten sie** – unter Windows zwei Fäden je Befehl, unter Linux zwei
-  Deskriptoren, durch die Grenze höchstens 32 (mit der einen Ausnahme unten zu N37 g: Plan 0006,
-  Punkt 47). Unter Windows erbt ein Kind immer beide Leitungen (N35).
+  Deskriptoren, durch die Grenze höchstens 32. Unter Windows erbt ein Kind immer beide Leitungen (N35).
 - **Unter Windows hält die Laufzeit zu jedem beendeten Lesefaden noch einige Handles bis zum nächsten
   Aufräumen des Speichers.** Gemessen: 120 Befehle mit Kind hintereinander, 254 → 1016 Handles, nach dem
   Aufräumen 256. Das wächst nicht über das Aufräumen hinaus, bis dahin aber mit jedem solchen Befehl um
@@ -890,10 +891,15 @@ Was bleibt:
   sich abbrechen lässt und trotzdem stehen bleibt.
   Aus dem Review vor dem Push (2026-12-15, Plan 0006, Punkte 46 und 47): Nach der Frist wird nur noch
   abgebrochen, nicht mehr gewartet; ein vierter Test mit hundert solchen Befehlen prüft es (am Stand davor
-  dauerte das Verdrängen 5,1 Sekunden). **Was bleibt:** enden zwei Befehle zugleich, zählt ein Befehl
-  nicht mit, solange ein Aufruf auf das Ende seiner Leser wartet. Lässt sich danach auch der Befehl des
-  zweiten Aufrufs nicht anhalten, liest der Abfluss mehr Befehle, als die Grenze erlaubt (Punkt 47; hängt
-  an der Entscheidung, ob der neue Befehl weichen soll).
+  dauerte das Verdrängen 5,1 Sekunden). Endeten zwei Befehle zugleich, zählte ein Befehl nicht mit, solange
+  ein Aufruf auf das Ende seiner Leser wartete; ließ sich danach auch der Befehl des zweiten Aufrufs nicht
+  anhalten, las der Abfluss mehr Befehle, als die Grenze erlaubt (Punkt 47).
+- **Zu N37 h:** das schließt Punkt 47. Nachweis: ein fünfter Test in `OutputDrainTests` mit zwei Aufrufen
+  zugleich an Lesern, die sich nicht anhalten lassen; am Stand davor las der Abfluss danach 4 statt 2
+  Leitungen (drei Läufe). Die Tests der Klasse warten jetzt, bis die Leser wirklich im Lesen stehen – davor
+  konnte ein Leser auf die Aufforderung hin enden, und der Test prüfte dann nichts. Nicht geprüft: der
+  Fall, dass die Frist abläuft, bevor ein Aufruf an der Reihe war. Dazu müsste ein später gekommener
+  Aufruf die Reihe vor einem früheren bekommen, und das lässt sich im Test nicht herbeiführen.
 - `Git` liest die Ausgabe von `git` noch nach dem alten Muster (Plan 0006, Punkt 27). *Seit Vertrag 0004,
   N48 nicht mehr: `Git` und der Rechnerzugang gehen denselben Weg.*
 - Welche der CLIs bei einem Auskunfts- oder `mcp`-Befehl ein Kind zurücklässt, das die Ausgabe hält, ist

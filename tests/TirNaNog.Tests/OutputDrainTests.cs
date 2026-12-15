@@ -15,6 +15,8 @@ public sealed class OutputDrainTests
 {
     private const string OnlyWindows = "Nur unter Windows liest der Abfluss auf eigenen Fäden, die er anhalten muss.";
 
+    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
     /// <summary>
     /// Der älteste Befehl hat zwei Leser, und keiner lässt sich anhalten. Das Verdrängen wartet einmal auf
     /// beide zusammen, nicht auf jeden für sich.
@@ -27,6 +29,7 @@ public sealed class OutputDrainTests
         using var stuck = new Held();
         using var next = new Held();
         drain.Take(stuck.Readers());
+        Blocked(stuck);
 
         var watch = Stopwatch.StartNew();
         drain.Take(next.Readers());
@@ -54,6 +57,8 @@ public sealed class OutputDrainTests
             drain.Take(held.Readers());
         }
 
+        Wait.Eventually(() => stuck.All(held => held.Reading == 2), Limits.Answer).ShouldBeTrue();
+
         var watch = Stopwatch.StartNew();
         drain.Take(next.Readers());
         watch.Stop();
@@ -79,6 +84,7 @@ public sealed class OutputDrainTests
         using var third = new Held();
         using var fourth = new Held();
         drain.Take(stuck.Readers());
+        Blocked(stuck);
         drain.Reads.ShouldBe(2);
 
         drain.Take(second.Readers());
@@ -109,12 +115,46 @@ public sealed class OutputDrainTests
         using var stuck = new Held();
         using var next = new Held();
         drain.Take([stuck.Readers()[0]]);
+        Blocked(stuck, 1);
 
         drain.Take(next.Readers());
 
         drain.Reads.ShouldBe(1);
         Release(drain, stuck, next);
     }
+
+    /// <summary>
+    /// Zwei Befehle enden zugleich, und keiner der Leser lässt sich anhalten. Der zweite Aufruf kommt, während
+    /// der erste noch auf die Leser wartet, die er verdrängt. Auch dann liest der Abfluss danach nicht mehr
+    /// Leitungen, als die Grenze erlaubt (Plan 0006, Punkt 48; Vertrag 0006, N37 h).
+    /// </summary>
+    [Fact]
+    public async Task Two_commands_that_end_at_once_do_not_get_past_the_limit()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
+        var drain = new OutputDrain(1);
+        using var stuck = new Held();
+        using var second = new Held();
+        using var third = new Held();
+        drain.Take(stuck.Readers());
+        Blocked(stuck);
+
+        var first = Task.Run(() => drain.Take(second.Readers()), Cancel);
+        await Task.Delay(300, Cancel);
+        var other = Task.Run(() => drain.Take(third.Readers()), Cancel);
+        await Task.WhenAll(first, other).WaitAsync(Limits.Answer, Cancel);
+        var reads = drain.Reads;
+
+        reads.ShouldBe(2);
+        Release(drain, stuck, second, third);
+    }
+
+    /// <summary>
+    /// Wartet, bis die Leser eines Befehls im Lesen stehen. Davor hielte sie schon die Aufforderung an, und
+    /// der Test prüfte nicht, was er prüfen soll.
+    /// </summary>
+    private static void Blocked(Held held, int readers = 2) =>
+        Wait.Eventually(() => held.Reading == readers, Limits.Answer).ShouldBeTrue();
 
     /// <summary>Gibt alle Leitungen frei und wartet, bis der Abfluss nichts mehr liest.</summary>
     private static void Release(OutputDrain drain, params Held[] all)
@@ -134,8 +174,12 @@ public sealed class OutputDrainTests
     private sealed class Held : IDisposable
     {
         private readonly ManualResetEventSlim _released = new();
+        private int _reading;
 
-        public StreamReader[] Readers() => [new StreamReader(new Open(_released)), new StreamReader(new Open(_released))];
+        /// <summary>Wie viele der Leser schon im Lesen stehen, aus dem sie erst <see cref="Release"/> holt.</summary>
+        public int Reading => Volatile.Read(ref _reading);
+
+        public StreamReader[] Readers() => [new StreamReader(new Open(this)), new StreamReader(new Open(this))];
 
         public void Release() => _released.Set();
 
@@ -144,7 +188,7 @@ public sealed class OutputDrainTests
             _released.Set();
         }
 
-        private sealed class Open(ManualResetEventSlim released) : Stream
+        private sealed class Open(Held held) : Stream
         {
             public override bool CanRead => true;
 
@@ -162,7 +206,8 @@ public sealed class OutputDrainTests
 
             public override int Read(byte[] buffer, int offset, int count)
             {
-                released.Wait();
+                Interlocked.Increment(ref held._reading);
+                held._released.Wait();
                 return 0;
             }
 

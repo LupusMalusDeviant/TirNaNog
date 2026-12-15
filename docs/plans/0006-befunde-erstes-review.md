@@ -510,8 +510,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     eigenen. Für beides steht nur die Messung.
     **Nicht geprüft:** an den echten CLIs und über den Dienst; als Native-AOT-Datei lief das Messprogramm
     mit dem Code des Dienstes, nicht `tirnanog.exe` selbst. **Was bleibt:** solange solche Kinder leben,
-    kosten sie zwei Fäden (Windows) oder zwei Deskriptoren (Linux) je Befehl, höchstens 32 (mit der einen
-    Ausnahme aus Punkt 47); unter Windows
+    kosten sie zwei Fäden (Windows) oder zwei Deskriptoren (Linux) je Befehl, höchstens 32; unter Windows
     hält die Laufzeit je beendetem Lesefaden einige Handles bis zum nächsten Aufräumen des Speichers
     (120 Befehle mit Kind: 254 → 1016, danach 256); über der Grenze verliert das älteste Kind seinen
     Leser. `Git` liest noch nach dem alten Muster (Punkt 27).
@@ -973,9 +972,23 @@ Abgefragt und beantwortet; was daraus zu bauen ist, steht als neuer Punkt darunt
 | N36 | Der Rechnerzugang soll **den Exitcode mitgeben**, auch wenn die Ausgabe eines Befehls nicht zu Ende war; mit 0 gilt ein MCP-Befehl dann als gelungen. Folge: Punkt 52. |
 | N48 c | **Abgenommen:** ein ändernder `git`-Aufruf behält seinen Exitcode. |
 
-48. [Claude-prüfbar] **Die Zählung für zwei zugleich endende Befehle** (aus Punkt 47). Ein Befehl, den ein
+48. [erledigt] [Claude-prüfbar] **Die Zählung für zwei zugleich endende Befehle** (aus Punkt 47). Ein Befehl, den ein
     Aufruf gerade verdrängt, zählt mit, bis sein letzter Leser zu Ende ist; ein zweiter Aufruf startet
     seine Leser nur, wenn dann noch Platz ist. Mit einem Test, in dem zwei Aufrufe zugleich verdrängen.
+    *Ergebnis:* behoben (Vertrag 0006, N37 h, zur Abnahme), anders als oben skizziert und kleiner: verdrängt
+    wird der Reihe nach, immer nur ein Aufruf zugleich. So steht ein Befehl nie außerhalb der Zählung,
+    während ein anderer Aufruf zählt, und kein Aufruf verdrängt mehr als nötig, nur weil ein anderer noch
+    wartet. Das Warten auf die Reihe gehört zur Frist von zwei Sekunden; ist sie um, bevor der Aufruf an
+    der Reihe war, weicht sein eigener Befehl. *Nachweis:* ein fünfter Test in `OutputDrainTests` mit zwei
+    Aufrufen zugleich; am Stand davor las der Abfluss danach 4 statt 2 Leitungen (drei Läufe), danach die
+    Klasse achtmal allein und dreimal mit drei Nachbarklassen (32 Tests), 0 rot. Gegenprobe mit zehn
+    Veränderungen (die sieben aus Schritt 40, die aus Punkt 46, das Verdrängen ohne Reihe und der Zweig
+    nach Ablauf der Frist): neun rot. **Nicht geprüft:** der Zweig, in dem die Frist abläuft, bevor ein
+    Aufruf an der Reihe war – die zehnte Veränderung trifft ihn, und kein Test wird rot. Dazu müsste ein
+    später gekommener Aufruf die Reihe vor einem früheren bekommen; das lässt sich im Test nicht
+    herbeiführen. **Dabei gefunden:** die Tests aus Schritt 40 setzten voraus, dass ein Leser schon im
+    Lesen steht, wenn der nächste Befehl kommt. War er es nicht, endete er auf die Aufforderung hin, und
+    der Test war rot (einmal in drei Läufen gesehen). Die Tests warten jetzt darauf.
 49. [Claude-prüfbar] **Der Release-Workflow ohne Signieren und ohne Linux-Archive** (aus den Punkten 10
     und 11). Der Workflow verlangt keine Secrets für die `.pfx` mehr und baut keine Linux-Archive für ein
     Release; die CI prüft Linux weiter. Was vom Workflow bleibt, legt der Schritt fest, und

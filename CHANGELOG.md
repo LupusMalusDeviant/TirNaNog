@@ -325,6 +325,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Leitungen, und wer in ihr nicht endet, behält seinen Platz, bis er zu Ende ist (Vertrag 0006, N37 g;
   Plan 0006, Schritt 40). Die Frist gilt auch, wenn ein Aufruf mehrere Befehle verdrängt: nach ihr wird
   nur noch abgebrochen, nicht mehr gewartet (Punkt 46).
+- Endeten zwei Befehle zugleich, deren Ausgabe der Dienst weiterliest, zählte ein Befehl nicht mit, solange
+  ein Aufruf auf das Ende seiner Leser wartete; ließen sich die Leser nicht anhalten, konnte der Dienst
+  danach mehr Leitungen lesen, als die Grenze erlaubt. Jetzt wird der Reihe nach verdrängt (Vertrag 0006,
+  N37 h; Plan 0006, Punkt 48).
 - War in der Ablage die Tabelle der gespeicherten Schlüssel beschädigt, bekam ein Schlüssel in falscher
   Form bei `source.key.set` einen inneren Fehler (`-32603`) statt der Auskunft, was an ihm falsch ist
   (`-32011` mit `field: "key"`). Jetzt prüft der Dienst die Anfrage, bevor er die Ablage liest (Vertrag

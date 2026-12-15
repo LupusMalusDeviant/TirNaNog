@@ -20,6 +20,9 @@ internal sealed partial class OutputDrain(int limit)
     private const int ClosingMilliseconds = 2000;
 
     private readonly Lock _gate = new();
+
+    /// <summary>Wer sie hält, verdrängt gerade; immer nur ein Aufruf zugleich (Vertrag 0006, N37 h).</summary>
+    private readonly Lock _turn = new();
     private readonly LinkedList<Leftover> _leftovers = [];
 
     /// <summary>Verdrängte Befehle, deren Leser in der Frist nicht endeten: sie lesen noch und belegen ihren Platz.</summary>
@@ -66,12 +69,35 @@ internal sealed partial class OutputDrain(int limit)
         // Eine Frist für alles, was dieser Aufruf verdrängt. Wer in ihr nicht endet, bleibt gezählt, und dann
         // weicht der nächstälteste – zuletzt der neue Befehl selbst, bevor jemand seine Leitungen liest.
         var until = Environment.TickCount64 + ClosingMilliseconds;
-        while (Oldest() is { } oldest)
+
+        // Verdrängt wird der Reihe nach: wer gerade verdrängt wird, steht in keiner der beiden Listen, und
+        // ein zweiter Aufruf zählte ihn sonst nicht mit (N37 h). Das Warten auf die Reihe gehört zur Frist.
+        if (_turn.TryEnter(TimeSpan.FromMilliseconds(ClosingMilliseconds)))
         {
-            if (!oldest.Close(until))
+            try
             {
-                Keep(oldest);
+                while (Oldest() is { } oldest)
+                {
+                    if (!oldest.Close(until))
+                    {
+                        Keep(oldest);
+                    }
+                }
             }
+            finally
+            {
+                _turn.Exit();
+            }
+        }
+        else
+        {
+            // Die Frist ist um, und andere verdrängen noch: dann weicht dieser Befehl selbst.
+            lock (_gate)
+            {
+                _leftovers.Remove(leftover);
+            }
+
+            leftover.Close(until);
         }
 
         leftover.Start();
