@@ -15,7 +15,9 @@ Dienst den Stand neu · Nachtrag N37 vom 2026-12-14 (unten, **zur Abnahme**; der
 „weiterlesen, begrenzt" gewählt): was ein zurückgelassenes Kind in die Ausgabe eines Befehls schreibt, liest
 der Dienst abseits weiter – mit N37 g vom 2026-12-15 (Plan 0006, Schritt 40, **zur Abnahme**): das Verdrängen
 hat eine Frist für beide Leser, und wer in ihr nicht endet, behält seinen Platz – und mit N37 h vom selben
-Tag (Punkt 48, **zur Abnahme**): verdrängt wird der Reihe nach
+Tag (Punkt 48, **zur Abnahme**): verdrängt wird der Reihe nach · Nachtrag N38 vom 2026-12-15 (unten,
+**abgenommen** am selben Tag und gebaut): der Rechnerzugang gibt den Exitcode auch dann, wenn die Ausgabe
+eines Befehls nicht zu Ende war, und mit 0 gilt ein `mcp`-Befehl als gelungen
 
 Deckt Stufe E des Plans 0002 (Schritte 24 bis 27). Grundlage: ADR 0005 (ein MCP-Eintrag für Bifröst, Skills
 als abgeglichene Dateien, führend ist `~/.claude/skills`) und Vertrag 0001, Grenze 3 (dauerhafte Änderungen
@@ -759,7 +761,7 @@ des Abgleichs.
 |---|---|---|
 | N35 a | Vertrag 0003, `IHost`; N34 h | **Ist die Ausgabe eines Befehls nach dem Ende seines Prozesses nicht noch einmal innerhalb der Frist zu Ende, gibt es kein Ergebnis** (`Run` und `Query` liefern nichts, wie bei einem Befehl, der in der Frist nicht endet). Ein Befehl kostet damit höchstens die doppelte Frist. Eine Ausgabe, die nicht zu Ende gelesen ist, gibt der Dienst nicht heraus – auch nicht den Teil, der schon da ist. |
 | N35 b | Regel 19 | **Den Kindprozess beendet der Dienst nicht.** Was eine CLI im Hintergrund startet, gehört ihr. Beendet wird wie bisher nur ein Befehl, dessen eigener Prozess die Frist überschreitet, samt seinen Kindern. |
-| N35 c | N34 a | **Für einen Befehl, der eine CLI ändert, heißt das:** er gilt als nicht beantwortet (`-32015`, „ließ sich nicht starten oder hat nach 15 Sekunden nicht geantwortet"), auch wenn sein Prozess mit 0 endete. |
+| N35 c | N34 a | **Für einen Befehl, der eine CLI ändert, heißt das:** er gilt als nicht beantwortet (`-32015`, „ließ sich nicht starten oder hat nach 15 Sekunden nicht geantwortet"), auch wenn sein Prozess mit 0 endete. **Ersetzt durch N38 c** (2026-12-15): `Run` gibt in diesem Fall den Exitcode, und mit 0 ist der Befehl gelungen. |
 
 Was bleibt:
 
@@ -813,7 +815,8 @@ Was bleibt:
 - **Der Exitcode geht weiter verloren.** Ein `mcp add`, das seinen Eintrag schrieb, mit 0 endete und ein
   Kind zurückließ, meldet der Hub als Fehler – jetzt mit „steht danach da". Den Exitcode eines Befehls
   herauszugeben, dessen Ausgabe nicht zu Ende war, wäre eine Änderung an `IHost` (Vertrag 0003) und ist
-  nicht entschieden.
+  nicht entschieden. **Entschieden am 2026-12-15 und geändert mit N38:** der Exitcode kommt mit, und dieser
+  Fall ist kein Fehler mehr.
 - **Der Aufruf dauert länger.** Ein Befehl ohne Ergebnis kostet bis zur doppelten Frist (N35 a), der
   Lesebefehl danach noch einmal: im ungünstigsten Fall etwa eine Minute statt einer halben, in der der
   Abgleich dieser und der anderen CLIs wartet.
@@ -943,3 +946,66 @@ Nachweis:
   direkt. Als Native-AOT-Datei lief das Messprogramm mit dem Code des Dienstes, nicht `tirnanog.exe`
   selbst. Dass die Fäden des Dienstes frei bleiben und dass eine zu Ende gelesene Ausgabe sofort schließt,
   zeigt nur die Messung, kein Test.
+
+## Nachtrag vom 2026-12-15 – der Exitcode eines Befehls, dessen Ausgabe nicht zu Ende war (N38, abgenommen am 2026-12-15)
+
+Anlass ist Plan 0006, Punkt 52. N35 und N36 ließen einen Fall falsch stehen: ein `mcp add` schreibt seinen
+Eintrag, endet mit 0 und lässt ein Kind zurück, das die Ausgabe offen hält. Der Rechnerzugang gab dann
+nichts zurück, auch den Exitcode nicht, und der Hub meldete einen Fehler mit „steht danach da". Der Nutzer
+hat am 2026-12-15 entschieden: der Rechnerzugang gibt den Exitcode mit, und mit 0 gilt der Befehl als
+gelungen. Den Nachtrag hat er am selben Tag abgenommen, bevor gebaut wurde.
+
+Ein Befehl ohne Terminal endet danach auf eine von vier Arten:
+
+| Was geschah | `IHost.Run` | `IHost.Query` |
+|---|---|---|
+| Der Befehl startete nicht | nichts | nichts |
+| Sein Prozess endete nicht in der Frist; der Dienst hat ihn beendet | nichts | nichts |
+| Sein Prozess endete, die Ausgabe war danach nicht noch einmal in der Frist zu Ende | **der Exitcode, keine Ausgabe** (bisher: nichts) | nichts |
+| Prozess und Ausgabe zu Ende | Exitcode und Ausgabe | die Ausgabe |
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N38 a | N34 h, N35 a; Vertrag 0003, `IHost` | **`IHost.Run` gibt den Exitcode auch dann, wenn die Ausgabe nicht zu Ende war.** `CommandResult.Output` ist dann leer im Sinne von „nicht da" (`null`), nicht eine leere Zeichenfolge: eine Ausgabe, die nicht zu Ende gelesen ist, gibt der Dienst weiter nicht heraus, auch nicht den Teil, der schon da ist. Nichts gibt `Run` nur noch, wenn der Befehl nicht startete oder der Dienst ihn nach der Frist beendet hat – der Exitcode eines beendeten Prozesses sagt nichts über den Befehl. |
+| N38 b | N35 a | **`IHost.Query` ändert sich nicht:** ohne vollständige Ausgabe gibt es nichts. Ein Lesebefehl, dessen Kind die Ausgabe offen hält, lässt den Stand `unknown` wie bisher. |
+| N38 c | N34 a, N35 c | **Ein Befehl, der eine CLI ändert, ist mit dem Exitcode 0 gelungen, auch wenn seine Ausgabe nicht zu Ende war.** Das ersetzt N35 c. Danach gilt, was nach jedem gelungenen Befehl gilt: der Dienst liest den Stand, und `mcp.apply` meldet nur Erfolg, wenn der Eintrag dasteht (N21, N34 e), `mcp.remove` nur, wenn der Stand lesbar ist und der Eintrag fehlt (N34 d). |
+| N38 d | N34 a, N36 b | **Mit einem anderen Exitcode ist er gescheitert wie in N34 a:** „Der Befehl von <CLI> ist gescheitert (Exitcode n); seine Ausgabe zeigt der Hub nicht." und dahinter der Stand danach. Das ersetzt N36 b für den Fall, dass ein Exitcode da ist. |
+| N38 e | N36 | **N36 gilt weiter für die zwei Fälle ohne Exitcode** (nicht gestartet; nach der Frist beendet), mit demselben Wortlaut. Auch N34 c bleibt: gibt das Entfernen vor dem Ersetzen den Exitcode 0, läuft das Eintragen; sonst nicht. |
+| N38 f | N34 f, N36 f | **Im Protokoll** steht nach einem Befehl mit Exitcode 0, dessen Ausgabe nicht zu Ende war, eine Zeile `mcp.run: <cli> exit 0, Ausgabe nicht zu Ende` – sonst hinterließe ein zurückgelassenes Kind keine Spur. Die Zeilen aus N34 f und N36 f bleiben. |
+
+Was bleibt:
+
+- **Der Aufruf wartet weiter bis zur doppelten Frist.** Der Exitcode kommt erst zurück, wenn die zweite Frist
+  für die Ausgabe um ist (N35 a), bei einem `mcp`-Befehl also nach bis zu 15 Sekunden mehr, unter der Sperre
+  des Abgleichs. Gewartet wird auf eine Ausgabe, die der Abgleich bei einem ändernden Befehl ohnehin
+  verwirft; diese Wartezeit zu streichen, wäre eine eigene Änderung und ist nicht entschieden.
+- **Der Exitcode 0 ist das Wort der CLI** (wie in N34). Schreibt erst das zurückgelassene Kind den Eintrag,
+  liest der Dienst zu früh: `mcp.apply` meldet dann „lief, aber der Eintrag steht danach nicht da", und der
+  Eintrag erscheint beim nächsten Lesen.
+- **Was das Kind noch schreibt, liest der Dienst abseits weiter und verwirft es** (N37); daran ändert sich
+  nichts.
+- Welche der vier CLIs bei einem `mcp`-Befehl ein Kind zurücklässt, ist weiter nicht bekannt (N35).
+
+Nachweis:
+
+- `HostCommandTests` und `HostLeftoverTests` an wirklichen Skripten, unter Windows und Linux: hält das Kind
+  die Ausgabe offen (beide Leitungen, nur die Standardausgabe, nur die Fehlerausgabe), nennt `Run` den
+  Exitcode – 0 und 3 – und keine Ausgabe, auch nicht die Zeile, die schon geschrieben war; `Query` gibt
+  nichts; beide Aufrufe zusammen bleiben unter zwölf Sekunden. Ein Befehl über der Frist und ein Programm,
+  das es nicht gibt, geben weiter nichts. Am Stand davor waren neun dieser Tests rot.
+- `McpSyncTests` über den Dienst mit einem nachgestellten Rechner, sieben neue Tests: `mcp add` und
+  `mcp remove` mit Exitcode 0 ohne Ausgabe gelingen; schrieb der Befehl nichts, kommt „lief, aber der
+  Eintrag steht danach nicht da" und nicht „nicht geantwortet"; mit Exitcode 1 ohne Ausgabe kommt
+  „gescheitert (Exitcode 1)" mit dem Stand danach; nach dem Entfernen vor dem Ersetzen in Claude Code läuft
+  das Eintragen; OpenCode gilt als ausgeführt, ohne Lesebefehl; die Zeile im Protokoll steht nach einem
+  Befehl mit offener Ausgabe und nach keinem anderen. Am Stand davor rot war davon nur der Test mit der
+  Zeile im Protokoll: dass Exitcode 0 genügt, stand in `McpSync` schon, es kam nur nie ein Exitcode an.
+- Gegenprobe unter Windows, elf Veränderungen, jede macht 1 bis 9 der 138 Tests rot: wie vorher nichts
+  zurückgeben; eine leere Ausgabe statt keiner; den schon gelesenen Teil herausgeben; den Exitcode immer
+  0 nennen; auch nach einem beendeten Befehl einen Exitcode geben; `Query` ohne Ausgabe leer antworten
+  lassen; Exitcode 0 ohne Ausgabe nicht als gelungen werten; keine Zeile im Protokoll; die Zeile nach
+  jedem gelungenen Befehl; ein anderer Exitcode ohne Ausgabe als „nicht geantwortet" in der Meldung und
+  als „ohne Ergebnis" im Protokoll.
+- **Nicht geprüft:** an den echten CLIs und an der Native-AOT-Datei. Die Tests am Rechnerzugang rufen ihn
+  direkt, die Tests am Abgleich gehen über den Dienst mit einem nachgestellten Rechner; ein `mcp`-Befehl
+  einer echten CLI, der ein Kind zurücklässt, ist nicht nachgestellt.

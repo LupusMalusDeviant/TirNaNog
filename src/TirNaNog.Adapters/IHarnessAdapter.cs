@@ -320,8 +320,9 @@ public interface IHost
     /// <summary>
     /// Wie <see cref="Query"/>, mit dem Exitcode: für Befehle, bei denen die Ausgabe allein nicht sagt, ob sie
     /// gelungen sind – die <c>mcp</c>-Befehle, die eine CLI ändern (Vertrag 0006, N34). null, wenn der Befehl
-    /// nicht startete, in der Frist nicht endete oder seine Ausgabe danach nicht noch einmal innerhalb der
-    /// Frist zu Ende war, etwa weil ein Kindprozess sie offen hält (N35).
+    /// nicht startete oder in der Frist nicht endete. War nur seine Ausgabe danach nicht noch einmal
+    /// innerhalb der Frist zu Ende, etwa weil ein Kindprozess sie offen hält (N35), kommt der Exitcode ohne
+    /// Ausgabe (N38).
     /// </summary>
     CommandResult? Run(string path, IReadOnlyList<string> arguments, TimeSpan timeout);
 
@@ -329,6 +330,9 @@ public interface IHost
 }
 
 /// <summary>Was ein Befehl ohne Terminal hinterlassen hat.</summary>
-/// <param name="Output">Die Standardausgabe; ist sie leer, die Fehlerausgabe.</param>
+/// <param name="Output">
+/// Die Standardausgabe; ist sie leer, die Fehlerausgabe. null, wenn die Ausgabe nicht zu Ende gelesen ist:
+/// dann gibt es auch den Teil nicht, der schon da war (Vertrag 0006, N35 und N38).
+/// </param>
 /// <param name="ExitCode">0, wenn der Befehl sich als gelungen meldet.</param>
-public sealed record CommandResult(string Output, int ExitCode);
+public sealed record CommandResult(string? Output, int ExitCode);

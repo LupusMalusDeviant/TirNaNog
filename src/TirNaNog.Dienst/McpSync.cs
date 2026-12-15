@@ -330,10 +330,10 @@ public sealed class McpSync
 
     /// <summary>
     /// Ein Befehl, der die CLI ändert: nur nach Freigabe, ohne Terminal, mit Frist. Gelungen ist er nur mit dem
-    /// Exitcode 0 (N34); seine Ausgabe wird verworfen, auch wenn er scheitert. Nach einem Exitcode ungleich 0
-    /// und nach einem Befehl ohne Ergebnis (N36) liest der Dienst den Stand neu, damit Meldung und Bericht
-    /// sagen, was der Befehl hinterlassen hat: auch ein Befehl, der die Frist überschritt oder dessen Kind die
-    /// Ausgabe offen hielt, kann seinen Eintrag geschrieben haben.
+    /// Exitcode 0 (N34), auch wenn ein Kind seine Ausgabe offen hielt (N38); seine Ausgabe wird verworfen,
+    /// auch wenn er scheitert. Nach einem Exitcode ungleich 0 und nach einem Befehl ohne Ergebnis (N36) liest
+    /// der Dienst den Stand neu, damit Meldung und Bericht sagen, was der Befehl hinterlassen hat: auch ein
+    /// Befehl, der die Frist überschritt, kann seinen Eintrag geschrieben haben.
     /// </summary>
     private void Run((IHarnessAdapter Adapter, HarnessInfo Info) harness, IReadOnlyList<string> arguments, McpTarget target)
     {
@@ -348,6 +348,13 @@ public sealed class McpSync
         var result = _host.Run(path, arguments, Limit);
         if (result is { ExitCode: 0 })
         {
+            // Ein Kind hielt die Ausgabe offen: gelungen ist der Befehl trotzdem, und die Zeile ist die
+            // einzige Spur davon (N38).
+            if (result.Output is null)
+            {
+                _log.Write($"mcp.run: {harness.Adapter.Id} exit 0, Ausgabe nicht zu Ende");
+            }
+
             return;
         }
 

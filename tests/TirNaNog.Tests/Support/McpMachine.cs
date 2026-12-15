@@ -32,9 +32,15 @@ internal sealed class McpMachine
 
     /// <summary>
     /// CLIs, deren ändernde Befehle ändern, von denen der Dienst aber kein Ergebnis bekommt: die Frist lief
-    /// ab, nachdem der Eintrag geschrieben war, oder ein Kind hielt die Ausgabe offen.
+    /// ab, nachdem der Eintrag geschrieben war.
     /// </summary>
     public HashSet<string> Mute { get; } = [];
+
+    /// <summary>
+    /// CLIs, deren ändernde Befehle enden und ein Kind zurücklassen, das die Ausgabe offen hält: der Dienst
+    /// bekommt den Exitcode, aber keine Ausgabe. Ob sie ändern und womit sie enden, sagen die anderen Mengen.
+    /// </summary>
+    public HashSet<string> Lingering { get; } = [];
 
     /// <summary>CLIs, deren ändernde Befehle antworten, aber nichts ändern.</summary>
     public HashSet<string> Deaf { get; } = [];
@@ -100,6 +106,11 @@ internal sealed class McpMachine
         var failed = changes && (refused || Failing.Contains(program) || Sloppy.Contains(program));
         var missing = !changes && program == "claude" && !entries.ContainsKey(words[2]);
         Host.ExitCodes[$"{path} {arguments}"] = failed || missing ? 1 : 0;
+        if (changes && Lingering.Contains(program))
+        {
+            Host.Unfinished.Add($"{path} {arguments}");
+        }
+
         Host.Answers[$"{path} {arguments}"] = changes
             ? Dead.Contains(program) || Mute.Contains(program) ? null : failed ? Refusal : "ok"
             : Garbled.Contains(program) ? "Segmentation fault" : Read(program, entries, words);

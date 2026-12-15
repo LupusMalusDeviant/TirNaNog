@@ -36,7 +36,7 @@ public sealed class HostLeftoverTests : IDisposable
             0);
         var host = new SystemHost();
 
-        host.Run(script, [], Limits.Silence).ShouldBeNull();
+        host.Run(script, [], Limits.Silence).ShouldNotBeNull().Output.ShouldBeNull();
 
         // Unter Windows erbt das Kind beide Leitungen, auch wenn es eine davon umlenkt.
         host.OpenReads.ShouldBe(0);
@@ -70,7 +70,7 @@ public sealed class HostLeftoverTests : IDisposable
             0);
         var host = new SystemHost();
 
-        host.Run(script, [], Limits.Silence).ShouldBeNull();
+        host.Run(script, [], Limits.Silence).ShouldNotBeNull().Output.ShouldBeNull();
 
         // Auf einem ausgelasteten Rechner braucht das Kind für seine dreitausend Zeilen über eine halbe Minute.
         Wait.Eventually(() => File.Exists(marker), TimeSpan.FromSeconds(120)).ShouldBeTrue();
@@ -86,9 +86,9 @@ public sealed class HostLeftoverTests : IDisposable
         var second = Script("dann", ["echo lief", "start \"\" /b ping -n 6 127.0.0.1"], ["echo lief", "sleep 5 &"], 0);
         var host = new SystemHost(leftoverLimit: 1);
 
-        host.Run(first, [], Limits.Silence).ShouldBeNull();
+        host.Run(first, [], Limits.Silence).ShouldNotBeNull().Output.ShouldBeNull();
         host.LeftoverReads.ShouldBe(2);
-        host.Run(second, [], Limits.Silence).ShouldBeNull();
+        host.Run(second, [], Limits.Silence).ShouldNotBeNull().Output.ShouldBeNull();
 
         // Gelesen werden nur noch die beiden Leitungen eines Befehls – und zwar die des zweiten: mit dessen
         // Kind endet das Lesen, lange bevor das Kind des ersten endet.
@@ -103,7 +103,7 @@ public sealed class HostLeftoverTests : IDisposable
         var script = Script("keins", ["echo lief", "start \"\" /b ping -n 9 127.0.0.1"], ["echo lief", "sleep 8 &"], 0);
         var host = new SystemHost(leftoverLimit: 0);
 
-        host.Run(script, [], Limits.Silence).ShouldBeNull();
+        host.Run(script, [], Limits.Silence).ShouldNotBeNull().Output.ShouldBeNull();
 
         Wait.Eventually(() => host.LeftoverReads == 0, TimeSpan.FromSeconds(3)).ShouldBeTrue();
         host.OpenReads.ShouldBe(0);
@@ -127,7 +127,7 @@ public sealed class HostLeftoverTests : IDisposable
         var script = Script("zweimal", ["echo lief", "echo auch 1>&2"], ["echo lief", "echo auch 1>&2"], 0);
         var host = new SystemHost();
 
-        host.Run(script, [], Limits.Answer).ShouldNotBeNull().Output.Trim().ShouldBe("lief");
+        host.Run(script, [], Limits.Answer).ShouldNotBeNull().Output.ShouldNotBeNull().Trim().ShouldBe("lief");
         host.Query(script, [], Limits.Answer).ShouldNotBeNull();
 
         host.OpenReads.ShouldBe(0);

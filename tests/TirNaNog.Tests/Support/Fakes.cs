@@ -220,8 +220,16 @@ public sealed class FakeHost : IHost
         // Erst die Antwort auf genau diesen Aufruf, sonst die auf --version.
         var call = $"{path} {string.Join(' ', arguments)}";
         var output = Answers.TryGetValue(call, out var answer) ? answer : Versions.GetValueOrDefault(path);
-        return output is null ? null : new CommandResult(output, ExitCodes.GetValueOrDefault(call));
+        return output is null
+            ? null
+            : new CommandResult(Unfinished.Contains(call) ? null : output, ExitCodes.GetValueOrDefault(call));
     }
+
+    /// <summary>
+    /// Befehle, die enden, deren Ausgabe aber nicht zu Ende ist (ein Kind hält sie offen): es gibt den
+    /// Exitcode ohne Ausgabe.
+    /// </summary>
+    public HashSet<string> Unfinished { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Womit ein Befehl endet, nach Pfad und Argumenten; ohne Angabe mit 0.</summary>
     public Dictionary<string, int> ExitCodes { get; } = new(StringComparer.OrdinalIgnoreCase);

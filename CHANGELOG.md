@@ -286,6 +286,11 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   und 49).
 - Die Beispiele in den Verträgen 0002 und 0004, im Runbook zum Bauen und in einem Test nennen erfundene
   Pfade statt des Ordners, in dem das Projekt beim Nutzer liegt (Plan 0006, Punkte 12 und 50).
+- Ein `mcp`-Befehl, der mit 0 endet und ein Kind zurücklässt, das seine Ausgabe offen hält, gilt als
+  gelungen statt als „nicht geantwortet": der Rechnerzugang gibt in diesem Fall den Exitcode ohne Ausgabe
+  (`CommandResult.Output` ist dann `null`), und mit einem anderen Exitcode heißt die Meldung „gescheitert
+  (Exitcode n)". Im Protokoll steht `mcp.run: <cli> exit 0, Ausgabe nicht zu Ende`. Ein Auskunfts- oder
+  Lesebefehl gibt ohne vollständige Ausgabe weiter nichts (Vertrag 0006, N38; Plan 0006, Punkt 52).
 - Die Aufzeichnung der Signale (`TIRNANOG_RECORD_SIGNALS=1`) hält von der Nutzlast nur noch die Werte, die
   der Hub auswertet; von jedem anderen Feld stehen Name und Art, etwa `"prompt":"(text)"`. Bisher stand die
   ganze Nutzlast in `signale.jsonl`, auch Eingaben und Ausgaben der Werkzeuge. Jeder Adapter nennt dafür

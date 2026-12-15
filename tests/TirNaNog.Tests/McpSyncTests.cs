@@ -942,6 +942,116 @@ public sealed class McpSyncTests
         machine.Ran("opencode").ShouldBe([$"mcp add --global mcpmcp --url {Url}"]);
     }
 
+    // ---- Der Exitcode eines Befehls, dessen Ausgabe nicht zu Ende war (Plan 0006, Punkt 52; N38) -----
+
+    [Fact]
+    public async Task An_add_command_that_ends_with_0_while_a_child_keeps_its_output_open_has_succeeded()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Lingering.Add("codex");
+
+        var report = await ApplyAsync(client, "codex", replace: false);
+
+        Entry(report, "codex").State.ShouldBe(McpState.Present);
+        machine.Ran("codex").ShouldBe(["mcp list --json", $"mcp add mcpmcp --url {Url}", "mcp list --json"]);
+
+        // Dass ein Kind zurückblieb, steht im Protokoll; ein Fehler ist es nicht.
+        var log = await File.ReadAllTextAsync(Path.Combine(hub.DataDir, "logs", "dienst.log"), Cancel);
+        log.ShouldContain("mcp.run: codex exit 0, Ausgabe nicht zu Ende");
+        log.ShouldContain("mcp.apply: codex present");
+    }
+
+    [Fact]
+    public async Task A_command_whose_output_ended_leaves_no_line_about_an_open_output()
+    {
+        var (_, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+
+        await ApplyAsync(client, "codex", replace: false);
+
+        var log = await File.ReadAllTextAsync(Path.Combine(hub.DataDir, "logs", "dienst.log"), Cancel);
+        log.ShouldContain("mcp.apply: codex present");
+        log.ShouldNotContain("mcp.run:");
+    }
+
+    [Fact]
+    public async Task A_remove_command_that_ends_with_0_while_a_child_keeps_its_output_open_has_succeeded()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["codex"]["mcpmcp"] = Url;
+        machine.Lingering.Add("codex");
+
+        var report = await RemoveAsync(client, "codex");
+
+        Entry(report, "codex").State.ShouldBe(McpState.Absent);
+    }
+
+    [Fact]
+    public async Task An_add_command_that_ends_with_0_without_output_and_wrote_nothing_fails_like_any_command_that_ran()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Lingering.Add("codex");
+        machine.Deaf.Add("codex");
+
+        var error = await FailsAsync(() => ApplyAsync(client, "codex", replace: false));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("lief, aber der Eintrag steht danach nicht da");
+        error.Message.ShouldNotContain("nicht geantwortet");
+    }
+
+    [Fact]
+    public async Task A_command_that_ends_with_another_exit_code_without_output_has_failed_with_that_code()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Lingering.Add("codex");
+        machine.Failing.Add("codex");
+
+        var error = await FailsAsync(() => ApplyAsync(client, "codex", replace: false));
+
+        error.Code.ShouldBe(ErrorCodes.SyncFailed);
+        error.Message.ShouldContain("gescheitert (Exitcode 1)");
+        error.Message.ShouldContain("steht danach nicht da");
+        error.Message.ShouldNotContain("nicht geantwortet");
+        var log = await File.ReadAllTextAsync(Path.Combine(hub.DataDir, "logs", "dienst.log"), Cancel);
+        log.ShouldContain("mcp.run: codex exit 1, danach absent");
+        log.ShouldNotContain("Ausgabe nicht zu Ende");
+    }
+
+    [Fact]
+    public async Task When_removing_before_a_replacement_ends_with_0_without_output_the_add_command_runs()
+    {
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Entries["claude"]["mcpmcp"] = Elsewhere;
+        machine.Lingering.Add("claude");
+
+        var report = await ApplyAsync(client, "claude", replace: true);
+
+        Entry(report, "claude").State.ShouldBe(McpState.Present);
+        machine.Changes().Count.ShouldBe(2);
+        machine.Changes()[0].ShouldBe("mcp remove mcpmcp --scope user");
+        machine.Changes()[1].ShouldStartWith("mcp add ");
+    }
+
+    [Fact]
+    public async Task Where_the_hub_never_reads_a_command_that_ends_with_0_without_output_has_run()
+    {
+        // OpenCode: der Exitcode ist dort das einzige Zeichen, und er ist da.
+        var (machine, hub, client) = await OpenAsync(Plain);
+        await using var _hub = hub;
+        machine.Lingering.Add("opencode");
+
+        var report = await ApplyAsync(client, "opencode", replace: true);
+
+        Entry(report, "opencode").State.ShouldBe(McpState.Unknown);
+        machine.Ran("opencode").ShouldBe([$"mcp add --global mcpmcp --url {Url}"]);
+    }
+
     // ---- Die Freigabe gilt dem Gezeigten (Befund 10 des Reviews) ------------------------------------
 
     [Fact]

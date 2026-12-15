@@ -1023,9 +1023,31 @@ Abgefragt und beantwortet; was daraus zu bauen ist, steht als neuer Punkt darunt
 51. [Claude-prüfbar] **Das Feld „ohne Antwort" am Projekt** (aus Punkt 29). Erst der Nachtrag zu Vertrag
     0004 und zum Protokoll zur Abnahme, dann der Bau. Wie die Oberfläche den Hinweis zeigt, wird vorher an
     zwei Varianten gewählt.
-52. [Claude-prüfbar] **Der Exitcode eines Befehls, dessen Ausgabe nicht zu Ende war** (aus N36). Erst der
+52. [erledigt] [Claude-prüfbar] **Der Exitcode eines Befehls, dessen Ausgabe nicht zu Ende war** (aus N36). Erst der
     Nachtrag zu Vertrag 0006 zur Abnahme – er ersetzt N36 b für den Fall, dass ein Exitcode da ist –, dann
     der Bau.
+    *Ergebnis:* Vertrag 0006, N38, vom Nutzer am 2026-12-15 abgenommen und danach gebaut. `IHost.Run` gibt
+    den Exitcode ohne Ausgabe, wenn der Prozess endete und nur die Ausgabe offen blieb
+    (`CommandResult.Output` ist dann `null`); nichts gibt es nur noch, wenn der Befehl nicht startete oder
+    nach der Frist beendet wurde. Ein `mcp`-Befehl mit 0 gilt damit als gelungen, mit einem anderen
+    Exitcode als „gescheitert (Exitcode n)"; `IHost.Query` gibt ohne vollständige Ausgabe weiter nichts.
+    Dazugekommen ist eine Zeile im Protokoll (`mcp.run: <cli> exit 0, Ausgabe nicht zu Ende`).
+    *Nachweis:* `HostCommandTests`, `HostLeftoverTests`, `McpSyncTests` und `McpCommandTests`, 138 Tests,
+    0 rot, drei Läufe; am Stand davor 10 der neuen und umgestellten Tests rot. Gegenprobe mit elf
+    Veränderungen, jede macht 1 bis 9 Tests rot. **Nicht geprüft:** an den echten CLIs und an der
+    Native-AOT-Datei. **Was bleibt:** der Aufruf wartet weiter bis zur doppelten Frist, bevor der Exitcode
+    zurückkommt – auf eine Ausgabe, die der Abgleich bei einem ändernden Befehl verwirft; das zu streichen,
+    ist nicht entschieden.
+53. [Claude-prüfbar] **Ein Test zur verschwindenden Pipe hängt an 750 ms** (gesehen beim Prüfen von
+    Punkt 52). `PipeTakenTests.A_taken_pipe_that_disappears_while_the_client_waits_counts_as_missing` war
+    am 2026-12-15 unter Windows in drei vollen Prüfläufen hintereinander rot („Die Pipe ist belegt, aber
+    dort antwortet kein Dienst" statt der abgelaufenen Frist), danach in zwei Läufen grün; allein lief die
+    Klasse fünfmal grün, und der Stand vor Punkt 52 lief unter denselben Bedingungen ebenfalls grün. Der
+    Test lässt die Pipe nach 450 ms verschwinden, und der Client fragt 1200 ms nach seinem Start, ob es
+    sie noch gibt: kommt das Aufräumen auf einem ausgelasteten Rechner mehr als 750 ms zu spät, sieht der
+    Client die Pipe noch. Am Code liegt es nicht, an der Vorrichtung: der Test soll das aushalten, etwa
+    mit einer längeren Frist für den Client. Was den Rechner in den drei Läufen bremste, ist nicht
+    festgestellt.
 
 ## Risiken
 

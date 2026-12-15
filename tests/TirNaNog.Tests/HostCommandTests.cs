@@ -27,7 +27,7 @@ public sealed class HostCommandTests : IDisposable
         var result = new SystemHost().Run(script, ["mcp", "add"], Limits.Answer).ShouldNotBeNull();
 
         result.ExitCode.ShouldBe(code);
-        result.Output.Trim().ShouldBe("lief");
+        result.Output.ShouldNotBeNull().Trim().ShouldBe("lief");
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class HostCommandTests : IDisposable
         var result = new SystemHost().Run(script, [], Limits.Answer).ShouldNotBeNull();
 
         result.ExitCode.ShouldBe(1);
-        result.Output.Trim().ShouldBe("fehlt");
+        result.Output.ShouldNotBeNull().Trim().ShouldBe("fehlt");
     }
 
     [Fact]
@@ -69,20 +69,22 @@ public sealed class HostCommandTests : IDisposable
 
     /// <summary>
     /// Der Befehl selbst endet sofort; sein Kind erbt die Ausgabe und hält sie etwa acht Sekunden offen – wie
-    /// ein Hintergrunddienst, den eine CLI startet. Das Kind endet von selbst.
+    /// ein Hintergrunddienst, den eine CLI startet. Das Kind endet von selbst. Womit der Befehl geendet hat,
+    /// sagt der Rechnerzugang trotzdem (N38); von der Ausgabe gibt er nichts heraus, auch nicht die Zeile,
+    /// die schon da war.
     /// </summary>
     [Theory]
-    [InlineData("beide", "echo lief", "", "")]
-    [InlineData("ausgabe", "echo lief", " 2>nul", " 2>/dev/null")]
-    [InlineData("fehler", "rem still", " >nul", " >/dev/null")]
-    public void A_command_whose_child_keeps_the_output_open_gives_no_result_and_is_not_waited_for(
-        string name, string first, string windows, string unix)
+    [InlineData("beide", "echo lief", "", "", 0)]
+    [InlineData("ausgabe", "echo lief", " 2>nul", " 2>/dev/null", 3)]
+    [InlineData("fehler", "rem still", " >nul", " >/dev/null", 0)]
+    public void A_command_whose_child_keeps_the_output_open_tells_its_exit_code_without_output_and_is_not_waited_for(
+        string name, string first, string windows, string unix, int code)
     {
         var script = Script(
             name,
             [first, "start \"\" /b ping -n 9 127.0.0.1" + windows],
             [first.StartsWith("rem", StringComparison.Ordinal) ? ":" : first, "sleep 8" + unix + " &"],
-            0);
+            code);
         var host = new SystemHost();
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -90,7 +92,9 @@ public sealed class HostCommandTests : IDisposable
         var answer = host.Query(script, [], Limits.Silence);
         watch.Stop();
 
-        result.ShouldBeNull();
+        var ended = result.ShouldNotBeNull();
+        ended.ExitCode.ShouldBe(code);
+        ended.Output.ShouldBeNull();
         answer.ShouldBeNull();
 
         // Zwei Aufrufe, jeder wartet seine Frist ab; wartete er auf sein Kind, wären es je acht Sekunden.
@@ -106,7 +110,7 @@ public sealed class HostCommandTests : IDisposable
         var result = new SystemHost().Run(script, [], Limits.Answer).ShouldNotBeNull();
 
         result.ExitCode.ShouldBe(3);
-        result.Output.Trim().ShouldBe("lief");
+        result.Output.ShouldNotBeNull().Trim().ShouldBe("lief");
     }
 
     private string Script(string name, string[] windows, string[] unix, int code) =>
