@@ -510,7 +510,8 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     eigenen. Für beides steht nur die Messung.
     **Nicht geprüft:** an den echten CLIs und über den Dienst; als Native-AOT-Datei lief das Messprogramm
     mit dem Code des Dienstes, nicht `tirnanog.exe` selbst. **Was bleibt:** solange solche Kinder leben,
-    kosten sie zwei Fäden (Windows) oder zwei Deskriptoren (Linux) je Befehl, höchstens 32; unter Windows
+    kosten sie zwei Fäden (Windows) oder zwei Deskriptoren (Linux) je Befehl, höchstens 32 (mit der einen
+    Ausnahme aus Punkt 47); unter Windows
     hält die Laufzeit je beendetem Lesefaden einige Handles bis zum nächsten Aufräumen des Speichers
     (120 Befehle mit Kind: 254 → 1016, danach 256); über der Grenze verliert das älteste Kind seinen
     Leser. `Git` liest noch nach dem alten Muster (Punkt 27).

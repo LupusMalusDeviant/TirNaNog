@@ -866,7 +866,8 @@ begrenzt" gewählt.
 Was bleibt:
 
 - **Solange solche Kinder leben, kosten sie** – unter Windows zwei Fäden je Befehl, unter Linux zwei
-  Deskriptoren, durch die Grenze höchstens 32. Unter Windows erbt ein Kind immer beide Leitungen (N35).
+  Deskriptoren, durch die Grenze höchstens 32 (mit der einen Ausnahme unten zu N37 g: Plan 0006,
+  Punkt 47). Unter Windows erbt ein Kind immer beide Leitungen (N35).
 - **Unter Windows hält die Laufzeit zu jedem beendeten Lesefaden noch einige Handles bis zum nächsten
   Aufräumen des Speichers.** Gemessen: 120 Befehle mit Kind hintereinander, 254 → 1016 Handles, nach dem
   Aufräumen 256. Das wächst nicht über das Aufräumen hinaus, bis dahin aber mit jedem solchen Befehl um
