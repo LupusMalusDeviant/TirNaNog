@@ -284,6 +284,8 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   Signatur einen Zeitstempel trägt. `scripts\sign.ps1` nimmt das Zertifikat nur aus dem Benutzer-Speicher.
   Linux-Archive trägt ein Release nicht, solange der Dienst dort nicht läuft (Plan 0006, Punkte 10, 11
   und 49).
+- Die Beispiele in den Verträgen 0002 und 0004, im Runbook zum Bauen und in einem Test nennen erfundene
+  Pfade statt des Ordners, in dem das Projekt beim Nutzer liegt (Plan 0006, Punkte 12 und 50).
 - Die Aufzeichnung der Signale (`TIRNANOG_RECORD_SIGNALS=1`) hält von der Nutzlast nur noch die Werte, die
   der Hub auswertet; von jedem anderen Feld stehen Name und Art, etwa `"prompt":"(text)"`. Bisher stand die
   ganze Nutzlast in `signale.jsonl`, auch Eingaben und Ausgaben der Werkzeuge. Jeder Adapter nennt dafür

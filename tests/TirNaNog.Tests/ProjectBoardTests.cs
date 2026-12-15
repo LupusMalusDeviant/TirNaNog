@@ -134,9 +134,9 @@ public sealed class ProjectBoardTests
     {
         var project = Project();
 
-        ProjectText.Folder(Tree(@"C:\Users\Anwender\AppData\Local\Temp\probe\hub-alt", "versuch/alt"), project)
+        ProjectText.Folder(Tree(@"C:\Users\nutzer\AppData\Local\Temp\probe\hub-alt", "versuch/alt"), project)
             .ShouldBe(@"…\probe\hub-alt");
-        ProjectText.Folder(Tree("/home/anwender/quellen/versuche/probe/hub-alt/", "versuch/alt"), project)
+        ProjectText.Folder(Tree("/home/nutzer/quellen/versuche/probe/hub-alt/", "versuch/alt"), project)
             .ShouldBe("…/probe/hub-alt");
     }
 

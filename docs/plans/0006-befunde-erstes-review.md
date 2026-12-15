@@ -257,9 +257,9 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 ### Offen aus Befund 1
 
 12. [erledigt] [braucht Nutzer/Unreal/Hardware] Die Beispiele in den Verträgen 0002 und 0004 und in
-    `docs/runbooks/bauen-und-starten.md` nennen den Ordner `X:\CodingAdventures2\TirNaNog`, ein Test den
-    Pfad `C:\Users\Anwender\…`. Nichts davon nennt eine Person; ob es trotzdem durch erfundene Pfade
-    ersetzt werden soll, entscheidet der Nutzer.
+    `docs/runbooks/bauen-und-starten.md` nennen den Ordner, in dem das Projekt auf dem Rechner des Nutzers
+    liegt, ein Test einen Pfad in dessen Benutzerordner. Nichts davon nennt eine Person; ob es trotzdem
+    durch erfundene Pfade ersetzt werden soll, entscheidet der Nutzer.
 
 ### Offen aus dem Review von Schritt 4
 
@@ -1010,8 +1010,16 @@ Abgefragt und beantwortet; was daraus zu bauen ist, steht als neuer Punkt darunt
     gepackt (Exitcode 1, kein Archiv). **Nicht geprüft:** der Workflow selbst (Punkt 20) und die Fassung
     für GitLab, die nie gelaufen ist. **Für den Nutzer:** liegen bei GitHub oder GitLab schon Secrets
     `SIGN_PFX_BASE64` und `SIGN_PFX_PASSWORD`, werden sie nicht mehr gebraucht.
-50. [Claude-prüfbar] **Die Beispielpfade ersetzen** (aus Punkt 12): in den Verträgen 0002 und 0004, in
-    `docs/runbooks/bauen-und-starten.md` und in dem Test, der `C:\Users\Anwender\…` nennt.
+50. [erledigt] [Claude-prüfbar] **Die Beispielpfade ersetzen** (aus Punkt 12): in den Verträgen 0002 und 0004, in
+    `docs/runbooks/bauen-und-starten.md` und in dem Test, der einen Pfad im Benutzerordner nennt.
+    *Ergebnis:* ersetzt, sieben Stellen und zwei in diesem Plan. Die Beispiele nennen jetzt `X:\Code\TirNaNog`
+    (und `…\TirNaNog.worktrees\profile-pflege`) – der Ordnername bleibt, weil die Kennung `tirnanog` in
+    denselben Beispielen aus ihm entsteht –, der Test `C:\Users\nutzer\…` und `/home/nutzer/…`, wie die
+    aufgezeichneten Signale es schon tun. *Nachweis:* `git grep -i` nach dem Ordner und nach dem Namen des
+    Benutzerordners findet im Arbeitsstand nichts mehr (vorher fünf Dateien, zehn Zeilen);
+    `ProjectBoardTests` 0 rot. **Was bleibt:** die früheren Commits zeigen die alten Pfade weiter; die
+    Geschichte wird nicht umgeschrieben (so entschieden). Kein Test verhindert, dass ein solcher Pfad
+    wieder hineingerät.
 51. [Claude-prüfbar] **Das Feld „ohne Antwort" am Projekt** (aus Punkt 29). Erst der Nachtrag zu Vertrag
     0004 und zum Protokoll zur Abnahme, dann der Bau. Wie die Oberfläche den Hinweis zeigt, wird vorher an
     zwei Varianten gewählt.

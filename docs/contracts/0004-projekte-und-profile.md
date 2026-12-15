@@ -56,7 +56,7 @@ Aufgerufen wird das von der Oberfläche und der Befehlszeile über das Dienst-Pr
 {
   "id": "tirnanog",                        // aus dem Ordnernamen, eindeutig gemacht mit -2, -3, …
   "name": "TirNaNog",
-  "path": "X:\\CodingAdventures2\\TirNaNog",
+  "path": "X:\\Code\\TirNaNog",
   "exists": true,                          // false: Ordner fehlt (Laufwerk nicht da); Projekt bleibt stehen
   "git": {                                 // null: kein Git-Repo, oder git fehlt
     "branch": "docs/architektur-vertraege",  // null bei losgelöstem HEAD
@@ -71,7 +71,7 @@ Aufgerufen wird das von der Oberfläche und der Befehlszeile über das Dienst-Pr
 
 // Worktree
 {
-  "path": "X:\\CodingAdventures2\\TirNaNog.worktrees\\profile-pflege",
+  "path": "X:\\Code\\TirNaNog.worktrees\\profile-pflege",
   "branch": "tnn/profile-pflege",          // null bei losgelöstem HEAD
   "head": "2ee09f6",
   "main": false,                           // true: der Hauptordner des Projekts
@@ -967,7 +967,7 @@ Netz sind erlaubt und als `remote` gekennzeichnet, und ein Abo-Profil darf ein M
 
 - **E1 – Wo liegen Worktrees?**
   a) Neben dem Projekt: `<Projektordner>.worktrees\<name>`, also etwa
-     `X:\CodingAdventures2\TirNaNog.worktrees\profile-pflege`. Gleiches Laufwerk wie das Projekt, nichts im
+     `X:\Code\TirNaNog.worktrees\profile-pflege`. Gleiches Laufwerk wie das Projekt, nichts im
      Repo selbst, je Projekt änderbar (`worktreeRoot`).
   b) Im Datenordner: `%LOCALAPPDATA%\TirNaNog\worktrees\<projekt>\<name>`. Alles an einem Ort, aber auf
      `C:` und mit langen Pfaden; Builds landen auf dem Systemlaufwerk.

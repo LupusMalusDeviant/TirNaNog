@@ -54,7 +54,7 @@ Verträgen, ohne bestehende zu ändern.
   "profileId": "claude-abo",
   "harnessId": "claude",                // claude | codex | opencode | agy | generic
   "projectId": "tirnanog",              // oder null
-  "cwd": "X:\\CodingAdventures2\\TirNaNog",
+  "cwd": "X:\\Code\\TirNaNog",
   "state": "working",                   // starting | idle | working | blocked | done | exited | failed
   "stateSince": "2026-12-09T10:31:00Z",
   "stateDetail": "Bash",                // frei, kurz; z. B. Werkzeugname oder Grund der Sperre; oder null

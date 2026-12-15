@@ -99,7 +99,7 @@ Sitzung mit.
 In der Oberfläche: links in der Leiste „Projekte". Dieselben Handgriffe an der Befehlszeile:
 
 ```powershell
-tirnanog project add X:\CodingAdventures2\TirNaNog        # merkt den Ordner; nennt die Kennung
+tirnanog project add X:\Code\TirNaNog                    # merkt den Ordner; nennt die Kennung
 tirnanog project ls                                       # Zweig (mit * bei ungesicherten Änderungen), Sitzungen, Ordner
 tirnanog new --profile <id> --project tirnanog            # Sitzung im Ordner des Projekts
 tirnanog new --profile <id> --project tirnanog --worktree profil-pflege
