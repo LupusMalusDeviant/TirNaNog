@@ -1038,7 +1038,7 @@ Abgefragt und beantwortet; was daraus zu bauen ist, steht als neuer Punkt darunt
     Native-AOT-Datei. **Was bleibt:** der Aufruf wartet weiter bis zur doppelten Frist, bevor der Exitcode
     zurückkommt – auf eine Ausgabe, die der Abgleich bei einem ändernden Befehl verwirft; das zu streichen,
     ist nicht entschieden.
-53. [Claude-prüfbar] **Ein Test zur verschwindenden Pipe hängt an 750 ms** (gesehen beim Prüfen von
+53. [erledigt] [Claude-prüfbar] **Ein Test zur verschwindenden Pipe hängt an 750 ms** (gesehen beim Prüfen von
     Punkt 52). `PipeTakenTests.A_taken_pipe_that_disappears_while_the_client_waits_counts_as_missing` war
     am 2026-12-15 unter Windows in drei vollen Prüfläufen hintereinander rot („Die Pipe ist belegt, aber
     dort antwortet kein Dienst" statt der abgelaufenen Frist), danach in zwei Läufen grün; allein lief die
@@ -1048,6 +1048,14 @@ Abgefragt und beantwortet; was daraus zu bauen ist, steht als neuer Punkt darunt
     Client die Pipe noch. Am Code liegt es nicht, an der Vorrichtung: der Test soll das aushalten, etwa
     mit einer längeren Frist für den Client. Was den Rechner in den drei Läufen bremste, ist nicht
     festgestellt.
+    *Ergebnis:* der Client des Tests wartet 5 statt 1,2 Sekunden; dem Aufräumen bleiben damit 4,5 Sekunden
+    statt 750 ms. Der Test dauert dafür 5 statt 1,3 Sekunden. Am Code ist nichts geändert. *Nachweis:*
+    die Verspätung nachgestellt (das Aufräumen kommt erst nach 1,35 s): mit der alten Frist rot, mit
+    derselben Meldung wie in den drei Läufen, mit der neuen grün; auch mit 4 s Verspätung grün. Gilt die
+    Pipe im Code nach der langen Frist immer als belegt, ist der Test weiter rot. Die Klasse 14 Tests,
+    0 rot. **Was bleibt:** eine Frist bleibt es; ein Rechner, der das Aufräumen um mehr als 4,5 Sekunden
+    verzögert, macht den Test wieder rot. Ohne Frist ginge es nur, wenn der Client sagte, wann er zum
+    zweiten Mal wartet – das wäre eine Änderung am Code für einen Test.
 
 ## Risiken
 

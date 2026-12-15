@@ -333,6 +333,9 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Ein Test zur verschwindenden Pipe wurde auf einem ausgelasteten Rechner rot, obwohl der Code stimmte:
+  dem Aufräumen der Pipe blieben 750 ms, bevor der Client nachfragte. Der Client des Tests wartet jetzt
+  5 Sekunden (Plan 0006, Punkt 53).
 - Verdrängte der Dienst die weitergelesene Ausgabe des ältesten Befehls und ließ sich deren Lesen nicht
   anhalten, wartete der Aufruf bis zu zwei Sekunden je Leitung, und der Befehl fiel danach aus der Zählung:
   der Dienst konnte mehr Leitungen lesen, als die Grenze erlaubt. Jetzt gilt eine Frist für beide

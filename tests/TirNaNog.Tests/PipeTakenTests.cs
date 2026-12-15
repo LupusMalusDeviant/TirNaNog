@@ -23,6 +23,9 @@ public sealed class PipeTakenTests
 
     private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(300);
 
+    /// <summary>So lange wartet der Client, wenn bis zum Ende seiner Frist etwas geschehen sein muss.</summary>
+    private static readonly TimeSpan Patient = TimeSpan.FromSeconds(5);
+
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -61,14 +64,21 @@ public sealed class PipeTakenTests
         await answering.WaitAsync(HubFixture.Limit, Cancel);
     }
 
-    /// <summary>Dann ist niemand mehr da, und wer verbinden wollte, darf einen Dienst starten.</summary>
+    /// <summary>
+    /// Dann ist niemand mehr da, und wer verbinden wollte, darf einen Dienst starten.
+    /// <para>
+    /// Der Client fragt am Ende seiner Frist, ob es die Pipe noch gibt. Bis dahin muss sie verschwunden sein,
+    /// und auf einem ausgelasteten Rechner kommt das Aufräumen spät: mit einer Frist von 1,2 Sekunden blieben
+    /// dafür 750 ms, und das reichte nicht immer (Plan 0006, Punkt 53). Deshalb die lange Frist.
+    /// </para>
+    /// </summary>
     [Fact]
     public async Task A_taken_pipe_that_disappears_while_the_client_waits_counts_as_missing()
     {
         Assert.SkipUnless(
             OperatingSystem.IsWindows(),
             "Außerhalb von Windows kommt die Verbindung zu einer besetzten Pipe zustande; verschwindet die Pipe, bricht sie ab.");
-        using var guard = Guard();
+        using var guard = Guard(20);
         var name = HubFixture.NewPipeName();
         var pipe = TestPipes.OwnedByUser(name);
         var first = await TakeAsync(pipe, name, guard.Token);
@@ -82,7 +92,7 @@ public sealed class PipeTakenTests
             guard.Token);
 
         var error = await Should.ThrowAsync<TimeoutException>(
-            () => HubClient.ConnectAsync(name, "test", Short, Short * 4, onNotification: null, guard.Token));
+            () => HubClient.ConnectAsync(name, "test", Short, Patient, onNotification: null, guard.Token));
 
         error.ShouldNotBeOfType<HubNotAnsweringException>();
         await leaving.WaitAsync(HubFixture.Limit, Cancel);
