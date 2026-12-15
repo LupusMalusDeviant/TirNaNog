@@ -66,9 +66,10 @@ public sealed class WorktreeGitAnswerTests
         var client = await hub.ConnectAsync();
         var worktree = await WorktreeAsync(hub, client, fake);
         fake.Clean(true);
+        // Nur mit der kurzen Frist kann ein status, das antworten soll, zu spät kommen; sonst zählt die erste Antwort.
         var clean = await AnsweredAsync(
             () => client.ListWorktreesAsync("projekt", Cancel),
-            list => list.All(w => !w.Dirty));
+            silent ? list => list.All(w => !w.Dirty) : null);
 
         Unreadable(fake, silent);
         var listed = await AnsweredAsync(() => client.ListWorktreesAsync("projekt", Cancel));

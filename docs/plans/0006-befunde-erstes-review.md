@@ -1226,7 +1226,8 @@ Datei, die sie prüfen, war in dem Push geändert.
     rechnenden Prozessen waren die beiden Klassen vor der Änderung in 5 von 5 Läufen grün, der ganze
     Testlauf auf zwei Kernen (176 s) und auf einem (347 s) auch – die Langsamkeit der CI ließ sich über die
     Rechenzeit nicht nachstellen. **Der Preis bei (b):** ein Fehler im Dienst, der das Beiseitelegen nur
-    manchmal verhindert, fällt seltener auf; einer, der es immer verhindert, weiterhin.
+    manchmal verhindert, fällt seltener auf; einer, der es immer verhindert, weiterhin. **Berichtigt in
+    Punkt 69:** die Ursache von (b) war eine andere, die drei Versuche halfen nicht und sind zurückgenommen.
 67. [Claude-prüfbar] **Dieselbe Annahme steckt in weiteren Tests** (aus Punkt 66, nicht geändert). (a) Die
     kurze Frist für Aufrufe, die antworten sollen: `WorktreeUnansweredTests` (das Anlegen von Projekt und
     Worktree vor jedem Test) und `ProjectCommandTests.New_with_worktree_says_that_git_does_not_answer`;
@@ -1245,7 +1246,45 @@ Datei, die sie prüfen, war in dem Push geändert.
     falsche erste Antwort – auch dort, wo `git` nur scheitert und die lange Frist gilt. Vorschlag: nur
     mit der kurzen Frist wiederholen. (c) Niedrig: braucht `worktree add` oder `worktree remove` selbst
     länger als die kurze Frist, sagt der Dienst `-32009`, und das wiederholt der Test zu Recht nicht; die
-    Abhängigkeit vom Rechner bleibt dort.
+    Abhängigkeit vom Rechner bleibt dort. *Stand:* (b) ist mit Punkt 69 behoben, (a) und (c) sind offen.
+69. [erledigt] [Claude-prüfbar] **Dem Testprozess gehen auf dem Windows-Rechner der CI die Arbeitsfäden
+    aus** (die Ursache hinter Punkt 66). Auch der Lauf zu `9977a66` war dort rot, mit einem dritten Test:
+    `GitChildTests.After_a_call_whose_child_keeps_the_output_open_it_is_read_aside_until_the_child_ends`,
+    wieder „zwei Leseaufträge statt null" nach rund vier Sekunden. Vor dem fünften Push war der Job in
+    12 Läufen einmal rot, danach in 3 von 3; der rote Lauf zu `9977a66` lief auf demselben Abbild und
+    mit derselben .NET-Fassung wie die grünen davor (`windows-2025-vs2026` 20261207.335.1, .NET 10.0.405),
+    der zu `38b81da` auf einem neueren Abbild (20261213.340.1). *Gesehen:* mit höchstens sechs Arbeitsfäden
+    (`DOTNET_ThreadPool_ForceMaxWorkerThreads=6`, vier Kerne) wird der Lauf hier rot mit genau diesen
+    Meldungen an genau diesen Zeilen – 19 Tests, darunter alle drei Fälle aus Punkt 66 b trotz der drei
+    Versuche und der Test aus `GitChildTests`. Alle Testklassen teilen sich einen Prozess; jeder Aufruf
+    eines Skripts belegt beim Lesen der zwei Ausgaben zwei Arbeitsfäden, im Dienst dazu den des Aufrufs.
+    Der Rechner der CI hat vier Kerne, also beginnt der Prozess mit vier Fäden, und neue kommen etwa
+    einer je Sekunde – langsamer als die Fristen. Ein abgebrochenes Lesen wird dann nicht in den zwei
+    Sekunden fertig, die der Dienst darauf wartet, und eine Antwort kommt später als die kurze Frist
+    (Punkt 66 a). *Ergebnis:* nur an den Tests. Der Testprozess beginnt mit 32 Arbeitsfäden
+    (`ThreadPoolMinThreads` in der Projektdatei der Tests). Die drei Versuche aus Punkt 66 b sind
+    zurückgenommen, `HostLeftoverTests` ist wieder wie vor Punkt 66; das Wiederholen aus Punkt 66 a bleibt,
+    für die Liste, die „sauber" zeigen soll, nur noch mit der kurzen Frist (Punkt 68 b). **Nicht
+    gezeigt:** dass die Einstellung den Lauf in der CI grün macht – das zeigt erst die CI. Hier ließ sich
+    der Engpass nur mit der harten Deckelung erzeugen, und gegen die hilft ein höherer Beginn nicht; mit
+    erzwungenem Beginn bei zwei Fäden blieb der Lauf auf vier Kernen grün (2 von 2), ohne auch. **Nicht
+    geklärt:** warum es mit dem fünften Push kippte; er bringt zwölf Tests mit stummem `git` über den
+    Dienst (`WorktreeUnansweredTests`), aber gemessen ist der Zusammenhang nicht. Die Versuche mit
+    Rechenlast aus Punkt 66 zeigten etwas anderes: neben sechzehn rechnenden Prozessen auf denselben vier
+    Kernen wurden 20 Tests rot, weil Skripte ihre zwei Sekunden überzogen.
+70. [Claude-prüfbar] **`HostLeftoverTests.With_a_limit_of_zero_nothing_is_read_aside` ist auf zwei Kernen
+    mit vier Klassen zugleich manchmal rot** (gesehen beim Nachstellen zu Punkt 69; in der CI nie). Nach
+    dem Aufruf hängt noch ein Leseauftrag an ihm (erwartet null): vermutlich ließ sich eines der beiden
+    Lesen in den zwei Sekunden nicht abbrechen. Vor der Einstellung aus Punkt 69 in 2 von 4
+    Läufen, danach in 2 von 10, immer dieser Test und kein anderer. Ob das am Platz des Tests im Lauf
+    liegt oder am Weg mit der Grenze null, ist offen; im Dienst ist der Fall vorgesehen (`ChildOutput`
+    schließt die Leitung dann, sobald ihr Leser zurückkommt), der Test lässt ihn nicht zu.
+71. [Claude-prüfbar] **Jeder Aufruf von `git` oder einer CLI belegt im Dienst Arbeitsfäden, solange er
+    läuft** (aus Punkt 69; eine Frage an den Dienst). Zwei für das Lesen der Ausgaben, einen für den
+    Aufruf selbst. Liest der Takt viele Projekte zugleich, oder hängt `git`, können sie auf einem kleinen
+    Rechner auch dem Dienst ausgehen; Antworten an Clients warten dann. Nicht nachgestellt, im Betrieb
+    nicht gesehen. Zu klären: ob der Dienst gleichzeitige Aufrufe begrenzen oder auf eigenen Fäden lesen
+    soll.
 
 ## Risiken
 

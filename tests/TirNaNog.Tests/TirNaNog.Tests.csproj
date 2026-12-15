@@ -1,5 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <!-- Der Testprozess beginnt mit so vielen Arbeitsfäden, nicht mit einem je Kern. Alle Testklassen teilen
+         sich einen Prozess, und jeder Aufruf eines Skripts an der Stelle von git oder einer CLI belegt beim
+         Lesen der beiden Ausgaben zwei Fäden. Auf einem Rechner mit vier Kernen gingen sie aus; neue kommen
+         nur etwa einer je Sekunde dazu, und das ist langsamer als die Fristen der Tests (Plan 0006,
+         Punkt 69). -->
+    <ThreadPoolMinThreads>32</ThreadPoolMinThreads>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.v3" />
