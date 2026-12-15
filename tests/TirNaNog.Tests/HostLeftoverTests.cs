@@ -39,7 +39,7 @@ public sealed class HostLeftoverTests : IDisposable
         host.Run(script, [], Limits.Silence).ShouldNotBeNull().Output.ShouldBeNull();
 
         // Unter Windows erbt das Kind beide Leitungen, auch wenn es eine davon umlenkt.
-        host.OpenReads.ShouldBe(0);
+        Wait.Eventually(() => host.OpenReads == 0, Limits.Settle).ShouldBeTrue();
         host.LeftoverReads.ShouldBe(OperatingSystem.IsWindows() ? 2 : open);
         Wait.Eventually(() => host.LeftoverReads == 0, TimeSpan.FromSeconds(20)).ShouldBeTrue();
     }
@@ -117,7 +117,7 @@ public sealed class HostLeftoverTests : IDisposable
 
         host.Run(script, [], TimeSpan.FromMilliseconds(300)).ShouldBeNull();
 
-        host.OpenReads.ShouldBe(0);
+        Wait.Eventually(() => host.OpenReads == 0, Limits.Settle).ShouldBeTrue();
         Wait.Eventually(() => host.LeftoverReads == 0, TimeSpan.FromSeconds(5)).ShouldBeTrue();
     }
 
@@ -130,7 +130,7 @@ public sealed class HostLeftoverTests : IDisposable
         host.Run(script, [], Limits.Answer).ShouldNotBeNull().Output.ShouldNotBeNull().Trim().ShouldBe("lief");
         host.Query(script, [], Limits.Answer).ShouldNotBeNull();
 
-        host.OpenReads.ShouldBe(0);
+        Wait.Eventually(() => host.OpenReads == 0, Limits.Settle).ShouldBeTrue();
         host.LeftoverReads.ShouldBe(0);
     }
 

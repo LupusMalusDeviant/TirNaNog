@@ -23,4 +23,12 @@ public static class Limits
     /// antworten soll, muss in dieser Zeit fertig sein. Deshalb nicht kürzer.
     /// </summary>
     public static readonly TimeSpan Silence = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// So lange darf es nach einem Aufruf dauern, bis kein Leseauftrag mehr an ihm hängt. Der Dienst zählt
+    /// ihn herunter, wenn das Lesen endet, und das kann einen Augenblick nach der Rückkehr des Aufrufs sein
+    /// (Plan 0006, Punkt 72). Viel kürzer als das Leben der Kinder in diesen Tests: ein Lesen, das am Kind
+    /// hängen bleibt, fällt weiter auf.
+    /// </summary>
+    public static readonly TimeSpan Settle = TimeSpan.FromSeconds(1);
 }

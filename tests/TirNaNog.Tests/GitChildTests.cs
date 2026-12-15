@@ -69,7 +69,7 @@ public sealed class GitChildTests : IDisposable
 
         git.IsWorkTree(Cwd, out _).ShouldBeFalse();
 
-        git.OpenReads.ShouldBe(0);
+        Wait.Eventually(() => git.OpenReads == 0, Limits.Settle).ShouldBeTrue();
         git.LeftoverReads.ShouldBe(2);
         Wait.Eventually(() => git.LeftoverReads == 0, TimeSpan.FromSeconds(20)).ShouldBeTrue();
     }
@@ -157,7 +157,7 @@ public sealed class GitChildTests : IDisposable
         added.Ok.ShouldBeTrue(added.Message);
         Directory.Exists(path).ShouldBeTrue();
         watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(10));
-        git.OpenReads.ShouldBe(0);
+        Wait.Eventually(() => git.OpenReads == 0, Limits.Settle).ShouldBeTrue();
 
         // Dass hier wirklich ein Kind die Ausgabe hält, zeigt die Leitung, die abseits weitergelesen wird.
         git.LeftoverReads.ShouldBeGreaterThan(0);
@@ -172,7 +172,7 @@ public sealed class GitChildTests : IDisposable
 
         git.IsWorkTree(Cwd, out _).ShouldBeTrue();
 
-        git.OpenReads.ShouldBe(0);
+        Wait.Eventually(() => git.OpenReads == 0, Limits.Settle).ShouldBeTrue();
         git.LeftoverReads.ShouldBe(0);
     }
 
@@ -190,7 +190,7 @@ public sealed class GitChildTests : IDisposable
         added.Message.ShouldContain("nicht geantwortet");
         git.IsWorkTree(Cwd, out _).ShouldBeFalse();
         watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(6));
-        git.OpenReads.ShouldBe(0);
+        Wait.Eventually(() => git.OpenReads == 0, Limits.Settle).ShouldBeTrue();
         Wait.Eventually(() => git.LeftoverReads == 0, TimeSpan.FromSeconds(5)).ShouldBeTrue();
     }
 

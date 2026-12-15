@@ -1285,6 +1285,19 @@ Datei, die sie prüfen, war in dem Push geändert.
     Rechner auch dem Dienst ausgehen; Antworten an Clients warten dann. Nicht nachgestellt, im Betrieb
     nicht gesehen. Zu klären: ob der Dienst gleichzeitige Aufrufe begrenzen oder auf eigenen Fäden lesen
     soll.
+72. [erledigt] [Claude-prüfbar] **Der Zähler der offenen Leseaufträge sinkt einen Augenblick nach dem
+    Aufruf** (mittel; aus dem Review zu Punkt 69, Codex `gpt-6.3-astra`, am Code gelesen). `ChildOutput`
+    wartet am Ende des Aufrufs auf die Leseaufgaben; heruntergezählt wird in einer Fortsetzung dieser
+    Aufgaben, und die läuft nach dem Wecken des Wartenden. Der Aufruf kann also zurück sein, bevor der
+    Zähler null zeigt – auch wenn das Abbrechen gelang und beide Leitungen richtig beiseitegelegt sind.
+    Mehr Arbeitsfäden (Punkt 69) ändern das nicht. Entscheidung des Nutzers vom 2026-12-15: beheben, dann
+    pushen, ohne weitere Runde. *Ergebnis:* nur an den Tests. Wo `GitChildTests` und `HostLeftoverTests`
+    gleich nach einem Aufruf null erwarteten (sieben Stellen, darunter die zwei aus der CI), warten sie
+    jetzt höchstens eine Sekunde darauf (`Limits.Settle`); die Zahl der beiseitegelegten Leitungen wird
+    weiter sofort und genau geprüft. Die zwei Stellen, die erst nach einem anderen Warten nachsehen,
+    bleiben (eine davon ist Punkt 70). **Nicht gezeigt:** der Fall selbst – er ist nicht nachgestellt; und
+    ob er oder der Engpass aus Punkt 69 die Läufe in der CI rot machte, ist nicht getrennt. Diese
+    Behebung hat kein Review gesehen.
 
 ## Risiken
 

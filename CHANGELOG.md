@@ -343,8 +343,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   in drei Läufen drei verschiedene. Dem Testprozess gingen dort die Arbeitsfäden aus: er beginnt mit einem
   je Kern, und jeder Aufruf eines Skripts belegt beim Lesen zwei. Er beginnt jetzt mit 32
   (`ThreadPoolMinThreads` in der Projektdatei der Tests). Dazu wiederholt `WorktreeGitAnswerTests` Aufrufe,
-  denen `git` antworten soll, wenn die kurze Frist bei ihnen abläuft. Am Dienst ändert sich nichts
-  (Plan 0006, Punkte 66 und 69).
+  denen `git` antworten soll, wenn die kurze Frist bei ihnen abläuft; und wo Tests gleich nach einem Aufruf
+  null offene Leseaufträge erwarteten, warten sie höchstens eine Sekunde darauf, weil der Dienst erst einen
+  Augenblick nach der Rückkehr herunterzählt. Am Dienst ändert sich nichts
+  (Plan 0006, Punkte 66, 69 und 72).
 - Antwortete `git` einem Worktree-Befehl nicht, hieß es „Kein Git-Repo, oder git fehlt" (Plan 0006,
   Punkte 55 und 59; Vertrag 0004, N54). Dafür gibt es jetzt den eigenen Fehlercode `-32020` mit der Meldung
   „git antwortet nicht: <Ordner>" – bei `worktree.list`, `worktree.create`, `worktree.remove` und
