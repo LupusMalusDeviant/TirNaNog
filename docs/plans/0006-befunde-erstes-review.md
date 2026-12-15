@@ -362,6 +362,8 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
     Desktop-Teile für die Oberfläche mitbringt, ob `ubuntu-24.04-arm` baut, und der Ablauf mit `gh release`.
     Beim ersten Tag den Lauf ansehen. Scheitert der Windows-Job (etwa ohne die Secrets aus Punkt 10),
     bleibt ein Entwurf ohne Windows-Archiv stehen; veröffentlicht wird er nur von Hand.
+    **Seit Punkt 49 (2026-12-15)** baut der Workflow nichts mehr. Ungeprüft bleibt davon nur noch, was er
+    noch tut: die Version gegen den Tag prüfen und mit `gh release create` den Entwurf anlegen.
 
 ### Aus dem Prüflauf vom 2026-12-13
 
@@ -989,10 +991,25 @@ Abgefragt und beantwortet; was daraus zu bauen ist, steht als neuer Punkt darunt
     herbeiführen. **Dabei gefunden:** die Tests aus Schritt 40 setzten voraus, dass ein Leser schon im
     Lesen steht, wenn der nächste Befehl kommt. War er es nicht, endete er auf die Aufforderung hin, und
     der Test war rot (einmal in drei Läufen gesehen). Die Tests warten jetzt darauf.
-49. [Claude-prüfbar] **Der Release-Workflow ohne Signieren und ohne Linux-Archive** (aus den Punkten 10
+49. [erledigt] [Claude-prüfbar] **Der Release-Workflow ohne Signieren und ohne Linux-Archive** (aus den Punkten 10
     und 11). Der Workflow verlangt keine Secrets für die `.pfx` mehr und baut keine Linux-Archive für ein
     Release; die CI prüft Linux weiter. Was vom Workflow bleibt, legt der Schritt fest, und
     `docs/runbooks/signing.md` beschreibt danach nur noch den Weg am eigenen Rechner.
+    *Ergebnis:* so gemacht. Der Workflow für GitHub prüft auf einem Tag die Version und legt den Entwurf
+    an, die Fassung für GitLab prüft nur die Version; beide bauen, signieren und liefern nichts.
+    `scripts\sign.ps1` nimmt das Zertifikat nur noch aus dem Benutzer-Speicher und öffnet ihn nur zum
+    Lesen. Dazugekommen: `scripts\publish.ps1` packt nur Programme, deren Signatur einen Zeitstempel trägt
+    – bisher brach die CI ohne Zeitstempel ab, und diese Zusage wäre sonst mit ihr verschwunden.
+    `scripts/publish.sh` bleibt für den eigenen Gebrauch. *Nachweis:* `ReleaseScriptsTests` umgebaut (27
+    Tests, 0 rot, 4 nur unter Linux): keine Pipeline baut, signiert, liefert oder verlangt ein Secret; die
+    Version wird weiter geprüft; der Entwurf bleibt ein Entwurf; die Befehle der Runbooks nennen nur
+    Parameter, die es gibt, und hängen das Archiv an, das sie bauen. Gegenprobe mit zwölf Rückfällen in
+    Workflow, Skripten und Runbook, jeder rot. Am Rechner, alles im Scratch-Ordner: `publish.ps1 -Out …
+    -Archive …` baut, signiert und packt (32 Dateien, beide Programme „Valid"); das geänderte `sign.ps1`
+    signiert beide mit Zeitstempel; eine Kopie, deren Programme ohne Zeitstempel signiert sind, wird nicht
+    gepackt (Exitcode 1, kein Archiv). **Nicht geprüft:** der Workflow selbst (Punkt 20) und die Fassung
+    für GitLab, die nie gelaufen ist. **Für den Nutzer:** liegen bei GitHub oder GitLab schon Secrets
+    `SIGN_PFX_BASE64` und `SIGN_PFX_PASSWORD`, werden sie nicht mehr gebraucht.
 50. [Claude-prüfbar] **Die Beispielpfade ersetzen** (aus Punkt 12): in den Verträgen 0002 und 0004, in
     `docs/runbooks/bauen-und-starten.md` und in dem Test, der `C:\Users\Anwender\…` nennt.
 51. [Claude-prüfbar] **Das Feld „ohne Antwort" am Projekt** (aus Punkt 29). Erst der Nachtrag zu Vertrag

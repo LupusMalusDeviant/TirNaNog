@@ -5,7 +5,8 @@
 # Braucht clang und zlib (Debian/Ubuntu: apt-get install clang zlib1g-dev).
 # Der Dienst läuft bisher nur unter Windows (ConPTY): unter Linux startet das Programm, nennt Fassung und
 # Hilfe und sagt bei allem anderen, dass der Dienst hier nicht läuft (Plan 0006, Punkt 11).
-# Das Archiv packt GNU tar (--transform); so ruft es der Release-Workflow.
+# Das Archiv packt GNU tar (--transform). Ein Release trägt bisher kein Linux-Archiv (Plan 0006, Punkt 49);
+# das Skript baut die Befehlszeile für den eigenen Gebrauch und für den Tag, an dem der Dienst dort läuft.
 set -eu
 cd "$(dirname "$0")/.."
 

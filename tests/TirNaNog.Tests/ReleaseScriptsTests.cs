@@ -8,32 +8,41 @@ namespace TirNaNog.Tests;
 /// gibt, rief einen Parameter auf, den es nicht gibt, und lud eine einzelne Datei hoch. Der Workflow läuft nur
 /// auf einem Tag; diese Tests halten deshalb am Quelltext fest, dass Workflow, Skripte und Projekt dasselbe
 /// meinen. Gebaut, signiert und hochgeladen wird hier nichts.
+/// Seit Plan 0006, Punkt 49 bauen, signieren und liefern die Pipelines nichts mehr: das Zertifikat verlässt
+/// den Rechner des Nutzers nicht, das Windows-Archiv entsteht dort von Hand, und Linux-Archive gibt es nicht,
+/// solange der Dienst dort nicht läuft. Was die Pipelines früher aufriefen, steht jetzt als Befehl in den
+/// Runbooks; dieselben Prüfungen gelten dort.
 /// </summary>
 public sealed class ReleaseScriptsTests
 {
     private const string GitHub = ".github/workflows/release.yml";
     private const string GitLab = "ci/release.gitlab-ci.yml";
+    private const string Signing = "docs/runbooks/signing.md";
+    private const string Building = "docs/runbooks/bauen-und-starten.md";
 
     private static readonly string Root = RepoRoot();
 
     public static TheoryData<string> Pipelines => [GitHub, GitLab];
 
     public static TheoryData<string> Named =>
-        [GitHub, GitLab, "scripts/publish.sh", "scripts/publish.ps1", "scripts/sign.ps1", "docs/runbooks/signing.md", "docs/runbooks/bauen-und-starten.md"];
+        [GitHub, GitLab, "scripts/publish.sh", "scripts/publish.ps1", "scripts/sign.ps1", Signing, Building];
 
     public static TheoryData<string, string> Calls => new()
     {
-        { GitHub, "publish.ps1" },
-        { GitHub, "sign.ps1" },
-        { GitLab, "publish.ps1" },
-        { GitLab, "sign.ps1" },
+        { Signing, "publish.ps1" },
+        { Signing, "sign.ps1" },
+        { Building, "publish.ps1" },
     };
 
     private static string Text(string file) => File.ReadAllText(Path.Combine(Root, file.Replace('/', Path.DirectorySeparatorChar)));
 
-    /// <summary>Die Zeilen ohne Kommentare, die das Skript aufrufen.</summary>
-    private static List<string> CallsOf(string pipeline, string script) =>
-        [.. Text(pipeline).Split('\n').Select(l => l.Trim()).Where(l => !l.StartsWith('#') && l.Contains("scripts/" + script, StringComparison.Ordinal))];
+    /// <summary>Die Zeilen einer Pipeline ohne Kommentare.</summary>
+    private static List<string> Steps(string pipeline) =>
+        [.. Text(pipeline).Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#'))];
+
+    /// <summary>Die Befehle eines Runbooks, die das Skript aufrufen: Zeilen, die mit ihm beginnen.</summary>
+    private static List<string> CallsOf(string runbook, string script) =>
+        [.. Text(runbook).Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith(@"scripts\" + script, StringComparison.Ordinal))];
 
     /// <summary>Der Name des Programms, wie ihn das Projekt der Befehlszeile festlegt.</summary>
     private static string Program()
@@ -52,14 +61,66 @@ public sealed class ReleaseScriptsTests
         Text("scripts/publish.ps1").ShouldContain($"'{program}.exe'");
     }
 
+    /// <summary>
+    /// Plan 0006, Punkt 49: keine Pipeline baut, signiert oder liefert, und keine verlangt ein Secret für das
+    /// Zertifikat. Das Token des Laufs selbst (für den Entwurf) ist kein solches Secret.
+    /// </summary>
     [Theory]
     [MemberData(nameof(Pipelines))]
-    public void A_pipeline_signs_the_programs_the_project_builds(string pipeline)
+    public void No_pipeline_builds_signs_or_ships(string pipeline)
     {
-        var signing = CallsOf(pipeline, "sign.ps1").ShouldHaveSingleItem();
+        var steps = Steps(pipeline);
 
-        signing.ShouldContain($"/{Program()}.exe");
-        signing.ShouldContain("/TirNaNog.App.exe");
+        string[] gone = ["publish.ps1", "publish.sh", "sign.ps1", "signtool", "SIGN_PFX", "secrets.", "gh release upload", "artifacts"];
+        foreach (var word in gone)
+        {
+            steps.ShouldAllBe(l => !l.Contains(word, StringComparison.Ordinal), word);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Pipelines))]
+    public void A_pipeline_still_checks_the_version_against_the_tag(string pipeline)
+    {
+        Steps(pipeline).ShouldContain(l => l.Contains("-getProperty:VersionPrefix", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_workflow_for_GitHub_leaves_a_draft_and_publishes_nothing()
+    {
+        var create = Steps(GitHub).Where(l => l.Contains("gh release create", StringComparison.Ordinal)).ShouldHaveSingleItem();
+
+        create.ShouldContain("--draft");
+        create.ShouldContain("--verify-tag");
+    }
+
+    /// <summary>Das Zertifikat kommt nur aus dem Speicher des Nutzers: aus keiner Variablen, aus keiner Datei.</summary>
+    [Fact]
+    public void The_signing_script_takes_the_certificate_from_the_store_only()
+    {
+        var script = Text("scripts/sign.ps1");
+
+        string[] gone = ["SIGN_PFX", "FromBase64String", "X509Certificate2", "$store.Add"];
+        foreach (var word in gone)
+        {
+            script.ShouldNotContain(word);
+        }
+
+        script.ShouldContain("$store.Open('ReadOnly')");
+    }
+
+    /// <summary>Der Weg von Hand steht im Runbook: bauen und packen, dann dasselbe Archiv an den Entwurf hängen.</summary>
+    [Fact]
+    public void The_runbook_names_the_way_by_hand()
+    {
+        var packing = CallsOf(Signing, "publish.ps1").Where(l => l.Contains("-Archive ", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        var archive = Regex.Match(packing, @"-Archive (\S+\.zip)$");
+        archive.Success.ShouldBeTrue(packing);
+
+        packing.ShouldContain("-Out ");
+        packing.ShouldNotContain("-PackOnly");
+        Text(Signing).Split('\n').Select(l => l.Trim())
+            .ShouldContain(l => l.StartsWith("gh release upload ", StringComparison.Ordinal) && l.EndsWith(" " + archive.Groups[1].Value, StringComparison.Ordinal));
     }
 
     [Theory]
@@ -71,15 +132,16 @@ public sealed class ReleaseScriptsTests
 
     [Theory]
     [MemberData(nameof(Calls))]
-    public void Every_parameter_a_pipeline_passes_exists_in_the_script(string pipeline, string script)
+    public void Every_parameter_a_runbook_passes_exists_in_the_script(string runbook, string script)
     {
         var declared = Regex.Matches(Text("scripts/" + script), @"\[(?:string(?:\[\])?|switch)\]\$(\w+)")
             .Select(m => m.Groups[1].Value)
             .ToList();
         declared.ShouldNotBeEmpty();
-        var calls = CallsOf(pipeline, script);
+        var calls = CallsOf(runbook, script);
         calls.ShouldNotBeEmpty();
 
+        var all = new List<string>();
         foreach (var call in calls)
         {
             // Was in Anführungszeichen steht, ist ein Wert, kein Parameter.
@@ -87,9 +149,12 @@ public sealed class ReleaseScriptsTests
                 .Select(m => m.Groups[1].Value)
                 .ToList();
 
-            passed.ShouldNotBeEmpty();
             passed.ShouldBeSubsetOf(declared, call);
+            all.AddRange(passed);
         }
+
+        // Ein Runbook darf ein Skript auch ohne Parameter nennen, aber nicht nur so: sonst prüfte der Test nichts.
+        all.ShouldNotBeEmpty();
     }
 
     [Theory]
@@ -100,48 +165,6 @@ public sealed class ReleaseScriptsTests
         // Ohne eines von beiden nimmt PowerShell einen unbekannten Parameter stillschweigend hin und läuft
         // mit den Vorgaben; so hat „publish.ps1 -Rid" nach dist\ gebaut statt zu scheitern.
         Regex.IsMatch(Text(script), @"\[CmdletBinding\(\)\]|\[Parameter\(").ShouldBeTrue();
-    }
-
-    [Theory]
-    [MemberData(nameof(Pipelines))]
-    public void A_pipeline_builds_into_the_folder_it_signs_and_packs(string pipeline)
-    {
-        var builds = CallsOf(pipeline, "publish.ps1");
-        var signing = CallsOf(pipeline, "sign.ps1").ShouldHaveSingleItem();
-        var folder = Regex.Match(builds[0], @"-Out ((?:\$\{\{[^}]*\}\}|\S)+)");
-        folder.Success.ShouldBeTrue(builds[0]);
-
-        builds.Count.ShouldBe(2);
-        builds[0].ShouldNotContain("-PackOnly");
-        builds[1].ShouldContain($"-Out {folder.Groups[1].Value} ");
-        builds[1].ShouldContain("-Archive ");
-        builds[1].ShouldContain("-PackOnly");
-        signing.ShouldContain(folder.Groups[1].Value + "/");
-        // Erst bauen, dann signieren, dann packen: sonst läge Unsigniertes im Archiv.
-        var text = Text(pipeline);
-        text.IndexOf(builds[0], StringComparison.Ordinal).ShouldBeLessThan(text.IndexOf(signing, StringComparison.Ordinal));
-        text.IndexOf(signing, StringComparison.Ordinal).ShouldBeLessThan(text.IndexOf(builds[1], StringComparison.Ordinal));
-    }
-
-    [Theory]
-    [MemberData(nameof(Pipelines))]
-    public void A_pipeline_ships_one_archive_per_platform_not_a_single_file(string pipeline)
-    {
-        var text = Text(pipeline);
-        var shipped = text.Split('\n')
-            .Select(l => l.Trim())
-            .Where(l => l.Contains("gh release upload", StringComparison.Ordinal) || l.StartsWith("paths:", StringComparison.Ordinal))
-            .ToList();
-
-        shipped.ShouldNotBeEmpty();
-        shipped.ShouldAllBe(l => Regex.IsMatch(l, @"\.zip|\.tar\.gz|matrix\.archive"));
-        shipped.ShouldAllBe(l => !l.Contains(".exe", StringComparison.Ordinal) && !l.Contains("matrix.ext", StringComparison.Ordinal));
-        CallsOf(pipeline, "publish.sh").ShouldAllBe(l => l.Contains(".tar.gz\"", StringComparison.Ordinal));
-        CallsOf(pipeline, "publish.sh").ShouldNotBeEmpty();
-        if (pipeline == GitHub)
-        {
-            Regex.Count(text, @"archive: ""(\.zip|\.tar\.gz)""").ShouldBe(Regex.Count(text, @"- \{ rid: "));
-        }
     }
 
     [Fact]
@@ -155,6 +178,11 @@ public sealed class ReleaseScriptsTests
         // Die Prüfung der Signatur steht vor dem Öffnen des Archivs.
         packing.IndexOf("SignerCertificate.Thumbprint -ne $Thumbprint", StringComparison.Ordinal).ShouldBeGreaterThan(0);
         packing.IndexOf("SignerCertificate.Thumbprint -ne $Thumbprint", StringComparison.Ordinal)
+            .ShouldBeLessThan(packing.IndexOf("ZipFile]::Open", StringComparison.Ordinal));
+
+        // Und die des Zeitstempels auch: die CI, die ohne ihn abbrach, signiert nicht mehr (Punkt 49).
+        packing.IndexOf("if (-not $signature.TimeStamperCertificate)", StringComparison.Ordinal).ShouldBeGreaterThan(0);
+        packing.IndexOf("if (-not $signature.TimeStamperCertificate)", StringComparison.Ordinal)
             .ShouldBeLessThan(packing.IndexOf("ZipFile]::Open", StringComparison.Ordinal));
         Regex.Match(script, @"\$Thumbprint = '([0-9A-F]{40})'").Groups[1].Value
             .ShouldBe(Regex.Match(Text("scripts/sign.ps1"), @"\$Thumbprint = '([0-9A-F]{40})'").Groups[1].Value);

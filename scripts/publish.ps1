@@ -5,8 +5,10 @@
 #   scripts\publish.ps1 -Out artifacts\win-x64 -Archive artifacts\tirnanog-0.1.0-win-x64.zip
 #                                       -> dazu das Archiv fuer ein Release
 #   scripts\publish.ps1 -Out artifacts\win-x64 -Archive ... -PackOnly
-#                                       -> nur pruefen und packen, was im Ordner liegt (so ruft es der
-#                                          Release-Workflow, nachdem scripts\sign.ps1 signiert hat)
+#                                       -> nur pruefen und packen, was im Ordner liegt (etwa nachdem
+#                                          scripts\sign.ps1 von Hand signiert hat)
+# Das Archiv fuer ein Release entsteht so am Rechner des Nutzers, nie in einer CI: dort gibt es das Zertifikat
+# nicht (docs\runbooks\signing.md).
 # Die Oberflaeche braucht die .NET-10-Desktop-Laufzeit und die WebView2-Laufzeit von Edge.
 # CmdletBinding: ein Parameter, den es nicht gibt, ist ein Fehler. Ohne das liefe das Skript mit den Vorgaben.
 [CmdletBinding()]
@@ -86,13 +88,18 @@ foreach ($program in $programs) {
 
 if ($Archive) {
     Write-Host '== Archiv'
-    # Unsigniert wird nichts ausgeliefert. Selbstsigniert: auf einem Rechner, der dem Zertifikat nicht
-    # vertraut (der Runner der CI), meldet Windows UnknownError; entscheidend sind Unterzeichner und Hash.
+    # Unsigniert wird nichts ausgeliefert, und nichts ohne Zeitstempel. Selbstsigniert: auf einem Rechner,
+    # der dem Zertifikat nicht vertraut, meldet Windows UnknownError; entscheidend sind Unterzeichner und Hash.
     foreach ($program in $programs) {
         $signature = Get-AuthenticodeSignature $program
         $status = $signature.Status.ToString()
         if (@('Valid', 'UnknownError') -notcontains $status -or $signature.SignerCertificate.Thumbprint -ne $Thumbprint) {
             throw "Kein Archiv: $program traegt nicht die Signatur des Hauses (Stand $status). Erst signieren (scripts\sign.ps1)."
+        }
+        # Ohne Zeitstempel laeuft die Signatur mit dem Zertifikat ab; das Signier-Skript faellt darauf zurueck,
+        # wenn kein Zeitstempeldienst antwortet. Fuer ein Archiv genuegt das nicht.
+        if (-not $signature.TimeStamperCertificate) {
+            throw "Kein Archiv: die Signatur von $program hat keinen Zeitstempel. Noch einmal signieren, wenn ein Zeitstempeldienst antwortet."
         }
     }
 

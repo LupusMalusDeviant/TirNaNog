@@ -1,9 +1,8 @@
 # Release auf Tag v<Version> (eingebunden aus .gitlab-ci.yml).
-# Je Plattform ein Archiv des ganzen Programmordners, wie im Workflow für GitHub.
-# Das Linux-Archiv baut der Docker-Runner; es enthält nur die Befehlszeile (der Dienst läuft dort noch nicht).
-# Das Windows-Archiv braucht einen Windows-Runner mit Tag "windows", den C++-Werkzeugen von Visual Studio
-# und dem Windows SDK (signtool);
-# SIGN_PFX_BASE64 und SIGN_PFX_PASSWORD als protected + masked Variablen, Tags v* als geschützt markieren.
+# Geprüft wird nur, dass der Tag zur Version passt – wie im Workflow für GitHub. Gebaut, signiert und
+# ausgeliefert wird hier nichts (Plan 0006, Punkt 49; Entscheidung des Nutzers vom 2026-12-15): das
+# Windows-Archiv baut und signiert der Nutzer am eigenen Rechner (docs/runbooks/signing.md), das Zertifikat
+# verlässt den Rechner nicht, und Linux-Archive gibt es nicht, solange der Dienst dort nicht läuft.
 
 .release-rules:
   rules:
@@ -16,27 +15,3 @@ release:version:
   script:
     - v="$(dotnet msbuild src/TirNaNog/TirNaNog.csproj -getProperty:VersionPrefix)"
     - '[ "v$v" = "$CI_COMMIT_TAG" ] || { echo "Tag $CI_COMMIT_TAG passt nicht zu VersionPrefix $v"; exit 1; }'
-
-release:linux-x64:
-  stage: release
-  extends: .release-rules
-  needs: [release:version]
-  image: mcr.microsoft.com/dotnet/sdk:10.0
-  before_script:
-    - apt-get update -qq && apt-get install -y -qq clang zlib1g-dev
-  script:
-    - sh scripts/publish.sh linux-x64 "artifacts/tirnanog-${CI_COMMIT_TAG#v}-linux-x64.tar.gz"
-  artifacts:
-    paths: [artifacts/tirnanog-*-linux-x64.tar.gz]
-
-release:win-x64:
-  stage: release
-  extends: .release-rules
-  needs: [release:version]
-  tags: [windows]
-  script:
-    - ./scripts/publish.ps1 -Out artifacts/win-x64
-    - ./scripts/sign.ps1 -Files artifacts/win-x64/tirnanog.exe, artifacts/win-x64/TirNaNog.App.exe
-    - ./scripts/publish.ps1 -Out artifacts/win-x64 -Archive "artifacts/tirnanog-$($env:CI_COMMIT_TAG.Substring(1))-win-x64.zip" -PackOnly
-  artifacts:
-    paths: [artifacts/tirnanog-*-win-x64.zip]

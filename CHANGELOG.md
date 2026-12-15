@@ -277,6 +277,13 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Geändert
 
+- Ein Release wird am Rechner des Nutzers signiert, nicht mehr in der CI. Der Workflow auf einem Tag `v*`
+  prüft nur noch die Version und legt den Entwurf an; er baut, signiert und liefert nichts und verlangt kein
+  Secret für das Zertifikat. Das Windows-Archiv entsteht mit `scripts\publish.ps1 -Out … -Archive …` und wird
+  von Hand angehängt (`docs/runbooks/signing.md`); ein Archiv gibt es nur noch von Programmen, deren
+  Signatur einen Zeitstempel trägt. `scripts\sign.ps1` nimmt das Zertifikat nur aus dem Benutzer-Speicher.
+  Linux-Archive trägt ein Release nicht, solange der Dienst dort nicht läuft (Plan 0006, Punkte 10, 11
+  und 49).
 - Die Aufzeichnung der Signale (`TIRNANOG_RECORD_SIGNALS=1`) hält von der Nutzlast nur noch die Werte, die
   der Hub auswertet; von jedem anderen Feld stehen Name und Art, etwa `"prompt":"(text)"`. Bisher stand die
   ganze Nutzlast in `signale.jsonl`, auch Eingaben und Ausgaben der Werkzeuge. Jeder Adapter nennt dafür

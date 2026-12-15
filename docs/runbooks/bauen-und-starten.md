@@ -34,9 +34,10 @@ Dienst nur unter Windows läuft. Die Kurzform ist dort ein Shell-Skript; `tnn.cm
 Windows-Ordner. Ein Verweis auf `tnn` aus einem Ordner im Suchpfad (`ln -s <ordner>/tnn ~/bin/tnn`) genügt,
 um es von überall zu rufen.
 
-Auf einem Tag `v<Version>` tut `.github/workflows/release.yml` dasselbe je Plattform und hängt die Archive
-an einen Release-Entwurf; veröffentlicht wird der von Hand. Was das Signieren dort braucht, steht in
-`signing.md`. Der Workflow ist bisher nie gelaufen (Plan 0006, Punkt 20).
+Auf einem Tag `v<Version>` prüft `.github/workflows/release.yml` die Version und legt einen Release-Entwurf
+an; gebaut und signiert wird dort nichts. Das Windows-Archiv entsteht mit dem Befehl oben am eigenen
+Rechner und wird von Hand an den Entwurf gehängt, Linux-Archive trägt ein Release bisher nicht (Plan 0006,
+Punkt 49; der Ablauf steht in `signing.md`). Der Workflow ist bisher nie gelaufen (Plan 0006, Punkt 20).
 
 ## Starten
 

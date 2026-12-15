@@ -1,10 +1,12 @@
 name: release
 
-# Auf Tag v<Version>: Version gegen VersionPrefix prüfen, je Plattform den ganzen Programmordner bauen,
-# unter Windows beide Programme signieren (Secrets SIGN_PFX_BASE64, SIGN_PFX_PASSWORD) und prüfen, den
-# Ordner in ein Archiv packen und an einen Release-Entwurf hängen. Veröffentlicht wird der Entwurf von Hand.
-#   tirnanog-<Version>-win-x64.zip        Befehlszeile, Oberfläche und alles, was sie brauchen
-#   tirnanog-<Version>-linux-*.tar.gz     nur die Befehlszeile; der Dienst läuft dort noch nicht
+# Auf Tag v<Version>: Version gegen VersionPrefix prüfen und einen Release-Entwurf anlegen. Gebaut, signiert
+# und angehängt wird hier nichts (Plan 0006, Punkt 49; Entscheidung des Nutzers vom 2026-12-15):
+#   - Das Windows-Archiv tirnanog-<Version>-win-x64.zip baut und signiert der Nutzer am eigenen Rechner und
+#     hängt es von Hand an den Entwurf (docs/runbooks/signing.md). Das Zertifikat verlässt den Rechner
+#     nicht; dieser Workflow kennt kein Secret dafür.
+#   - Linux-Archive gibt es nicht, solange der Dienst dort nicht läuft (Plan 0006, Punkt 11).
+# Veröffentlicht wird der Entwurf von Hand.
 on:
   push:
     tags: ["v*"]
@@ -31,52 +33,5 @@ jobs:
         run: >-
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME"
           --notes "Siehe CHANGELOG.md. Windows: das Archiv win-x64 entpacken und TirNaNog.App.exe starten
-          (braucht die .NET-10-Desktop-Laufzeit und die WebView2-Laufzeit). Linux: nur die Befehlszeile;
-          der Dienst läuft dort noch nicht."
-
-  build:
-    needs: prepare
-    name: build (${{ matrix.rid }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - { rid: win-x64, os: windows-latest, archive: ".zip" }
-          - { rid: linux-x64, os: ubuntu-24.04, archive: ".tar.gz" }
-          - { rid: linux-arm64, os: ubuntu-24.04-arm, archive: ".tar.gz" }
-    env:
-      CI: "true"
-      DOTNET_NOLOGO: "true"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
-        with:
-          global-json-file: global.json
-      - name: Bauen und packen (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq clang zlib1g-dev
-          sh scripts/publish.sh "${{ matrix.rid }}" "artifacts/tirnanog-${GITHUB_REF_NAME#v}-${{ matrix.rid }}.tar.gz"
-      - name: Bauen (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./scripts/publish.ps1 -Out artifacts/${{ matrix.rid }}
-      # Die Secrets sieht nur dieser Schritt, nicht der Bau.
-      - name: Signieren und prüfen
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
-          SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
-        run: ./scripts/sign.ps1 -Files artifacts/${{ matrix.rid }}/tirnanog.exe, artifacts/${{ matrix.rid }}/TirNaNog.App.exe
-      - name: Packen (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./scripts/publish.ps1 -Out artifacts/${{ matrix.rid }} -Archive "artifacts/tirnanog-$($env:GITHUB_REF_NAME.Substring(1))-${{ matrix.rid }}.zip" -PackOnly
-      - name: An den Release hängen
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" "artifacts/tirnanog-${GITHUB_REF_NAME#v}-${{ matrix.rid }}${{ matrix.archive }}" --clobber
+          (braucht die .NET-10-Desktop-Laufzeit und die WebView2-Laufzeit). Der Dienst läuft bisher nur
+          unter Windows; Archive für andere Plattformen gibt es noch nicht."
