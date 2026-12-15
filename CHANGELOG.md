@@ -339,6 +339,12 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Zwei Tests scheiterten auf dem Windows-Rechner der CI, der für den Testlauf gut zehnmal so lange braucht
+  wie ein Arbeitsrechner: in `WorktreeGitAnswerTests` lief die kurze Frist auch bei einem Aufruf ab, dem
+  `git` antworten sollte, und in `HostLeftoverTests` erwartete ein Test gleich nach dem Aufruf einen Stand,
+  den der Dienst unter Last nicht immer erreicht. Die Tests wiederholen jetzt, was an der Geschwindigkeit
+  hängt. Am Dienst ändert sich nichts
+  (Plan 0006, Punkt 66).
 - Antwortete `git` einem Worktree-Befehl nicht, hieß es „Kein Git-Repo, oder git fehlt" (Plan 0006,
   Punkte 55 und 59; Vertrag 0004, N54). Dafür gibt es jetzt den eigenen Fehlercode `-32020` mit der Meldung
   „git antwortet nicht: <Ordner>" – bei `worktree.list`, `worktree.create`, `worktree.remove` und

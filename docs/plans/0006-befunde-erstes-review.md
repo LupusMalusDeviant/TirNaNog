@@ -1197,6 +1197,46 @@ Ansicht beheben, dann pushen, ohne dritte Runde.
     als in Punkt 61 (dort die ganze Frist von `git`). Gehört mit Punkt 62 zusammen: beide verlangen, dass
     Zustandswechsel und Mitteilung je Projekt in einer Reihenfolge laufen. Nicht nachgestellt.
 
+### Aus der CI nach dem fünften Push (2026-12-15)
+
+Der Lauf zu `38b81da` war im Job `verify (windows-latest)` zweimal rot, je mit einem anderen Test (2726
+Tests, je 1 fehlgeschlagen); Ubuntu, `brokkr-check` und `security` grün. Keiner der beiden Tests und keine
+Datei, die sie prüfen, war in dem Push geändert.
+
+66. [erledigt] [Claude-prüfbar] **Zwei Tests hängen an der Geschwindigkeit des Rechners** (wie Punkt 43).
+    (a) `WorktreeGitAnswerTests.A_worktree_whose_changes_cannot_be_read_is_not_removed_without_force(silent:
+    True)`: wo `git` schweigen soll, gibt die Klasse ihm zwei Sekunden – für jeden Aufruf, auch für die, die
+    antworten sollen. Auf dem Windows-Rechner der CI (Testschritt 8 min 46 s, hier 43 s) lief sie bei der
+    Liste der Worktrees ab, und der Dienst sagte zu Recht „git antwortet nicht". (b)
+    `HostLeftoverTests.After_a_command_whose_child_keeps_the_output_open_it_is_read_aside_until_the_child_ends(name:
+    "ausgabe")`: gleich nach dem Aufruf hingen noch zwei Leseaufträge an ihm (erwartet null). Der Test
+    brauchte 4,45 s, das sind die zwei Sekunden des Aufrufs und die zwei, die der Dienst am Ende auf ein
+    abgebrochenes Lesen wartet (`ChildOutput`): vermutlich wurde das Abbrechen dort nicht fertig, und der
+    Dienst nahm seinen anderen Weg – er schließt die Leitung, sobald ihr Leser zurückkommt, und legt nichts
+    beiseite. *Ergebnis:* nur in den Tests. (a) Jeder Aufruf der Klasse, dem `git` antworten soll, wird
+    wiederholt, solange der Dienst `-32020` sagt (er hat dann nichts geändert, N54 b), und die Liste, die
+    „sauber" zeigen soll, bis sie es tut – längstens 60 s; ein Dienst, der falsch antwortet, bleibt rot,
+    nur später. (b) Der Test macht bis zu drei Versuche; einer zählt nicht, wenn nach einer Sekunde noch
+    ein Leseauftrag am Aufruf hängt oder abseits nicht gelesen wird, der dritte zählt, wie er ausgeht.
+    *Nachweis:* (a) nachgestellt mit einer Liste der Worktrees, die einmal länger braucht als die Frist:
+    vorher derselbe Test rot mit der Meldung aus der CI (13 Tests, 1 rot), danach 13 Tests, 0 rot; das
+    Skript dafür ist nicht im Repo. Gegenprobe mit den zwölf Veränderungen aus Schritt 30: 12 von 12 rot;
+    drei davon brauchen jetzt 142 bis 263 s statt 40 s, weil die Tests auf eine Antwort warten, die nie
+    stimmt. (b) **nicht nachgestellt**: die Ursache ist aus der Dauer geschlossen, nicht gesehen. Neben 32
+    rechnenden Prozessen waren die beiden Klassen vor der Änderung in 5 von 5 Läufen grün, der ganze
+    Testlauf auf zwei Kernen (176 s) und auf einem (347 s) auch – die Langsamkeit der CI ließ sich über die
+    Rechenzeit nicht nachstellen. **Der Preis bei (b):** ein Fehler im Dienst, der das Beiseitelegen nur
+    manchmal verhindert, fällt seltener auf; einer, der es immer verhindert, weiterhin.
+67. [Claude-prüfbar] **Dieselbe Annahme steckt in weiteren Tests** (aus Punkt 66, nicht geändert). (a) Die
+    kurze Frist für Aufrufe, die antworten sollen: `WorktreeUnansweredTests` (das Anlegen von Projekt und
+    Worktree vor jedem Test) und `ProjectCommandTests.New_with_worktree_says_that_git_does_not_answer`;
+    in `WorktreeUnansweredTests` zählen Tests zudem Zeilen im Protokoll und Mitteilungen, ein Wiederholen
+    wie in Punkt 66 a reicht dort nicht. (b) Das Nachsehen gleich nach dem Aufruf in `HostLeftoverTests`:
+    `Beyond_the_limit…` (`LeftoverReads` 2) und `After_a_command_that_was_ended_for_taking_too_long…`
+    (`OpenReads` 0). (c) Ob die zwei Sekunden, die der Dienst auf ein abgebrochenes Lesen wartet, auf
+    einem langsamen Rechner zu knapp sind, ist eine Frage an den Dienst, nicht an die Tests; dazu müsste
+    der Fall erst gesehen sein. Rot war keiner dieser Tests in der CI.
+
 ## Risiken
 
 - Die Befunde 7 bis 12 und 14 stammen aus einem Lesen des Codes, nicht aus einem Lauf. Einer oder mehrere

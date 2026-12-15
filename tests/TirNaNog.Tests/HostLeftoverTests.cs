@@ -34,15 +34,31 @@ public sealed class HostLeftoverTests : IDisposable
             [first, "start \"\" /b ping -n 7 127.0.0.1" + windows],
             [first.StartsWith("rem", StringComparison.Ordinal) ? ":" : first, "sleep 6" + unix + " &"],
             0);
-        var host = new SystemHost();
-
-        host.Run(script, [], Limits.Silence).ShouldNotBeNull().Output.ShouldBeNull();
 
         // Unter Windows erbt das Kind beide Leitungen, auch wenn es eine davon umlenkt.
+        var aside = OperatingSystem.IsWindows() ? 2 : open;
+
+        // Beiseite liest der Dienst nur, was sich am Ende des Aufrufs in dessen Frist abbrechen ließ; sonst
+        // schließt er die Leitung, sobald ihr Leser zurückkommt (ChildOutput). Auf einem ausgelasteten Rechner
+        // reicht die Frist nicht immer, und dann zeigt der Versuch nichts (Plan 0006, Punkt 66). Dreimal
+        // hintereinander ist kein Zufall mehr: der letzte Versuch zählt, wie er ausgeht.
+        SystemHost host;
+        var attempt = 0;
+        do
+        {
+            host = new SystemHost();
+            host.Run(script, [], Limits.Silence).ShouldNotBeNull().Output.ShouldBeNull();
+        }
+        while (!Settled(host, aside) && ++attempt < 3);
+
         host.OpenReads.ShouldBe(0);
-        host.LeftoverReads.ShouldBe(OperatingSystem.IsWindows() ? 2 : open);
+        host.LeftoverReads.ShouldBe(aside);
         Wait.Eventually(() => host.LeftoverReads == 0, TimeSpan.FromSeconds(20)).ShouldBeTrue();
     }
+
+    /// <summary>Am Aufruf hängt kein Lesen mehr, und abseits liest der Dienst so viele Leitungen wie erwartet.</summary>
+    private static bool Settled(SystemHost host, int aside) =>
+        Wait.Eventually(() => host.OpenReads == 0, TimeSpan.FromSeconds(1)) && host.LeftoverReads == aside;
 
     /// <summary>
     /// Das Kind schreibt nach fünf Sekunden noch gut hundert Kilobyte in die geerbte Ausgabe und legt danach

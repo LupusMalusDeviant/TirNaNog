@@ -21,6 +21,41 @@ public sealed class WorktreeGitAnswerTests
 
     private static async Task<RpcException> FailsAsync(Func<Task> call) => await Should.ThrowAsync<RpcException>(call);
 
+    /// <summary>
+    /// Ein Aufruf, dem git antworten soll. Wo der Test git die kurze Frist gibt, um ihr Ablaufen abzuwarten,
+    /// gilt sie auch für diese Aufrufe, und auf einem ausgelasteten Rechner läuft sie auch bei ihnen einmal ab
+    /// (Plan 0006, Punkt 66). Der Dienst sagt dann „git antwortet nicht" und hat nichts geändert
+    /// (Vertrag 0004, N54 b), oder er kennt die Änderungen eines Ordners nicht; der Test fragt noch einmal.
+    /// </summary>
+    /// <param name="complete">Was die Antwort zeigen muss, damit git wirklich jedem Aufruf geantwortet hat.</param>
+    private static async Task<T> AnsweredAsync<T>(Func<Task<T>> call, Func<T, bool>? complete = null)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                var result = await call();
+                if (complete is null || complete(result) || watch.Elapsed > Limits.Answer)
+                {
+                    return result;
+                }
+
+                await Task.Delay(50, Cancel);
+            }
+            catch (RpcException e) when (e.Code == ErrorCodes.GitUnanswered && watch.Elapsed < Limits.Answer)
+            {
+                // Die Frist ist bei einem Aufruf abgelaufen, der antworten sollte: noch einmal.
+            }
+        }
+    }
+
+    private static Task<bool> AnsweredAsync(Func<Task> call) => AnsweredAsync(async () =>
+    {
+        await call();
+        return true;
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -31,10 +66,12 @@ public sealed class WorktreeGitAnswerTests
         var client = await hub.ConnectAsync();
         var worktree = await WorktreeAsync(hub, client, fake);
         fake.Clean(true);
-        var clean = await client.ListWorktreesAsync("projekt", Cancel);
+        var clean = await AnsweredAsync(
+            () => client.ListWorktreesAsync("projekt", Cancel),
+            list => list.All(w => !w.Dirty));
 
         Unreadable(fake, silent);
-        var listed = await client.ListWorktreesAsync("projekt", Cancel);
+        var listed = await AnsweredAsync(() => client.ListWorktreesAsync("projekt", Cancel));
 
         clean.Select(w => w.Dirty).ShouldBe([false, false]);
         listed.Select(w => w.Path).ShouldBe([clean[0].Path, worktree.Path]);
@@ -52,10 +89,11 @@ public sealed class WorktreeGitAnswerTests
         var worktree = await WorktreeAsync(hub, client, fake);
 
         Unreadable(fake, silent);
-        var refused = await FailsAsync(() => client.RemoveWorktreeAsync(new WorktreeRemoveParams("projekt", worktree.Path), Cancel));
+        var refused = await FailsAsync(() => AnsweredAsync(
+            () => client.RemoveWorktreeAsync(new WorktreeRemoveParams("projekt", worktree.Path), Cancel)));
         fake.Clean(true);
         Readable(fake);
-        var still = await client.ListWorktreesAsync("projekt", Cancel);
+        var still = await AnsweredAsync(() => client.ListWorktreesAsync("projekt", Cancel));
 
         refused.Code.ShouldBe(ErrorCodes.WorktreeFailed);
         refused.Message.ShouldContain("nicht feststellen");
@@ -79,7 +117,8 @@ public sealed class WorktreeGitAnswerTests
         var worktree = await WorktreeAsync(hub, client, fake);
 
         Unreadable(fake, silent);
-        await client.RemoveWorktreeAsync(new WorktreeRemoveParams("projekt", worktree.Path, Force: true), Cancel);
+        await AnsweredAsync(
+            () => client.RemoveWorktreeAsync(new WorktreeRemoveParams("projekt", worktree.Path, Force: true), Cancel));
 
         fake.CallsOf("worktree remove").Single().ShouldStartWith("worktree remove --force ");
     }
@@ -112,11 +151,14 @@ public sealed class WorktreeGitAnswerTests
         var git = new Git(fake.Program, For(silent));
         var folder = Path.GetTempPath();
 
-        var clean = git.Changes(folder, out var nothing);
+        // Mit der kurzen Frist kann schon der Aufruf, der antworten soll, einmal zu lange brauchen: noch einmal.
+        IReadOnlyList<string>? clean = null;
+        string? nothing = null;
+        Wait.Eventually(() => (clean = git.Changes(folder, out nothing)) is not null, Limits.Answer);
         Unreadable(fake, silent);
         var unknown = git.Changes(folder, out var failure);
 
-        clean.ShouldBeEmpty();
+        clean.ShouldNotBeNull().ShouldBeEmpty();
         nothing.ShouldBeNull();
         unknown.ShouldBeNull();
         failure.ShouldNotBeNull().ShouldContain(silent ? "nicht geantwortet" : "index file corrupt");
@@ -217,7 +259,8 @@ public sealed class WorktreeGitAnswerTests
     {
         var folder = Directory.CreateDirectory(Path.Combine(hub.DataDir, "projekt")).FullName;
         await client.AddProjectAsync(folder, null, Cancel);
-        var worktree = await client.CreateWorktreeAsync(new WorktreeCreateParams("projekt", "a"), Cancel);
+        var worktree = await AnsweredAsync(
+            () => client.CreateWorktreeAsync(new WorktreeCreateParams("projekt", "a"), Cancel));
         fake.Worktrees(folder, worktree.Path);
         return worktree;
     }
