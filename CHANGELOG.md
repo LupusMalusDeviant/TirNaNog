@@ -347,6 +347,10 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   null offene Leseaufträge erwarteten, warten sie höchstens eine Sekunde darauf, weil der Dienst erst einen
   Augenblick nach der Rückkehr herunterzählt. Am Dienst ändert sich nichts
   (Plan 0006, Punkte 66, 69 und 72).
+- Zwei Tests mit einer wirklichen Shell im ConPTY (`EndToEndTests`, `ConPtyTests`) sagen bei abgelaufener
+  Frist, was sie bis dahin gelesen haben; vorher blieb nach einem roten Lauf offen, ob die Shell langsam
+  war oder nichts schrieb. `EndToEndTests` wartet 60 s statt 30. Die Ursache des einen roten Laufs in der
+  CI ist offen (Plan 0006, Punkt 73).
 - Antwortete `git` einem Worktree-Befehl nicht, hieß es „Kein Git-Repo, oder git fehlt" (Plan 0006,
   Punkte 55 und 59; Vertrag 0004, N54). Dafür gibt es jetzt den eigenen Fehlercode `-32020` mit der Meldung
   „git antwortet nicht: <Ordner>" – bei `worktree.list`, `worktree.create`, `worktree.remove` und

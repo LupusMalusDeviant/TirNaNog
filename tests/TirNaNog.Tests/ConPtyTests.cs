@@ -46,8 +46,19 @@ public sealed class ConPtyTests
         timeout.CancelAfter(Limit);
         while (marker is null || !seen.ToString().Contains(marker, StringComparison.Ordinal))
         {
-            var read = await Task.Run(() => pty.Output.Read(buffer, 0, buffer.Length), timeout.Token)
-                .WaitAsync(timeout.Token);
+            int read;
+            try
+            {
+                read = await Task.Run(() => pty.Output.Read(buffer, 0, buffer.Length), timeout.Token)
+                    .WaitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException) when (!Cancel.IsCancellationRequested)
+            {
+                // Was bis dahin kam, sagt, ob das Programm nur langsam war oder nichts schrieb (Plan 0006, Punkt 73).
+                throw new TimeoutException(
+                    $"Nach {Limit.TotalSeconds:0} s stand „{marker}“ nicht in der Ausgabe. Gelesen: „{seen}“");
+            }
+
             if (read == 0)
             {
                 break;

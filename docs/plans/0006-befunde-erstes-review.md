@@ -1298,6 +1298,25 @@ Datei, die sie prüfen, war in dem Push geändert.
     bleiben (eine davon ist Punkt 70). **Nicht gezeigt:** der Fall selbst – er ist nicht nachgestellt; und
     ob er oder der Engpass aus Punkt 69 die Läufe in der CI rot machte, ist nicht getrennt. Diese
     Behebung hat kein Review gesehen.
+73. [Claude-prüfbar] **Eine Shell im ConPTY schreibt manchmal lange nichts** (aus dem Lauf der CI zu
+    `0023826`; Ursache offen). Der erste Versuch des Jobs `verify (windows-latest)` war rot (2726 Tests,
+    2719 bestanden, 1 fehlgeschlagen, 6 übersprungen):
+    `EndToEndTests.A_real_shell_runs_in_a_session_and_answers_what_is_typed` – die wirkliche PowerShell in
+    der Sitzung zeigte in 30 s nicht, was getippt wurde; der Test brauchte 37,8 s, hier braucht er 1,0 s.
+    Die Wiederholung desselben Jobs war grün (2726 / 2720 / 0 / 6), beide Versuche auf demselben Abbild.
+    Die drei Tests aus den Punkten 66, 69 und 72 waren in beiden Versuchen grün. Danach hier einmal
+    dasselbe Bild an anderer Stelle: `ConPtyTests.Kill_ends_the_whole_process_tree` im Prüflauf rot
+    (2726 / 2718 / 1 / 7), die PowerShell im ConPTY schrieb in 20 s ihre Zeile nicht; in zwölf Läufen
+    gleich danach nicht wieder (12 von 12 grün, je 2726 Tests). *Nicht bekannt:* ob die Shell nur langsam
+    begann oder nichts schrieb – beide Tests verwarfen, was sie bis dahin gelesen hatten. Und ob es mit
+    Punkt 69 zusammenhängt: vor den 32 Arbeitsfäden ist keiner der beiden Tests rot gesehen worden, weder
+    hier noch in der CI, danach jeder einmal; gemessen ist der Zusammenhang nicht, und zwei
+    Fälle tragen keinen Schluss. *Getan (nur an den Tests):* beide sagen bei abgelaufener Frist, was aus
+    dem ConPTY kam; `EndToEndTests` wartet 60 s statt 30 (`Limits.Answer`). Die längere Frist ist eine
+    Vermutung, die Ausgabe ist der Nachweis beim nächsten Mal. *Nachweis:* mit einer Marke, die nie kommt,
+    wird der Test nach 60 s rot und zeigt die ganze Ausgabe der Shell (1 Test, 1 rot); danach
+    zurückgenommen. **Offen:** die Ursache. Kommt es wieder, entscheidet die gezeigte Ausgabe, ob es an
+    der Frist liegt, am Starten der Shell oder am Weg der Eingabe im Dienst.
 
 ## Risiken
 

@@ -81,12 +81,23 @@ public sealed partial class EndToEndTests
     private static async Task<string> ReadUntilAsync(Stream stream, Regex marker)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
-        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        timeout.CancelAfter(Limits.Answer);
         var text = new StringBuilder();
         var buffer = new byte[4096];
         while (!marker.IsMatch(text.ToString()))
         {
-            var read = await stream.ReadAsync(buffer, timeout.Token);
+            int read;
+            try
+            {
+                read = await stream.ReadAsync(buffer, timeout.Token);
+            }
+            catch (OperationCanceledException) when (!Cancel.IsCancellationRequested)
+            {
+                // Was bis dahin kam, sagt, ob die Shell nur langsam war oder die Eingabe nie ankam (Plan 0006, Punkt 73).
+                throw new TimeoutException(
+                    $"Nach {Limits.Answer.TotalSeconds:0} s stand „{marker}“ nicht in der Ausgabe der Shell. Gelesen: „{text}“");
+            }
+
             if (read == 0)
             {
                 break;
