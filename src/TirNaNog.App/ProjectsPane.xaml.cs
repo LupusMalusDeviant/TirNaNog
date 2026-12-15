@@ -232,7 +232,9 @@ public partial class ProjectsPane : UserControl
             .Where(s => s.ProjectId == project.Id && !StateMachine.IsFinal(s.State))
             .Select(s => s.Id)
             .Order(StringComparer.Ordinal));
-        var stamp = $"{project.Id}|{project.Git}|{project.GitUnanswered}|{project.WorktreeRoot}|{project.Sessions}|{running}";
+        // Ob git zuletzt geantwortet hat, gehört nicht dazu: schweigt es, bleibt die zuletzt geladene Tabelle
+        // stehen, statt dass ein neues Laden an demselben git scheitert (Vertrag 0004, N53).
+        var stamp = $"{project.Id}|{project.Git}|{project.WorktreeRoot}|{project.Sessions}|{running}";
         if (stamp == _loadedStamp)
         {
             return;

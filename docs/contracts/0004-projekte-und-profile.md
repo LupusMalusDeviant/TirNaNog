@@ -976,6 +976,10 @@ Was bleibt:
   ausging – nicht, dass eben gelesen wurde.
 - **Ein Stand, der gelesen wurde und seither alt ist, trägt keinen Hinweis:** antwortet `git`, gilt der
   Stand als gelesen, bis zum nächsten Takt.
+- **Die Tabelle der Worktrees lädt nicht neu, nur weil das Feld wechselt:** solange `git` schweigt, bleibt
+  die zuletzt geladene stehen. Wer ein Projekt aber erst auswählt, während `git` gar nicht antwortet, liest
+  unter „Worktrees" weiter „Kein Git-Repo, oder git fehlt": `worktree.list` unterscheidet eine abgelaufene
+  Frist nicht von einem Nein (Plan 0006, Punkte 54 und 55).
 
 Nachweis:
 
@@ -996,8 +1000,11 @@ Nachweis:
   `project ls` zeigte `main * ?` und `?`; nachdem `git` wieder antwortete, war beides weg. Was UI Automation
   für die Zeilen nennt, enthält „git antwortet nicht".
 
-Nicht geprüft: ein `git`, das am Fenster wirklich hängt (die Probe ließ `status` scheitern, N50 c; das
-Hängen decken die Tests zu N49 ab); ein wirkliches Vorleseprogramm; die ausgelieferte Fassung in `dist\`.
+Nach dem Review vor dem Push kam eine zweite Probe dazu, mit einem `git`, das auf keinen Aufruf antwortet:
+am gezeigten Projekt stehen Hinweis und zuletzt geladene Tabelle der Worktrees nebeneinander (Plan 0006,
+Punkt 54).
+
+Nicht geprüft: ein wirkliches Vorleseprogramm; die ausgelieferte Fassung in `dist\`.
 Bei 940 Pixeln Breite schneidet die Liste das Ende der Zeile ab („· zu…"); das Warnzeichen davor bleibt.
 
 ## Befund zur Bindung je CLI – abgenommen am 2026-12-09

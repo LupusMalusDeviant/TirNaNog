@@ -1071,6 +1071,40 @@ Abgefragt und beantwortet; was daraus zu bauen ist, steht als neuer Punkt darunt
     verzögert, macht den Test wieder rot. Ohne Frist ginge es nur, wenn der Client sagte, wann er zum
     zweiten Mal wartet – das wäre eine Änderung am Code für einen Test.
 
+### Aus dem Review vor dem vierten Push (2026-12-15)
+
+Drei Befunde, alle mittel; keiner zu Sicherheit oder Datenverlust. Der dritte traf den eben gebauten
+Punkt 51 und ist in seinem neuen Teil behoben (Punkt 54); der Rest steht als offene Punkte hier.
+
+54. [erledigt] [Claude-prüfbar] **Schweigt `git` ganz, lud die Ansicht die Worktrees neu und zeigte „Kein Git-Repo".**
+    Mit Punkt 51 gehörte das neue Feld zu dem, woran die Ansicht „Projekte" erkennt, dass sie die Worktrees
+    neu laden muss. Fiel `git` für ein gezeigtes Projekt aus, lud sie neu, das Laden scheiterte an
+    demselben `git`, und unter „Worktrees" stand „Kein Git-Repo, oder git fehlt" – neben dem richtigen
+    Hinweis. *Ergebnis:* das Feld gehört nicht mehr dazu; solange `git` schweigt, bleibt die zuletzt
+    geladene Tabelle stehen. *Nachweis:* kein Test – an die Stelle reicht keiner. Am laufenden Fenster
+    gegen einen Probe-Dienst gesehen, mit einem `git`, das auf keinen Aufruf antwortet: Hinweis und
+    Tabelle stehen nebeneinander, die Meldung kommt nicht. Die Probe zu Punkt 51 hatte nur `status`
+    scheitern lassen und den Fehler deshalb nicht gezeigt.
+55. [Claude-prüfbar] **Wer ein Projekt erst auswählt, während `git` hängt, liest „Kein Git-Repo, oder git
+    fehlt".** `worktree.list` fragt `git`, ob der Ordner ein Arbeitsbaum ist, und unterscheidet eine
+    abgelaufene Frist nicht von einem Nein (`-32008`). Das bestand vor Punkt 51; seither steht die Meldung
+    neben dem Hinweis, der es besser weiß. Am Fenster gesehen (dieselbe Probe wie Punkt 54). Erst der
+    Nachtrag zu Vertrag 0004 zur Abnahme – was `worktree.list` und die Ansicht sagen, wenn `git` nicht
+    antwortet –, dann der Bau.
+56. [Claude-prüfbar] **Ein Aufruf, der auf seine Reihe wartet, zählt beim Verdrängen schon mit** (`OutputDrain`,
+    N37 h). Er trägt seinen Befehl ein, bevor er an der Reihe ist. Der Aufruf vor ihm verdrängt deshalb
+    für beide, in seiner eigenen Frist: lässt sich ein alter Leser erst kurz vor deren Ende anhalten und
+    der nächste nicht mehr, weicht er zuletzt selbst – obwohl die Frist des Wartenden für den zweiten
+    gereicht hätte. Verdrängt wird dann einer zu viel, nie einer zu wenig; die Grenze hält. Braucht zwei
+    Befehle, die binnen zwei Sekunden enden, und Leser, die sich fast die ganze Frist nicht anhalten
+    lassen. Vorschlag aus dem Review: erst eintragen, wenn der Aufruf an der Reihe ist.
+57. [Claude-prüfbar] **Der Release-Bau am eigenen Rechner ist nicht an den Tag gebunden** (aus Punkt 49). Die
+    CI prüft die Version des Tags; das Archiv entsteht danach aus dem Arbeitsstand, der gerade da ist, und
+    `scripts\publish.ps1` packt alles aus dem Ausgabeordner, auch was von einem früheren Bau dort liegt.
+    Beide Programme können gültig signiert sein und trotzdem nicht dem Tag entsprechen. Vor dem ersten
+    Release (Punkt 20) zu klären: der Bau vom Tag-Commit und von einem sauberen Stand, ein frischer
+    Ausgabeordner, und die Fassung, die `tirnanog.exe` meldet, gegen die des Archivs.
+
 ## Risiken
 
 - Die Befunde 7 bis 12 und 14 stammen aus einem Lesen des Codes, nicht aus einem Lauf. Einer oder mehrere
