@@ -1021,7 +1021,7 @@ neuer Versuch lohnt.
 |---|---|---|
 | N54 a | Fehlercodes | **Ein neuer Code `-32020`: `git` hat nicht geantwortet.** Die Meldung nennt den Ordner („git antwortet nicht: <Ordner>"). `-32008` heißt wieder nur, was es sagt: `git` hat geantwortet, und der Ordner ist kein Arbeitsbaum – oder `git` fehlt. |
 | N54 b | `worktree.list`, `worktree.create`, `worktree.remove`, `session.create` mit `worktree` | **`-32020` kommt, wenn eine der beiden Fragen vor dem Befehl ohne Antwort bleibt:** die Frage nach dem Arbeitsbaum oder die Liste der Worktrees. Geändert hat der Befehl dann nichts: kein Worktree ist angelegt oder entfernt, keine Sitzung entstanden. |
-| N54 c | N53 a, Datentyp `Project` | **Ein solcher Befehl zählt als Lesen ohne Antwort.** Das Projekt bekommt `gitUnanswered: true` – mitgeteilt mit `project.changed`, bevor der Fehler zurückkommt –, und der Dienst liest den Stand mit dem nächsten Takt neu, nicht erst nach 30 Sekunden. Antwortet `git` dann, wechselt das Feld zurück und wird wieder mitgeteilt (N53 d). So folgt auf jedes `-32020` eine Mitteilung, sobald `git` wieder antwortet. |
+| N54 c | N53 a, Datentyp `Project` | **Ein solcher Befehl zählt als Lesen ohne Antwort.** Das Projekt bekommt `gitUnanswered: true` – mitgeteilt mit `project.changed`; in welcher Reihenfolge Mitteilung und Fehler beim Client ankommen, ist nicht zugesichert (geändert am 2026-12-15, abgenommen) –, und der Dienst liest den Stand mit dem nächsten Takt neu, nicht erst nach 30 Sekunden. Antwortet `git` dann, wechselt das Feld zurück und wird wieder mitgeteilt (N53 d). So folgt auf jedes `-32020` eine Mitteilung, sobald `git` wieder antwortet. |
 | N54 d | N49, Protokoll des Dienstes | **Am Git-Stand des Projekts ändert der Befehl nichts** (N49 gilt: der letzte bekannte bleibt). Das Protokoll nennt das Schweigen wie bisher einmal, nicht je Befehl. |
 | N54 e | Vertrag 0002, Fassung | **`protocol` bleibt `2`.** Ein älterer Client kennt den Code nicht und zeigt die Meldung des Dienstes; die stimmt dann schon. |
 | N54 f | Oberfläche, Ansicht „Projekte" | **Unter „Worktrees" steht bei `-32020`: „git antwortet gerade nicht. Die Worktrees lassen sich im Augenblick nicht lesen."** – nicht mehr „Kein Git-Repo". War schon eine Tabelle geladen, bleibt sie stehen, und es steht nichts darunter: der Hinweis im Kopf (N53 g) sagt es. |
@@ -1042,9 +1042,16 @@ Was bleibt:
 
 Gebaut am 2026-12-15 (Plan 0006, Punkte 55 und 59). Dazu gehört, was die Tabelle oben nicht eigens nennt:
 
-- **„Während ein Laden noch lief" (N54 g) heißt:** in dieser Zeit hat das Projekt von „ohne Antwort" auf
-  „antwortet" gewechselt. Endet das Laden danach mit `-32020`, lädt die Ansicht einmal sofort nach; scheitert
-  auch das, wartet sie auf die nächste Mitteilung.
+- **„Während ein Laden noch lief" (N54 g) heißt:** endet ein Laden mit `-32020`, und sagt das Projekt zu
+  diesem Zeitpunkt „antwortet", dann ist die Mitteilung schon gekommen, und die Ansicht lädt gleich noch
+  einmal. Sagt es „ohne Antwort", wartet sie auf die Mitteilung. Jeder Versuch dauert beim Dienst so lange
+  wie die Frist von `git`; ein `git`, das dem Lesen des Standes antwortet und der Liste der Worktrees nie,
+  wird so alle paar Sekunden wieder gefragt (Plan 0006, Punkt 60).
+- **Die Reihenfolge von Mitteilung und Fehler sichert der Dienst nicht zu** (N54 c, so gefasst am
+  2026-12-15): Mitteilungen laufen über eine Warteschlange, die Fehlerantwort wird direkt geschrieben. Die
+  erste Fassung sagte „bevor der Fehler zurückkommt"; der Test dazu wurde im Prüflauf unter Windows einmal
+  rot (Plan 0006, Punkt 63). In einem sehr engen Zeitfenster kann die Mitteilung ganz ausbleiben; das ist
+  offen (Punkt 62). Die Ansicht hält beides aus.
 - **Wer das Projekt neu wählt, lädt neu**, auch solange `git` schweigt: das fragt der Nutzer, nicht die
   Ansicht von sich aus. Dasselbe gilt nach einer neuen Verbindung zum Dienst.
 - **Eine Meldung unter „Worktrees" bleibt stehen, bis ein Laden gelingt** oder ein anderes Projekt gewählt
@@ -1055,11 +1062,12 @@ Gebaut am 2026-12-15 (Plan 0006, Punkte 55 und 59). Dazu gehört, was die Tabell
 Nachweis: `WorktreeUnansweredTests` über den Dienst mit einem Skript an der Stelle von `git` (`-32020` mit
 der Meldung für jeden der vier Befehle und je Frage, und dabei nichts angelegt, nichts entfernt, keine
 Sitzung; `-32008` unverändert bei „kein Repo", bei einer Liste, die mit einem Fehler endet, und bei
-fehlendem `git`; die Mitteilung mit dem Feld ist da, wenn der Fehler zurückkommt, und der Git-Stand
+fehlendem `git`; die Mitteilung mit dem Feld kommt, und der Git-Stand
 bleibt; der nächste Takt liest neu, ohne dass die Uhr des Dienstes weitergeht; zwei Befehle in einem
 Schweigen sind eine Zeile im Protokoll und eine Mitteilung), ein Test in `ProjectCommandTests` für
 `tirnanog new … --worktree`, und `WorktreeLoadTests` für das Modell der Ansicht – darunter die Reihenfolge
-aus Punkt 59. Zusammen 27 neue Tests. Gegenprobe: 33 Veränderungen an Dienst, Fehlercode und Modell, jede
+aus Punkt 59. Zusammen 27 neue Tests, nach dem Review vor dem Push 30 (Plan 0006, Punkte 60 und 61, mit
+einer zweiten Gegenprobe über sechs Veränderungen, jede rot gemeldet). Gegenprobe: 33 Veränderungen an Dienst, Fehlercode und Modell, jede
 gebaut; jede wird von mindestens einem Test rot gemeldet (eine davon erst in einer zweiten Form, die erste
 baute nicht), danach der gute Stand wiederhergestellt und grün. Nach der Gegenprobe fielen noch zwei
 unbenutzte Überladungen in `Git` weg, die ein Architekturtest gemeldet hatte; die veränderten Stellen

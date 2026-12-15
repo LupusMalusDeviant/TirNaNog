@@ -116,7 +116,7 @@ public sealed class WorktreeLoadTests
     public void A_table_that_was_loaded_stays_without_a_note_when_git_does_not_answer()
     {
         var load = Loaded(Project());
-        load.Seen(Project(sessions: 1), []).ShouldBe(WorktreeStep.Load);
+        load.Seen(Project(unanswered: true, sessions: 1), []).ShouldBe(WorktreeStep.Load);
 
         load.Failed(load.Begin(), ErrorCodes.GitUnanswered, Silent, tableShown: true).ShouldBe(WorktreeStep.Keep);
 
@@ -149,7 +149,7 @@ public sealed class WorktreeLoadTests
     /// dieses Laden scheitert danach an seiner Frist. Ohne Nachladen bliebe die Meldung stehen.
     /// </summary>
     [Fact]
-    public void When_git_answered_again_while_a_load_was_running_a_failed_load_is_repeated_once()
+    public void When_git_answered_again_while_a_load_was_running_a_failed_load_is_repeated()
     {
         var load = new WorktreeLoad();
         load.Seen(Project(), []);
@@ -158,14 +158,44 @@ public sealed class WorktreeLoadTests
         load.Seen(Project(), []).ShouldBe(WorktreeStep.Keep);
 
         load.Failed(round, ErrorCodes.GitUnanswered, Silent, tableShown: false).ShouldBe(WorktreeStep.Load);
+    }
 
-        // Das wiederholte Laden beginnt neu: scheitert auch es, wartet die Ansicht auf die nächste Mitteilung.
-        load.Failed(load.Begin(), ErrorCodes.GitUnanswered, Silent, tableShown: false).ShouldBe(WorktreeStep.Keep);
+    /// <summary>
+    /// Plan 0006, Punkt 60: das Fenster reicht mehrere Mitteilungen am Stück herein und zeichnet erst danach.
+    /// Von „schweigt" und „antwortet wieder" in einem Schub sieht die Ansicht nur den Stand am Ende – oder gar
+    /// nichts, wenn der Dienst die Mitteilung nicht loswurde. Sie darf danach nicht auf eine Mitteilung warten,
+    /// die schon gekommen ist.
+    /// </summary>
+    [Fact]
+    public void When_the_project_last_said_that_git_answers_a_load_git_did_not_answer_is_repeated()
+    {
+        var load = new WorktreeLoad();
+        load.Seen(Project(), []);
+        var round = load.Begin();
+        load.Seen(Project(), []).ShouldBe(WorktreeStep.Keep);
+
+        load.Failed(round, ErrorCodes.GitUnanswered, Silent, tableShown: false).ShouldBe(WorktreeStep.Load);
+        load.Note.ShouldBe(ProjectText.WorktreesUnread);
+    }
+
+    /// <summary>Das wiederholte Laden ist ein Laden wie jedes: sagt das Projekt inzwischen „ohne Antwort", wartet die Ansicht.</summary>
+    [Fact]
+    public void A_repeated_load_that_fails_waits_once_the_project_says_git_does_not_answer()
+    {
+        var load = new WorktreeLoad();
+        load.Seen(Project(), []);
+        load.Failed(load.Begin(), ErrorCodes.GitUnanswered, Silent, tableShown: false).ShouldBe(WorktreeStep.Load);
+        var again = load.Begin();
+        load.Seen(Project(unanswered: true), []).ShouldBe(WorktreeStep.Keep);
+
+        load.Failed(again, ErrorCodes.GitUnanswered, Silent, tableShown: false).ShouldBe(WorktreeStep.Keep);
+
+        load.Seen(Project(unanswered: true), []).ShouldBe(WorktreeStep.Keep);
         load.Seen(Project(), []).ShouldBe(WorktreeStep.Load);
     }
 
     [Fact]
-    public void Messages_during_a_load_that_do_not_say_git_answers_again_do_not_repeat_it()
+    public void A_load_git_did_not_answer_is_not_repeated_while_the_project_says_so()
     {
         var load = new WorktreeLoad();
         load.Seen(Project(), []);

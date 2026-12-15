@@ -1136,6 +1136,46 @@ Punkt 51 und ist in seinem neuen Teil behoben (Punkt 54); der Rest steht als off
     das Feld (N54 c). *Nachweis:* `WorktreeLoadTests` spielt die Reihenfolge durch (Rückkehr während des
     Ladens, dann der Fehler); am Fenster ist nur der kurze Ausfall nachgestellt, diese Reihenfolge nicht.
 
+### Aus dem Review vor dem fünften Push (2026-12-15)
+
+Codex (`gpt-6.3-astra`) hat die Punkte 55 und 59 geprüft und vier mittlere Befunde genannt, alle aus dem
+Lesen des Codes, keiner nachgestellt. Keiner hält nach der Regel den Push auf. Entscheidung des Nutzers vom
+2026-12-15: die beiden zur Ansicht und zur Kennung beheben, dann pushen.
+
+60. [erledigt] [Claude-prüfbar] **Kamen „schweigt" und „antwortet wieder" in einem Schub, blieb die Tabelle
+    leer** (mittel; die Lücke in Punkt 59). Das Fenster reicht mehrere Mitteilungen am Stück herein und
+    zeichnet erst danach; das Modell der Ansicht sah den Wechsel dann nicht und wartete nach `-32020` auf
+    eine Mitteilung, die schon gekommen war. *Ergebnis:* das Modell merkt sich den zuletzt gemeldeten Stand
+    statt des Wechsels. Sagt das Projekt nach einem `-32020` „antwortet", lädt die Ansicht gleich noch
+    einmal; sagt es „ohne Antwort", wartet sie auf die Mitteilung. Damit lädt sie auch dann nach, wenn die
+    Mitteilung des Dienstes ganz ausblieb (Punkt 62). *Nachweis:* `WorktreeLoadTests`, vier Tests zu dieser
+    Stelle; Gegenprobe mit fünf Veränderungen, jede rot gemeldet. Nicht am Fenster nachgestellt.
+61. [erledigt] [Claude-prüfbar] **Ein Befehl, der sein Projekt überlebt, teilte es unter der Kennung des
+    Nachfolgers mit** (mittel). Wird ein Projekt entfernt und ein anderer Ordner unter derselben Kennung
+    angelegt, während ein Worktree-Befehl auf `git` wartet, teilte der Befehl danach das alte Projekt mit,
+    und die Oberfläche zeigte unter der Kennung wieder den alten Ordner. Die Schwäche bestand beim Takt
+    schon vorher; mit Punkt 55 kam ein zweiter Weg dorthin. *Ergebnis:* mitgeteilt wird nur der Eintrag,
+    den der Dienst unter der Kennung gerade führt. *Nachweis:* ein Test in `WorktreeUnansweredTests` über
+    den Dienst mit zwei Clients; Gegenprobe: ohne die Prüfung ist er rot.
+62. [Claude-prüfbar] **Liest der Takt genau zwischen dem Setzen des Feldes und dem Mitteilen fertig, geht
+    die Mitteilung verloren** (mittel; `ProjectManager.Unanswered`). Der Befehl setzt `gitUnanswered` unter
+    dem Riegel und teilt danach mit; antwortet `git` einem Lesen genau dazwischen, steht das Feld schon
+    wieder auf „antwortet", und keiner der beiden teilt etwas mit. Der Client bekommt `-32020` ohne
+    `project.changed`. Für die Ansicht ist die Folge mit Punkt 60 geschlossen (sie lädt dann nach); N54 c
+    sagt aber zu, dass mitgeteilt wird. Dazu gehört die Reihenfolge zweier Mitteilungen, die fast
+    gleichzeitig entstehen: sie ist nirgends gesichert. Vorschlag aus dem Review: Zustandswechsel und
+    Mitteilung je Projekt in eine Reihenfolge bringen. Nicht nachgestellt.
+63. [erledigt] [braucht Nutzer/Unreal/Hardware] **„Mitgeteilt, bevor der Fehler zurückkommt" ist auf der Leitung nicht
+    gesichert** (mittel; N54 c). Mitteilungen laufen im Dienst über eine Warteschlange, die Fehlerantwort
+    wird direkt geschrieben; welche zuerst beim Client ankommt, ist nicht festgelegt. Die Ansicht hält
+    beide Reihenfolgen aus. Der Test dazu (`The_project_is_told_as_unanswered_before_the_error_comes_back…`)
+    hing damit am Zeitverhalten und wurde im Prüflauf unter Windows vor dem Push einmal rot (2724 Tests,
+    1 fehlgeschlagen): der Fehler kam vor der Mitteilung. Zu entscheiden war: N54 c ohne zugesicherte
+    Reihenfolge fassen oder die Reihenfolge im Dienst sichern (ein Umbau am Schreiben auf die Pipe).
+    *Entscheidung des Nutzers vom 2026-12-15:* ohne Reihenfolge. *Ergebnis:* N54 c sagt, dass mitgeteilt
+    wird, und sichert keine Reihenfolge gegenüber dem Fehler zu; der Test heißt
+    `The_project_is_told_as_unanswered_and_keeps_its_git_state` und wartet auf die Mitteilung.
+
 ## Risiken
 
 - Die Befunde 7 bis 12 und 14 stammen aus einem Lesen des Codes, nicht aus einem Lauf. Einer oder mehrere

@@ -23,8 +23,8 @@ public enum WorktreeStep
 /// <para>
 /// Geladen wird, wenn sich am Projekt oder an seinen laufenden Sitzungen etwas geändert hat – nicht, weil git
 /// schweigt oder wieder antwortet: eine Tabelle, die steht, bleibt stehen. Hat git dem Laden selbst nicht
-/// geantwortet (<see cref="ErrorCodes.GitUnanswered"/>), wartet die Ansicht auf die Mitteilung, dass es wieder
-/// antwortet, und fragt bis dahin nicht von sich aus.
+/// geantwortet (<see cref="ErrorCodes.GitUnanswered"/>), und sagt das Projekt „ohne Antwort", wartet die Ansicht
+/// auf die Mitteilung, dass es wieder antwortet, und fragt bis dahin nicht von sich aus.
 /// </para>
 /// </summary>
 public sealed class WorktreeLoad
@@ -34,7 +34,6 @@ public sealed class WorktreeLoad
     private bool _failed;
     private bool _waiting;
     private bool _silent;
-    private bool _returned;
 
     /// <summary>Was unter „Worktrees" steht, weil das letzte Laden gescheitert ist; sonst null.</summary>
     public string? Note { get; private set; }
@@ -62,7 +61,6 @@ public sealed class WorktreeLoad
         _round++;
         _failed = false;
         _waiting = false;
-        _returned = false;
         Note = null;
     }
 
@@ -79,9 +77,8 @@ public sealed class WorktreeLoad
             return WorktreeStep.LoadEmpty;
         }
 
-        // Die Mitteilung, dass git wieder antwortet. Kommt sie, während ein Laden läuft, darf dieses Laden
-        // danach nicht mit „git antwortet nicht" enden und liegen bleiben (N54 g).
-        _returned |= _silent && !project.GitUnanswered;
+        // Was das Projekt zuletzt gesagt hat. Gemerkt wird der Stand, nicht der Wechsel: das Fenster reicht
+        // mehrere Mitteilungen am Stück herein, und zu sehen ist dann nur die letzte.
         _silent = project.GitUnanswered;
 
         if (_waiting)
@@ -112,7 +109,6 @@ public sealed class WorktreeLoad
     {
         _failed = false;
         _waiting = false;
-        _returned = false;
         return ++_round;
     }
 
@@ -147,8 +143,11 @@ public sealed class WorktreeLoad
 
         // Steht schon eine Tabelle da, sagt es der Hinweis im Kopf des Projekts (N53 g), und hier steht nichts.
         Note = tableShown ? null : ProjectText.WorktreesUnread;
-        if (_returned)
+        if (!_silent)
         {
+            // Das Projekt sagt, git antworte: die Mitteilung, auf die zu warten wäre, ist schon gekommen –
+            // während dieses Laden lief – oder sie kommt nie. Also gleich noch einmal; jeder Versuch dauert
+            // beim Dienst so lange wie die Frist von git (N54 g).
             return WorktreeStep.Load;
         }
 

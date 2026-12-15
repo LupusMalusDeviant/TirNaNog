@@ -483,7 +483,7 @@ public sealed class ProjectManager
 
     /// <summary>
     /// git hat einem Worktree-Befehl nicht geantwortet. Das zählt wie ein Lesen ohne Antwort: das Projekt sagt
-    /// es, bevor der Fehler zurückgeht, und der nächste Takt liest neu – so folgt auf jeden solchen Fehler eine
+    /// es mit einer Mitteilung, und der nächste Takt liest neu – so folgt auf jeden solchen Fehler eine
     /// Mitteilung, sobald git wieder antwortet (Vertrag 0004, N54 c). Der Git-Stand bleibt der letzte bekannte.
     /// </summary>
     private RpcException Unanswered(Entry entry)
@@ -626,8 +626,11 @@ public sealed class ProjectManager
         bool changed;
         lock (_lock)
         {
-            // Entfernt, während im Hintergrund gelesen wurde: dann gibt es nichts mehr mitzuteilen.
-            changed = _projects.ContainsKey(snapshot.Id) && entry.Published != snapshot;
+            // Entfernt, während im Hintergrund gelesen wurde oder ein Befehl auf git wartete: dann gibt es
+            // nichts mehr mitzuteilen – auch dann nicht, wenn die Kennung inzwischen ein anderes Projekt trägt.
+            changed = _projects.TryGetValue(snapshot.Id, out var current)
+                && ReferenceEquals(current, entry)
+                && entry.Published != snapshot;
             entry.Published = snapshot;
         }
 

@@ -91,10 +91,11 @@ public sealed class WorktreeUnansweredTests
 
     /// <summary>
     /// Hier schweigt nur die Liste der Worktrees. Nach ihr fragt allein der Befehl, der Takt nie: sagt das
-    /// Projekt „ohne Antwort", dann hat es der Befehl gesagt.
+    /// Projekt „ohne Antwort", dann hat es der Befehl gesagt. Ob die Mitteilung vor oder nach dem Fehler beim
+    /// Client ankommt, sichert der Dienst nicht zu (N54 c): der Test wartet auf sie.
     /// </summary>
     [Fact]
-    public async Task The_project_is_told_as_unanswered_before_the_error_comes_back_and_keeps_its_git_state()
+    public async Task The_project_is_told_as_unanswered_and_keeps_its_git_state()
     {
         using var fake = new FakeGit();
         await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Silence));
@@ -104,12 +105,17 @@ public sealed class WorktreeUnansweredTests
 
         fake.SilentAt(GitCommands.WorktreeList, true);
         await FailsAsync(() => client.ListWorktreesAsync("projekt", Cancel));
-        var told = Notified(hub, "projekt").Skip(before).ToList();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        timeout.CancelAfter(Limits.Answer);
+        while (Notified(hub, "projekt").Count == before)
+        {
+            await Task.Delay(20, timeout.Token);
+        }
 
-        // Die Mitteilung ist schon da, wenn der Fehler zurückkommt, und der Git-Stand ist der von vorher.
-        told.ShouldNotBeEmpty();
-        told[0].GitUnanswered.ShouldBeTrue();
-        told[0].Git.ShouldBe(Main);
+        // Die erste Mitteilung nach dem Befehl sagt „ohne Antwort", und der Git-Stand ist der von vorher.
+        var told = Notified(hub, "projekt")[before];
+        told.GitUnanswered.ShouldBeTrue();
+        told.Git.ShouldBe(Main);
     }
 
     /// <summary>
@@ -155,6 +161,46 @@ public sealed class WorktreeUnansweredTests
 
         (SilentLines(hub).Count - lines).ShouldBe(1);
         Flags(hub, "projekt").Skip(before).ShouldBe([true]);
+    }
+
+    /// <summary>
+    /// Plan 0006, Punkt 61: während ein Befehl auf git wartet, wird sein Projekt entfernt, und ein anderer
+    /// Ordner bekommt dieselbe Kennung. Läuft der Befehl danach in seine Frist, teilte er das alte Projekt mit,
+    /// und die Oberfläche zeigte unter der Kennung wieder den alten Ordner.
+    /// </summary>
+    [Fact]
+    public async Task A_command_that_outlives_its_project_does_not_tell_it_under_the_id_of_its_successor()
+    {
+        using var fake = new FakeGit();
+        await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Silence));
+        var client = await hub.ConnectAsync();
+        var waiting = await hub.ConnectAsync(new NotificationLog());
+        await WorktreeAsync(hub, client, fake);
+        var successor = Directory.CreateDirectory(Path.Combine(hub.DataDir, "nachfolger")).FullName;
+
+        fake.SilentAt(GitCommands.WorktreeList, true);
+        var asked = fake.CallsOf("worktree list").Count;
+        var listing = FailsAsync(() => waiting.ListWorktreesAsync("projekt", Cancel));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        timeout.CancelAfter(Limits.Answer);
+        while (fake.CallsOf("worktree list").Count == asked)
+        {
+            await Task.Delay(20, timeout.Token);
+        }
+
+        await client.RemoveProjectAsync("projekt", Cancel);
+        var before = Notified(hub, "projekt").Count;
+        var added = await client.AddProjectAsync(successor, "projekt", Cancel);
+        var failed = await listing;
+
+        // Die Mitteilungen laufen über eine Warteschlange: eine, die noch käme, ist nach dieser Runde da.
+        await client.ListProjectsAsync(Cancel);
+        await Task.Delay(200, Cancel);
+
+        failed.Code.ShouldBe(ErrorCodes.GitUnanswered);
+        added.Id.ShouldBe("projekt");
+        added.Path.ShouldBe(successor);
+        Notified(hub, "projekt").Skip(before).Select(p => p.Path).ShouldAllBe(path => path == successor);
     }
 
     private static Task RunAsync(HubClient client, string command, string worktree) => command switch
