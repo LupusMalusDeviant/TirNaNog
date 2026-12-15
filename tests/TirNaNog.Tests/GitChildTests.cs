@@ -37,8 +37,8 @@ public sealed class GitChildTests : IDisposable
         var git = new Git(Held("liest", "echo true", 0), Limits.Silence);
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var inside = git.IsWorkTree(Cwd);
-        var listed = git.Worktrees(Cwd);
+        var inside = git.IsWorkTree(Cwd, out _);
+        var listed = git.Worktrees(Cwd, out _);
         var changes = git.Changes(Cwd, out var failure);
         var info = git.Info(Cwd, out var answered);
         watch.Stop();
@@ -67,7 +67,7 @@ public sealed class GitChildTests : IDisposable
         var script = Script("offen", ["echo true", "start \"\" /b ping -n 7 127.0.0.1"], ["echo true", "sleep 6 &"], 0);
         var git = new Git(script, Limits.Silence);
 
-        git.IsWorkTree(Cwd).ShouldBeFalse();
+        git.IsWorkTree(Cwd, out _).ShouldBeFalse();
 
         git.OpenReads.ShouldBe(0);
         git.LeftoverReads.ShouldBe(2);
@@ -127,7 +127,7 @@ public sealed class GitChildTests : IDisposable
             0);
         var git = new Git(script, Limits.Silence);
 
-        git.IsWorkTree(Cwd).ShouldBeFalse();
+        git.IsWorkTree(Cwd, out _).ShouldBeFalse();
 
         // Auf einem ausgelasteten Rechner braucht das Kind für seine dreitausend Zeilen über eine halbe Minute.
         Wait.Eventually(() => File.Exists(marker), TimeSpan.FromSeconds(120)).ShouldBeTrue();
@@ -170,7 +170,7 @@ public sealed class GitChildTests : IDisposable
         var script = Script("kurz", ["echo true", "start \"\" /b ping -n 3 127.0.0.1 >nul"], ["echo true", "sleep 2 &"], 0);
         var git = new Git(script, TimeSpan.FromSeconds(10));
 
-        git.IsWorkTree(Cwd).ShouldBeTrue();
+        git.IsWorkTree(Cwd, out _).ShouldBeTrue();
 
         git.OpenReads.ShouldBe(0);
         git.LeftoverReads.ShouldBe(0);
@@ -188,7 +188,7 @@ public sealed class GitChildTests : IDisposable
 
         added.ExitCode.ShouldBe(-1);
         added.Message.ShouldContain("nicht geantwortet");
-        git.IsWorkTree(Cwd).ShouldBeFalse();
+        git.IsWorkTree(Cwd, out _).ShouldBeFalse();
         watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(6));
         git.OpenReads.ShouldBe(0);
         Wait.Eventually(() => git.LeftoverReads == 0, TimeSpan.FromSeconds(5)).ShouldBeTrue();

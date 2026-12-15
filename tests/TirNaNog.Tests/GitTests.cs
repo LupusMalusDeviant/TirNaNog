@@ -107,9 +107,9 @@ public sealed class GitTests
         {
             var git = new Git();
 
-            git.IsWorkTree(folder).ShouldBeFalse();
+            git.IsWorkTree(folder, out _).ShouldBeFalse();
             git.Info(folder, out _).ShouldBeNull();
-            git.Worktrees(folder).ShouldBeNull();
+            git.Worktrees(folder, out _).ShouldBeNull();
         }
         finally
         {
@@ -127,7 +127,7 @@ public sealed class GitTests
         {
             var missing = new Git("git-das-es-nicht-gibt");
 
-            missing.IsWorkTree(folder).ShouldBeFalse();
+            missing.IsWorkTree(folder, out _).ShouldBeFalse();
             missing.Info(folder, out _).ShouldBeNull();
             missing.AddWorktree(folder, Folder, "tnn/a", null).Ok.ShouldBeFalse();
         }
@@ -191,7 +191,7 @@ public sealed class GitTests
         var path = Path.Combine(repo.Root, "projekt.worktrees", "a");
 
         var added = git.AddWorktree(repo.Path, path, "tnn/a", null);
-        var listed = git.Worktrees(repo.Path);
+        var listed = git.Worktrees(repo.Path, out _);
         var removed = git.RemoveWorktree(repo.Path, path, force: false);
 
         added.Ok.ShouldBeTrue(added.Message);

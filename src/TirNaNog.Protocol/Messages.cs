@@ -164,6 +164,13 @@ public static class ErrorCodes
     /// einen Schlüssel und nie ein Passwort.
     /// </summary>
     public const int SecretStore = -32019;
+
+    // Vertrag 0004, N54
+    /// <summary>
+    /// git hat einem Worktree-Befehl in der Frist nicht geantwortet. Anders als <see cref="NoGit"/> sagt das
+    /// nichts über den Ordner; geändert hat der Befehl nichts.
+    /// </summary>
+    public const int GitUnanswered = -32020;
 }
 
 /// <summary>Warum der Schlüsselspeicher ablehnt: <c>data.kind</c> am Fehler -32019 (Vertrag 0009, N7).</summary>

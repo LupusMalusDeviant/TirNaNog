@@ -104,6 +104,9 @@ public static class ProjectText
     /// <summary>Statt <see cref="NoRepository"/>, wenn git noch nie geantwortet hat.</summary>
     public const string UnknownGit = "Git-Stand unbekannt";
 
+    /// <summary>Unter „Worktrees", wenn git dem Laden der Tabelle nicht geantwortet hat (Vertrag 0004, N54 f).</summary>
+    public const string WorktreesUnread = "git antwortet gerade nicht. Die Worktrees lassen sich im Augenblick nicht lesen.";
+
     /// <summary>Ab dieser Länge wird ein Pfad außerhalb des üblichen Orts auf seine letzten zwei Teile gekürzt.</summary>
     private const int LongPath = 36;
 

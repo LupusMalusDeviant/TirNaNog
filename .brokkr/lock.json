@@ -232,7 +232,9 @@
     "tests/TirNaNog.Tests/UsageRulesTests.cs": "sha256:57bff2d407d78575c9f52f6503f37fadb44ccfdc330054fd05b769d440be1a44",
     "tests/TirNaNog.Tests/UsageServiceTests.cs": "sha256:c8c6c2f8c0210916926e2534fc42ac2006c9a7db4fa1cd9323f64cc7c731c602",
     "tests/TirNaNog.Tests/UsageSourcesTests.cs": "sha256:f1c9645f3ce5d6ac5e3979f5fd15c98645833f662ee02105c5228d7db8f4b8dd",
-    "tests/TirNaNog.Tests/WorktreeGitAnswerTests.cs": "sha256:9d65b6bd0f6718b052634a548705cf29c7bb47778da184f8fa4066dd41e47b9d"
+    "tests/TirNaNog.Tests/WorktreeGitAnswerTests.cs": "sha256:9d65b6bd0f6718b052634a548705cf29c7bb47778da184f8fa4066dd41e47b9d",
+    "tests/TirNaNog.Tests/WorktreeLoadTests.cs": "sha256:de75c1a39c7c5e5f3dc9b116edf5c04f0522f1d6ac36eb10d780c601af8412a2",
+    "tests/TirNaNog.Tests/WorktreeUnansweredTests.cs": "sha256:adb0b4d31c1db3f27ca12bf361e7fc257915b5a30ce0379b2d05728910edec6c"
   },
   "teile": [
     {
@@ -789,6 +791,16 @@
       "id": "dotnet-test",
       "version": "1.0.0",
       "name": "OutputDrain"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "WorktreeUnanswered"
+    },
+    {
+      "id": "dotnet-test",
+      "version": "1.0.0",
+      "name": "WorktreeLoad"
     }
   ],
   "resolvedCatalog": [

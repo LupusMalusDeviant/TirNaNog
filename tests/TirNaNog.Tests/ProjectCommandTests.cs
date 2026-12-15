@@ -249,4 +249,27 @@ public sealed class ProjectCommandTests
         session.RootElement.GetProperty("worktree").GetString()
             .ShouldBe(Path.Combine(repo.Path + ".worktrees", "quellen-anzeigen"));
     }
+
+    /// <summary>
+    /// Hier steht ein Skript an der Stelle von git, das auf die Frage nach dem Arbeitsbaum nicht antwortet.
+    /// Die Befehlszeile zeigt, was der Dienst dazu sagt – nicht „Kein Git-Repo" (Vertrag 0004, N54 h).
+    /// </summary>
+    [Fact]
+    public async Task New_with_worktree_says_that_git_does_not_answer()
+    {
+        using var fake = new FakeGit();
+        await using var hub = new HubFixture(git: new TirNaNog.Dienst.Git(fake.Program, Limits.Silence));
+        var host = CliRunner.HostFor(hub);
+        var folder = Directory.CreateDirectory(Path.Combine(hub.DataDir, "bekannt")).FullName;
+        await CliRunner.RunAsync(host, "project", "add", folder);
+
+        fake.SilentAt(TirNaNog.Dienst.GitCommands.InsideWorkTree, true);
+        var (code, output, error) = await CliRunner.RunAsync(
+            host, "new", "--profile", "signal-abo", "--project", "bekannt", "--worktree", "a");
+
+        code.ShouldBe(ExitCode.Failed);
+        output.ShouldBeEmpty();
+        error.Trim().ShouldBe($"new: git antwortet nicht: {folder}");
+        hub.Ptys.Started.ShouldBeEmpty();
+    }
 }

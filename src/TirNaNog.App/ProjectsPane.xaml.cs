@@ -28,9 +28,7 @@ public partial class ProjectsPane : UserControl
     private IReadOnlyList<Worktree> _worktrees = [];
     private HubClient? _client;
     private string? _selected;
-    private string? _loadedStamp;
-    private bool _loadFailed;
-    private int _loadRound;
+    private readonly WorktreeLoad _load = new();
     private bool _syncing;
 
     public ProjectsPane()
@@ -55,7 +53,7 @@ public partial class ProjectsPane : UserControl
     public void Bind(HubClient? client)
     {
         _client = client;
-        _loadedStamp = null;
+        _load.Forget();
         AddButton.IsEnabled = client is not null;
         Render();
     }
@@ -120,13 +118,13 @@ public partial class ProjectsPane : UserControl
             WorktreeNote.Visibility = Visibility.Visible;
             WorktreeTable.Visibility = Visibility.Collapsed;
             _worktrees = [];
-            _loadedStamp = null;
+            _load.Forget();
         }
         else
         {
-            WorktreeNote.Visibility = Visibility.Collapsed;
             WorktreeTable.Visibility = Visibility.Visible;
             ReloadWorktreesIfChanged(selected);
+            ShowWorktreeNote();
         }
 
         ShowWorktrees(selected);
@@ -219,8 +217,8 @@ public partial class ProjectsPane : UserControl
     }
 
     /// <summary>
-    /// Die Worktrees liest der Dienst mit git; gefragt wird nur, wenn die Ansicht zu sehen ist und sich am
-    /// Projekt oder an seinen laufenden Sitzungen etwas geändert hat.
+    /// Die Worktrees liest der Dienst mit git; gefragt wird nur, wenn die Ansicht zu sehen ist. Wann ein
+    /// Laden nötig ist, entscheidet <see cref="WorktreeLoad"/>.
     /// </summary>
     private void ReloadWorktreesIfChanged(Project project)
     {
@@ -229,43 +227,33 @@ public partial class ProjectsPane : UserControl
             return;
         }
 
-        var running = string.Join(',', _sessions
-            .Where(s => s.ProjectId == project.Id && !StateMachine.IsFinal(s.State))
-            .Select(s => s.Id)
-            .Order(StringComparer.Ordinal));
-        // Ob git zuletzt geantwortet hat, gehört nicht dazu: schweigt es, bleibt die zuletzt geladene Tabelle
-        // stehen, statt dass ein neues Laden an demselben git scheitert (Vertrag 0004, N53).
-        var stamp = $"{project.Id}|{project.Git}|{project.WorktreeRoot}|{project.Sessions}|{running}";
-        // Ist das letzte Laden gescheitert, wird mit der nächsten Mitteilung noch einmal geladen, auch bei
-        // gleichem Stand: sonst bliebe die Tabelle leer, wenn git danach wieder antwortet.
-        if (stamp == _loadedStamp && !_loadFailed)
+        var step = _load.Seen(project, _sessions);
+        if (step == WorktreeStep.Keep)
         {
             return;
         }
 
-        if (_loadedStamp is null || !_loadedStamp.StartsWith(project.Id + "|", StringComparison.Ordinal))
+        if (step == WorktreeStep.LoadEmpty)
         {
-            // Ein anderes Projekt: dessen Tabelle beginnt leer und nicht mit den Zeilen des vorigen.
             _worktrees = [];
         }
 
-        _loadedStamp = stamp;
         _ = LoadWorktreesAsync(client, project.Id);
     }
 
     private async Task LoadWorktreesAsync(HubClient client, string projectId)
     {
-        var round = ++_loadRound;
-        _loadFailed = false;
+        var round = _load.Begin();
         try
         {
             var worktrees = await client.ListWorktreesAsync(projectId, CancellationToken.None);
-            if (round != _loadRound || _selected != projectId)
+            if (_selected != projectId || !_load.Loaded(round))
             {
                 return;
             }
 
             _worktrees = worktrees;
+            ShowWorktreeNote();
             if (Selected is { } project)
             {
                 ShowWorktrees(project);
@@ -274,11 +262,12 @@ public partial class ProjectsPane : UserControl
         }
         catch (RpcException e)
         {
-            if (round == _loadRound)
+            var step = _load.Failed(round, e.Code, e.Message, _worktrees.Count > 0);
+            ShowWorktreeNote();
+            if (step == WorktreeStep.Load && _selected == projectId && ReferenceEquals(_client, client))
             {
-                _loadFailed = true;
-                WorktreeNote.Text = e.Message;
-                WorktreeNote.Visibility = Visibility.Visible;
+                // git hat wieder geantwortet, während dieses Laden noch lief (Vertrag 0004, N54 g).
+                _ = LoadWorktreesAsync(client, projectId);
             }
         }
         catch (IOException)
@@ -287,9 +276,16 @@ public partial class ProjectsPane : UserControl
         }
     }
 
+    /// <summary>Unter „Worktrees" steht, warum das letzte Laden gescheitert ist – bis eines gelingt.</summary>
+    private void ShowWorktreeNote()
+    {
+        WorktreeNote.Text = _load.Note ?? string.Empty;
+        WorktreeNote.Visibility = _load.Note is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void Reload()
     {
-        _loadedStamp = null;
+        _load.Forget();
         Render();
     }
 

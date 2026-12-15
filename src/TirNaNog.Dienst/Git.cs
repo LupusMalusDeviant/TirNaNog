@@ -166,12 +166,20 @@ public sealed class Git
             status.Output.Trim().Length > 0);
     }
 
-    public bool IsWorkTree(string folder) => IsInside(Run(folder, GitCommands.InsideWorkTree));
+    /// <param name="answered">false: git hat nicht geantwortet, und das Nein heißt dann nicht „kein Repo" (Vertrag 0004, N54).</param>
+    public bool IsWorkTree(string folder, out bool answered)
+    {
+        var inside = Run(folder, GitCommands.InsideWorkTree);
+        answered = !inside.TimedOut;
+        return IsInside(inside);
+    }
 
     /// <summary>Alle Worktrees des Repos, der Hauptordner zuerst; null, wenn git die Liste nicht liefert.</summary>
-    public IReadOnlyList<GitWorktree>? Worktrees(string folder)
+    /// <param name="answered">false: git hat nicht geantwortet; ein git, das mit einem Fehler endet, hat geantwortet.</param>
+    public IReadOnlyList<GitWorktree>? Worktrees(string folder, out bool answered)
     {
         var list = Run(folder, GitCommands.WorktreeList);
+        answered = !list.TimedOut;
         return list.Ok ? GitOutput.ParseWorktrees(list.Output) : null;
     }
 

@@ -1085,12 +1085,18 @@ Punkt 51 und ist in seinem neuen Teil behoben (Punkt 54); der Rest steht als off
     gegen einen Probe-Dienst gesehen, mit einem `git`, das auf keinen Aufruf antwortet: Hinweis und
     Tabelle stehen nebeneinander, die Meldung kommt nicht. Die Probe zu Punkt 51 hatte nur `status`
     scheitern lassen und den Fehler deshalb nicht gezeigt.
-55. [Claude-prüfbar] **Wer ein Projekt erst auswählt, während `git` hängt, liest „Kein Git-Repo, oder git
+55. [erledigt] [Claude-prüfbar] **Wer ein Projekt erst auswählt, während `git` hängt, liest „Kein Git-Repo, oder git
     fehlt".** `worktree.list` fragt `git`, ob der Ordner ein Arbeitsbaum ist, und unterscheidet eine
     abgelaufene Frist nicht von einem Nein (`-32008`). Das bestand vor Punkt 51; seither steht die Meldung
     neben dem Hinweis, der es besser weiß. Am Fenster gesehen (dieselbe Probe wie Punkt 54). Erst der
     Nachtrag zu Vertrag 0004 zur Abnahme – was `worktree.list` und die Ansicht sagen, wenn `git` nicht
-    antwortet –, dann der Bau.
+    antwortet –, dann der Bau. *Ergebnis:* Nachtrag N54 (abgenommen am 2026-12-15) und gebaut: die
+    Worktree-Befehle antworten mit dem eigenen Code `-32020` „git antwortet nicht: <Ordner>", das Projekt
+    trägt danach `gitUnanswered`, der Dienst liest mit dem nächsten Takt neu, und die Ansicht schreibt
+    „git antwortet gerade nicht. Die Worktrees lassen sich im Augenblick nicht lesen." *Nachweis:* in
+    Vertrag 0004 unter N54 – 27 neue Tests (`WorktreeUnansweredTests`, `WorktreeLoadTests`, einer in
+    `ProjectCommandTests`), eine Gegenprobe mit 33 Veränderungen, jede rot gemeldet, und die Ansicht am
+    laufenden Fenster gegen einen Probe-Dienst.
 56. [Claude-prüfbar] **Ein Aufruf, der auf seine Reihe wartet, zählt beim Verdrängen schon mit** (`OutputDrain`,
     N37 h). Er trägt seinen Befehl ein, bevor er an der Reihe ist. Der Aufruf vor ihm verdrängt deshalb
     für beide, in seiner eigenen Frist: lässt sich ein alter Leser erst kurz vor deren Ende anhalten und
@@ -1114,7 +1120,7 @@ Punkt 51 und ist in seinem neuen Teil behoben (Punkt 54); der Rest steht als off
     `git` wieder – die Tabelle stand da, die Meldung war weg. Am Stand davor nicht nachgestellt, nur am
     Code nachvollzogen. Der niedrige Befund derselben Runde (ein Satz in Punkt 48 widersprach Punkt 56)
     ist dort berichtigt.
-59. [Claude-prüfbar] **Antwortet `git` wieder, während die Ansicht gerade neu lädt, bleibt die Meldung stehen**
+59. [erledigt] [Claude-prüfbar] **Antwortet `git` wieder, während die Ansicht gerade neu lädt, bleibt die Meldung stehen**
     (aus der dritten Runde des Reviews, mittel; die Lücke in Punkt 58). Nach einem gescheiterten Laden
     kann schon eine Mitteilung zu einem anderen Projekt den neuen Versuch auslösen. Kommt die Mitteilung,
     dass `git` wieder antwortet, während dieser Versuch läuft, wird sie übergangen; scheitert der Versuch
@@ -1123,7 +1129,12 @@ Punkt 51 und ist in seinem neuen Teil behoben (Punkt 54); der Rest steht als off
     (zehn Sekunden). Nicht nachgestellt, am Code nachvollzogen. Gehört mit Punkt 55 zusammen: sagt
     `worktree.list`, dass `git` nicht geantwortet hat, statt „kein Repo", kann die Ansicht danach gezielt
     noch einmal laden. Vorschlag aus dem Review: die Rückkehr während eines laufenden Versuchs merken und
-    bei dessen Scheitern einmal nachladen.
+    bei dessen Scheitern einmal nachladen. *Ergebnis:* so gebaut, mit Punkt 55 (Vertrag 0004, N54 g): die
+    Entscheidung liegt im Modell der Ansicht (`WorktreeLoad`) und nicht mehr im Fenster. Dazu geschlossen
+    ist die Lücke daneben, die das Review nicht nannte: fällt `git` nur zwischen zwei Takten aus, bekam das
+    Projekt das Feld nie, und keine Mitteilung löste ein neues Laden aus – jetzt setzt der Befehl selbst
+    das Feld (N54 c). *Nachweis:* `WorktreeLoadTests` spielt die Reihenfolge durch (Rückkehr während des
+    Ladens, dann der Fehler); am Fenster ist nur der kurze Ausfall nachgestellt, diese Reihenfolge nicht.
 
 ## Risiken
 

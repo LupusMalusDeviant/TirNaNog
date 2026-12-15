@@ -253,10 +253,7 @@ public sealed class ProjectManager
     public IReadOnlyList<Worktree> Worktrees(string projectId)
     {
         var entry = Require(projectId);
-        var path = entry.Stored.Path;
-        RequireRepo(path);
-        var listed = _git.Worktrees(path)
-            ?? throw new RpcException(ErrorCodes.NoGit, $"git liefert für {path} keine Worktrees.");
+        var listed = ListedWorktrees(entry);
         var running = _running();
         return [.. listed.Select((worktree, index) => Describe(worktree, index == 0, running))];
     }
@@ -273,7 +270,7 @@ public sealed class ProjectManager
             throw new RpcException(ErrorCodes.FolderMissing, $"Ordner fehlt oder ist nicht lesbar: {repo}");
         }
 
-        RequireRepo(repo);
+        RequireRepo(entry);
         if (parameters.Base is { } start && !WorktreeNames.IsSafeBase(start))
         {
             throw new RpcException(ErrorCodes.InvalidParams, "base ist kein Zweig, Tag oder Commit.");
@@ -310,7 +307,7 @@ public sealed class ProjectManager
 
         _store.SaveWorktree(managed);
         _log.Write($"Projekt {entry.Stored.Id}: Worktree {path} auf {branch} angelegt.");
-        var listed = _git.Worktrees(repo)?.FirstOrDefault(w => ProjectRules.SamePath(w.Path, path));
+        var listed = _git.Worktrees(repo, out _)?.FirstOrDefault(w => ProjectRules.SamePath(w.Path, path));
         return Describe(listed ?? new GitWorktree(path, null, branch), main: false, _running());
     }
 
@@ -321,10 +318,8 @@ public sealed class ProjectManager
     {
         var entry = Require(parameters.ProjectId);
         var repo = entry.Stored.Path;
-        RequireRepo(repo);
         var wanted = FullPath(parameters.Path, "path");
-        var listed = _git.Worktrees(repo)
-            ?? throw new RpcException(ErrorCodes.NoGit, $"git liefert für {repo} keine Worktrees.");
+        var listed = ListedWorktrees(entry);
         var index = listed.ToList().FindIndex(w => ProjectRules.SamePath(w.Path, wanted));
         if (index < 0)
         {
@@ -453,13 +448,66 @@ public sealed class ProjectManager
         }
     }
 
-    private void RequireRepo(string path)
+    /// <summary>
+    /// Die erste Frage vor jedem Worktree-Befehl: ist der Ordner des Projekts ein Arbeitsbaum? Ein Nein ist
+    /// eine Antwort; eine abgelaufene Frist ist keine (Vertrag 0004, N54 a und b).
+    /// </summary>
+    private void RequireRepo(Entry entry)
     {
-        if (!_git.IsWorkTree(path))
+        var path = entry.Stored.Path;
+        var inside = _git.IsWorkTree(path, out var answered);
+        if (!answered)
+        {
+            throw Unanswered(entry);
+        }
+
+        if (!inside)
         {
             throw new RpcException(ErrorCodes.NoGit, $"Kein Git-Repo, oder git fehlt: {path}");
         }
     }
+
+    /// <summary>Die Worktrees des Projekts, wie git sie nennt: die beiden Fragen vor einem Worktree-Befehl.</summary>
+    private IReadOnlyList<GitWorktree> ListedWorktrees(Entry entry)
+    {
+        RequireRepo(entry);
+        var path = entry.Stored.Path;
+        var listed = _git.Worktrees(path, out var answered);
+        if (!answered)
+        {
+            throw Unanswered(entry);
+        }
+
+        return listed ?? throw new RpcException(ErrorCodes.NoGit, $"git liefert für {path} keine Worktrees.");
+    }
+
+    /// <summary>
+    /// git hat einem Worktree-Befehl nicht geantwortet. Das zählt wie ein Lesen ohne Antwort: das Projekt sagt
+    /// es, bevor der Fehler zurückgeht, und der nächste Takt liest neu – so folgt auf jeden solchen Fehler eine
+    /// Mitteilung, sobald git wieder antwortet (Vertrag 0004, N54 c). Der Git-Stand bleibt der letzte bekannte.
+    /// </summary>
+    private RpcException Unanswered(Entry entry)
+    {
+        bool fellSilent;
+        lock (_lock)
+        {
+            fellSilent = !entry.GitSilent;
+            entry.GitSilent = true;
+            entry.Stale = true;
+        }
+
+        if (fellSilent)
+        {
+            LogSilence(entry);
+        }
+
+        Publish(entry);
+        return new RpcException(ErrorCodes.GitUnanswered, $"git antwortet nicht: {entry.Stored.Path}");
+    }
+
+    /// <summary>Einmal je Schweigen, nicht bei jedem Versuch: sonst füllte ein hängendes git das Protokoll.</summary>
+    private void LogSilence(Entry entry) =>
+        _log.Write($"Projekt {entry.Stored.Id}: der Git-Stand ließ sich nicht lesen; der letzte bekannte gilt weiter.");
 
     /// <summary>
     /// Liest vom Ordner, was sich von selbst ändert. Läuft ohne Riegel: git kann dauern. Ein Projekt wird
@@ -549,8 +597,7 @@ public sealed class ProjectManager
 
         if (fellSilent)
         {
-            // Einmal, nicht bei jedem Versuch: sonst füllte ein hängendes git das Protokoll.
-            _log.Write($"Projekt {entry.Stored.Id}: der Git-Stand ließ sich nicht lesen; der letzte bekannte gilt weiter.");
+            LogSilence(entry);
         }
     }
 

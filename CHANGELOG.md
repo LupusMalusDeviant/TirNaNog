@@ -339,6 +339,15 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
 
 ### Behoben
 
+- Antwortete `git` einem Worktree-Befehl nicht, hieß es „Kein Git-Repo, oder git fehlt" (Plan 0006,
+  Punkte 55 und 59; Vertrag 0004, N54). Dafür gibt es jetzt den eigenen Fehlercode `-32020` mit der Meldung
+  „git antwortet nicht: <Ordner>" – bei `worktree.list`, `worktree.create`, `worktree.remove` und
+  `session.create` mit Worktree; `-32008` heißt wieder nur „kein Repo, oder `git` fehlt". Das Projekt trägt
+  danach `gitUnanswered`, und der Dienst liest seinen Stand mit dem nächsten Takt neu. Die Ansicht
+  „Projekte" schreibt unter „Worktrees" „git antwortet gerade nicht. Die Worktrees lassen sich im
+  Augenblick nicht lesen.", lässt eine schon geladene Tabelle stehen und lädt neu, sobald das Projekt
+  meldet, dass `git` wieder antwortet – auch wenn die Mitteilung kam, während ein Laden noch lief. Eine
+  Meldung unter „Worktrees" bleibt jetzt stehen, bis ein Laden gelingt. `protocol` bleibt `2`.
 - Ein Test zur verschwindenden Pipe wurde auf einem ausgelasteten Rechner rot, obwohl der Code stimmte:
   dem Aufräumen der Pipe blieben 750 ms, bevor der Client nachfragte. Der Client des Tests wartet jetzt
   5 Sekunden (Plan 0006, Punkt 53).
