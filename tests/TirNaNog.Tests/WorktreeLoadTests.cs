@@ -178,6 +178,35 @@ public sealed class WorktreeLoadTests
         load.Note.ShouldBe(ProjectText.WorktreesUnread);
     }
 
+    /// <summary>
+    /// Plan 0006, Punkt 64: verdeckt fragt die Ansicht den Dienst nicht, auch nicht zum Nachladen. Das Laden
+    /// geht dabei nicht verloren: der nächste Blick auf dasselbe Projekt holt es nach, einmal.
+    /// </summary>
+    [Fact]
+    public void A_repeat_the_view_does_not_start_is_asked_for_again_at_the_next_look()
+    {
+        var load = new WorktreeLoad();
+        load.Seen(Project(), []);
+        load.Failed(load.Begin(), ErrorCodes.GitUnanswered, Silent, tableShown: false).ShouldBe(WorktreeStep.Load);
+
+        load.Seen(Project(), []).ShouldBe(WorktreeStep.Load);
+
+        load.Loaded(load.Begin()).ShouldBeTrue();
+        load.Seen(Project(), []).ShouldBe(WorktreeStep.Keep);
+    }
+
+    /// <summary>Sagt das Projekt beim nächsten Blick „ohne Antwort", wartet die Ansicht auch mit dem gemerkten Laden.</summary>
+    [Fact]
+    public void A_repeat_the_view_does_not_start_waits_while_the_project_says_git_does_not_answer()
+    {
+        var load = new WorktreeLoad();
+        load.Seen(Project(), []);
+        load.Failed(load.Begin(), ErrorCodes.GitUnanswered, Silent, tableShown: false).ShouldBe(WorktreeStep.Load);
+
+        load.Seen(Project(unanswered: true), []).ShouldBe(WorktreeStep.Keep);
+        load.Seen(Project(), []).ShouldBe(WorktreeStep.Load);
+    }
+
     /// <summary>Das wiederholte Laden ist ein Laden wie jedes: sagt das Projekt inzwischen „ohne Antwort", wartet die Ansicht.</summary>
     [Fact]
     public void A_repeated_load_that_fails_waits_once_the_project_says_git_does_not_answer()

@@ -1046,7 +1046,8 @@ Gebaut am 2026-12-15 (Plan 0006, Punkte 55 und 59). Dazu gehört, was die Tabell
   diesem Zeitpunkt „antwortet", dann ist die Mitteilung schon gekommen, und die Ansicht lädt gleich noch
   einmal. Sagt es „ohne Antwort", wartet sie auf die Mitteilung. Jeder Versuch dauert beim Dienst so lange
   wie die Frist von `git`; ein `git`, das dem Lesen des Standes antwortet und der Liste der Worktrees nie,
-  wird so alle paar Sekunden wieder gefragt (Plan 0006, Punkt 60).
+  wird so alle paar Sekunden wieder gefragt (Plan 0006, Punkt 60). Verdeckt lädt die Ansicht nicht nach;
+  sie holt es beim nächsten Blick auf das Projekt nach, sobald es sagt, `git` antworte (Punkt 64).
 - **Die Reihenfolge von Mitteilung und Fehler sichert der Dienst nicht zu** (N54 c, so gefasst am
   2026-12-15): Mitteilungen laufen über eine Warteschlange, die Fehlerantwort wird direkt geschrieben. Die
   erste Fassung sagte „bevor der Fehler zurückkommt"; der Test dazu wurde im Prüflauf unter Windows einmal
@@ -1066,8 +1067,8 @@ fehlendem `git`; die Mitteilung mit dem Feld kommt, und der Git-Stand
 bleibt; der nächste Takt liest neu, ohne dass die Uhr des Dienstes weitergeht; zwei Befehle in einem
 Schweigen sind eine Zeile im Protokoll und eine Mitteilung), ein Test in `ProjectCommandTests` für
 `tirnanog new … --worktree`, und `WorktreeLoadTests` für das Modell der Ansicht – darunter die Reihenfolge
-aus Punkt 59. Zusammen 27 neue Tests, nach dem Review vor dem Push 30 (Plan 0006, Punkte 60 und 61, mit
-einer zweiten Gegenprobe über sechs Veränderungen, jede rot gemeldet). Gegenprobe: 33 Veränderungen an Dienst, Fehlercode und Modell, jede
+aus Punkt 59. Zusammen 27 neue Tests, nach dem Review vor dem Push 32 (Plan 0006, Punkte 60, 61 und 64,
+mit zwei weiteren Gegenproben über sechs und zwei Veränderungen, jede rot gemeldet). Gegenprobe: 33 Veränderungen an Dienst, Fehlercode und Modell, jede
 gebaut; jede wird von mindestens einem Test rot gemeldet (eine davon erst in einer zweiten Form, die erste
 baute nicht), danach der gute Stand wiederhergestellt und grün. Nach der Gegenprobe fielen noch zwei
 unbenutzte Überladungen in `Git` weg, die ein Architekturtest gemeldet hatte; die veränderten Stellen

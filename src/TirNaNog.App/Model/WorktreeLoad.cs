@@ -126,7 +126,10 @@ public sealed class WorktreeLoad
 
     /// <summary>Das Laden ist mit einem Fehler des Dienstes geendet.</summary>
     /// <param name="tableShown">Es steht schon eine Tabelle da; sie bleibt.</param>
-    /// <returns><see cref="WorktreeStep.Load"/>: gleich noch einmal laden.</returns>
+    /// <returns>
+    /// <see cref="WorktreeStep.Load"/>: gleich noch einmal laden – oder, ist die Ansicht verdeckt, es lassen;
+    /// dann sagt <see cref="Seen"/> es beim nächsten Mal.
+    /// </returns>
     public WorktreeStep Failed(int round, int code, string message, bool tableShown)
     {
         if (round != _round)
@@ -147,7 +150,10 @@ public sealed class WorktreeLoad
         {
             // Das Projekt sagt, git antworte: die Mitteilung, auf die zu warten wäre, ist schon gekommen –
             // während dieses Laden lief – oder sie kommt nie. Also gleich noch einmal; jeder Versuch dauert
-            // beim Dienst so lange wie die Frist von git (N54 g).
+            // beim Dienst so lange wie die Frist von git (N54 g). Lädt die Ansicht jetzt nicht, weil sie
+            // verdeckt ist, bleibt das Laden gemerkt: der nächste Blick auf das Projekt holt es nach, sobald
+            // das Projekt dann sagt, git antworte.
+            _waiting = true;
             return WorktreeStep.Load;
         }
 

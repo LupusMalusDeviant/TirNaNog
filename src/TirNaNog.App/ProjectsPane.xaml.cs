@@ -264,9 +264,10 @@ public partial class ProjectsPane : UserControl
         {
             var step = _load.Failed(round, e.Code, e.Message, _worktrees.Count > 0);
             ShowWorktreeNote();
-            if (step == WorktreeStep.Load && _selected == projectId && ReferenceEquals(_client, client))
+            if (step == WorktreeStep.Load && IsVisible && _selected == projectId && ReferenceEquals(_client, client))
             {
-                // git hat wieder geantwortet, während dieses Laden noch lief (Vertrag 0004, N54 g).
+                // git hat wieder geantwortet, während dieses Laden noch lief (Vertrag 0004, N54 g). Verdeckt
+                // fragt die Ansicht nicht; das Modell hat sich das Laden gemerkt (Plan 0006, Punkt 64).
                 _ = LoadWorktreesAsync(client, projectId);
             }
         }

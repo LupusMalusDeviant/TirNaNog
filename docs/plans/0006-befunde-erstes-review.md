@@ -1176,6 +1176,27 @@ Lesen des Codes, keiner nachgestellt. Keiner hält nach der Regel den Push auf. 
     wird, und sichert keine Reihenfolge gegenüber dem Fehler zu; der Test heißt
     `The_project_is_told_as_unanswered_and_keeps_its_git_state` und wartet auf die Mitteilung.
 
+Die zweite, enge Runde (`gpt-6.3-astra`) hat die Behebungen geprüft: Punkt 60 für den Schub behoben,
+N54 c und der Test stimmen mit dem Dienst überein, Punkt 62 richtig als offen geführt. Zwei mittlere
+Befunde kamen dazu, keiner hält den Push auf. Entscheidung des Nutzers vom 2026-12-15: den zur verdeckten
+Ansicht beheben, dann pushen, ohne dritte Runde.
+
+64. [erledigt] [Claude-prüfbar] **Verdeckt fragte die Ansicht den Dienst immer wieder** (mittel; ein Fehler
+    aus der Behebung von Punkt 60). Wechselte der Nutzer den Reiter, während ein Laden lief und `git` hing,
+    sah die verdeckte Ansicht die Mitteilung „ohne Antwort" nicht mehr und lud nach jedem `-32020` gleich
+    neu – ein Aufruf von `git` je Frist, bis es wieder antwortete. *Ergebnis:* verdeckt lädt die Ansicht
+    nicht nach; das Modell merkt sich das Laden, und der nächste Blick auf das Projekt holt es nach, sobald
+    das Projekt sagt, `git` antworte. *Nachweis:* zwei Tests in `WorktreeLoadTests`; Gegenprobe mit zwei
+    Veränderungen, beide rot gemeldet. Die Zeile im Fenster selbst (`IsVisible`) erreicht kein Test, und am
+    Fenster ist es nicht nachgestellt. Diese Behebung hat kein Review gesehen.
+65. [Claude-prüfbar] **Zwischen der Prüfung „ist das noch der geführte Eintrag?" und dem Versand kann das
+    Projekt ersetzt werden** (mittel; der Rest von Punkt 61, `ProjectManager.Publish`). Geprüft wird unter
+    dem Riegel, mitgeteilt danach. Entfernt ein anderer Client das Projekt genau dazwischen und legt einen
+    anderen Ordner unter derselben Kennung an, kommt die alte Mitteilung nach der neuen an, und die
+    Oberfläche zeigt wieder den alten Ordner, bis sie neu liest. Das Fenster ist um Größenordnungen enger
+    als in Punkt 61 (dort die ganze Frist von `git`). Gehört mit Punkt 62 zusammen: beide verlangen, dass
+    Zustandswechsel und Mitteilung je Projekt in einer Reihenfolge laufen. Nicht nachgestellt.
+
 ## Risiken
 
 - Die Befunde 7 bis 12 und 14 stammen aus einem Lesen des Codes, nicht aus einem Lauf. Einer oder mehrere
