@@ -29,6 +29,7 @@ public partial class ProjectsPane : UserControl
     private HubClient? _client;
     private string? _selected;
     private string? _loadedStamp;
+    private bool _loadFailed;
     private int _loadRound;
     private bool _syncing;
 
@@ -235,7 +236,9 @@ public partial class ProjectsPane : UserControl
         // Ob git zuletzt geantwortet hat, gehört nicht dazu: schweigt es, bleibt die zuletzt geladene Tabelle
         // stehen, statt dass ein neues Laden an demselben git scheitert (Vertrag 0004, N53).
         var stamp = $"{project.Id}|{project.Git}|{project.WorktreeRoot}|{project.Sessions}|{running}";
-        if (stamp == _loadedStamp)
+        // Ist das letzte Laden gescheitert, wird mit der nächsten Mitteilung noch einmal geladen, auch bei
+        // gleichem Stand: sonst bliebe die Tabelle leer, wenn git danach wieder antwortet.
+        if (stamp == _loadedStamp && !_loadFailed)
         {
             return;
         }
@@ -253,6 +256,7 @@ public partial class ProjectsPane : UserControl
     private async Task LoadWorktreesAsync(HubClient client, string projectId)
     {
         var round = ++_loadRound;
+        _loadFailed = false;
         try
         {
             var worktrees = await client.ListWorktreesAsync(projectId, CancellationToken.None);
@@ -272,6 +276,7 @@ public partial class ProjectsPane : UserControl
         {
             if (round == _loadRound)
             {
+                _loadFailed = true;
                 WorktreeNote.Text = e.Message;
                 WorktreeNote.Visibility = Visibility.Visible;
             }

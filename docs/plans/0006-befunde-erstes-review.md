@@ -979,8 +979,8 @@ Abgefragt und beantwortet; was daraus zu bauen ist, steht als neuer Punkt darunt
     seine Leser nur, wenn dann noch Platz ist. Mit einem Test, in dem zwei Aufrufe zugleich verdrängen.
     *Ergebnis:* behoben (Vertrag 0006, N37 h, zur Abnahme), anders als oben skizziert und kleiner: verdrängt
     wird der Reihe nach, immer nur ein Aufruf zugleich. So steht ein Befehl nie außerhalb der Zählung,
-    während ein anderer Aufruf zählt, und kein Aufruf verdrängt mehr als nötig, nur weil ein anderer noch
-    wartet. Das Warten auf die Reihe gehört zur Frist von zwei Sekunden; ist sie um, bevor der Aufruf an
+    während ein anderer Aufruf zählt. (Dass dabei kein Aufruf mehr als nötig verdrängt, stand hier und
+    stimmt nicht: siehe Punkt 56.) Das Warten auf die Reihe gehört zur Frist von zwei Sekunden; ist sie um, bevor der Aufruf an
     der Reihe war, weicht sein eigener Befehl. *Nachweis:* ein fünfter Test in `OutputDrainTests` mit zwei
     Aufrufen zugleich; am Stand davor las der Abfluss danach 4 statt 2 Leitungen (drei Läufe), danach die
     Klasse achtmal allein und dreimal mit drei Nachbarklassen (32 Tests), 0 rot. Gegenprobe mit zehn
@@ -1104,6 +1104,16 @@ Punkt 51 und ist in seinem neuen Teil behoben (Punkt 54); der Rest steht als off
     Beide Programme können gültig signiert sein und trotzdem nicht dem Tag entsprechen. Vor dem ersten
     Release (Punkt 20) zu klären: der Bau vom Tag-Commit und von einem sauberen Stand, ein frischer
     Ausgabeordner, und die Fassung, die `tirnanog.exe` meldet, gegen die des Archivs.
+58. [erledigt] [Claude-prüfbar] **Nach einem gescheiterten Laden blieb die Tabelle der Worktrees leer** (aus der
+    zweiten Runde des Reviews, mittel; entstanden mit Punkt 54). Wurde ein Projekt gewählt, während `git`
+    nicht antwortete, scheiterte das Laden (Punkt 55); antwortete `git` danach mit unverändertem Stand,
+    verschwand die Meldung, aber nichts lud neu. *Ergebnis:* nach einem gescheiterten Laden lädt die
+    Ansicht mit der nächsten Mitteilung zum Projekt noch einmal, auch bei gleichem Stand. *Nachweis:*
+    kein Test – an die Stelle reicht keiner. Am laufenden Fenster gegen einen Probe-Dienst gesehen: ein
+    Projekt gewählt, während `git` auf keinen Aufruf antwortete (Meldung aus Punkt 55), dann antwortete
+    `git` wieder – die Tabelle stand da, die Meldung war weg. Am Stand davor nicht nachgestellt, nur am
+    Code nachvollzogen. Der niedrige Befund derselben Runde (ein Satz in Punkt 48 widersprach Punkt 56)
+    ist dort berichtigt.
 
 ## Risiken
 

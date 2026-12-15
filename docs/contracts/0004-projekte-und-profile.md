@@ -979,7 +979,8 @@ Was bleibt:
 - **Die Tabelle der Worktrees lädt nicht neu, nur weil das Feld wechselt:** solange `git` schweigt, bleibt
   die zuletzt geladene stehen. Wer ein Projekt aber erst auswählt, während `git` gar nicht antwortet, liest
   unter „Worktrees" weiter „Kein Git-Repo, oder git fehlt": `worktree.list` unterscheidet eine abgelaufene
-  Frist nicht von einem Nein (Plan 0006, Punkte 54 und 55).
+  Frist nicht von einem Nein (Plan 0006, Punkte 54 und 55). Antwortet `git` danach wieder, lädt die Ansicht
+  mit der nächsten Mitteilung zum Projekt noch einmal (Punkt 58).
 
 Nachweis:
 
