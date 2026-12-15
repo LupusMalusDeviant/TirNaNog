@@ -1236,6 +1236,16 @@ Datei, die sie prüfen, war in dem Push geändert.
     (`OpenReads` 0). (c) Ob die zwei Sekunden, die der Dienst auf ein abgebrochenes Lesen wartet, auf
     einem langsamen Rechner zu knapp sind, ist eine Frage an den Dienst, nicht an die Tests; dazu müsste
     der Fall erst gesehen sein. Rot war keiner dieser Tests in der CI.
+68. [Claude-prüfbar] **Drei Befunde aus dem Review zu Punkt 66** (Codex, `gpt-6.3-astra`, zu `9977a66`; am
+    Code gelesen, keiner hält den Push auf). (a) Mittel: die Grenze von 60 s in `AnsweredAsync` greift erst
+    nach der Antwort des Dienstes; bleibt eine Antwort bei offener Pipe ganz aus, wartet der Test ohne
+    Grenze. Das galt für dieselben Aufrufe schon vor Punkt 66 – sie bekommen nur das Abbruchzeichen des
+    Testlaufs –, die Wiederholung hat es nicht behoben. Vorschlag: ein Abbruchzeichen mit der Frist für
+    die ganze Wiederholung. (b) Niedrig: das Wiederholen, bis die Liste „sauber" zeigt, verdeckt eine
+    falsche erste Antwort – auch dort, wo `git` nur scheitert und die lange Frist gilt. Vorschlag: nur
+    mit der kurzen Frist wiederholen. (c) Niedrig: braucht `worktree add` oder `worktree remove` selbst
+    länger als die kurze Frist, sagt der Dienst `-32009`, und das wiederholt der Test zu Recht nicht; die
+    Abhängigkeit vom Rechner bleibt dort.
 
 ## Risiken
 
