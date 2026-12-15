@@ -202,7 +202,11 @@ internal sealed partial class OutputDrain(int limit)
                     if (thread.IsAlive)
                     {
                         Cancel(handle);
-                        reading |= !thread.Join(TimeSpan.FromMilliseconds(10));
+
+                        // Nach der Frist wird nur noch abgebrochen, nicht mehr gewartet: sie gilt für alles,
+                        // was ein Aufruf verdrängt, auch für den zweiten bis letzten Befehl.
+                        var wait = Math.Clamp(until - Environment.TickCount64, 0, 10);
+                        reading |= !thread.Join(TimeSpan.FromMilliseconds(wait));
                     }
                 }
 

@@ -38,6 +38,34 @@ public sealed class OutputDrainTests
     }
 
     /// <summary>
+    /// Lässt sich keiner der Befehle anhalten, die ein Aufruf verdrängt, kostet das trotzdem eine Frist und
+    /// nicht eine Frist und danach noch ein Warten je Leser (aus dem Review vor dem Push, 2026-12-15).
+    /// </summary>
+    [Fact]
+    public void Evicting_many_commands_whose_readers_do_not_stop_still_costs_one_deadline()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
+        const int Limit = 100;
+        var drain = new OutputDrain(Limit);
+        var stuck = Enumerable.Range(0, Limit).Select(_ => new Held()).ToArray();
+        using var next = new Held();
+        foreach (var held in stuck)
+        {
+            drain.Take(held.Readers());
+        }
+
+        var watch = Stopwatch.StartNew();
+        drain.Take(next.Readers());
+        watch.Stop();
+        var reads = drain.Reads;
+
+        watch.Elapsed.ShouldBeGreaterThan(TimeSpan.FromSeconds(1.5));
+        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(3));
+        reads.ShouldBe(2 * Limit);
+        Release(drain, [.. stuck, next]);
+    }
+
+    /// <summary>
     /// Was sich nicht anhalten ließ, liest weiter und belegt deshalb weiter seinen Platz: mehr Leitungen, als
     /// die Grenze erlaubt, liest der Abfluss auch dann nicht. Ist der Leser doch zu Ende, ist der Platz frei.
     /// </summary>

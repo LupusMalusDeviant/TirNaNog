@@ -932,6 +932,27 @@ lag es nicht.
     Sekunden und ist rot (1 von 10). **Nicht geprüft:** ob die Datenträgerbereinigung wirklich die Ursache
     der zwei Ausfälle war – nachgestellt ist die Wirkung einer langsamen Antwort, nicht deren Anlass.
 
+### Aus dem Review vor dem dritten Push (2026-12-15)
+
+Zwei Befunde, beide mittel und beide zu Schritt 40 (`OutputDrain.cs`). Beide brauchen Leser, die sich nicht
+anhalten lassen; an wirklichen Kindprozessen ist das nicht gesehen worden.
+
+46. [erledigt] [Claude-prüfbar] **Nach Ablauf der Frist wartet das Verdrängen weiter.** Die Frist wurde erst nach
+    einer Runde von je 10 ms Warten auf jeden Leser geprüft. Ließ sich keiner von sechzehn Befehlen
+    anhalten, kam nach den zwei Sekunden für den ältesten noch ein Warten je Leser der übrigen dazu –
+    gegen N37 g, das eine Frist für alles nennt. *Ergebnis:* behoben. Nach der Frist wird nur noch
+    abgebrochen, nicht mehr gewartet. *Nachweis:* ein vierter Test in `OutputDrainTests` mit hundert
+    Befehlen, die sich nicht anhalten lassen (nur unter Windows); am Stand davor rot, das Verdrängen
+    dauerte 5,1 s (zwei Läufe), danach vier Klassen mit 31 Tests, 0 rot (drei Läufe).
+47. [braucht Nutzer/Unreal/Hardware] **Enden zwei Befehle zugleich, kann die Grenze überschritten werden.**
+    Solange ein Aufruf auf das Ende der Leser wartet, die er verdrängt, zählt deren Befehl nicht mit. Ein
+    zweiter Aufruf kann in dieser Zeit seine Leser starten; lässt sich nach Ablauf der Frist auch sein
+    Befehl nicht anhalten, bleiben beide gezählt, und der Abfluss liest dauerhaft mehr, als die Grenze
+    erlaubt – gegen N37 g. Die Folge sind Fäden über der Grenze, kein falsches Ergebnis. Nicht behoben:
+    es braucht eine Zählung der Befehle, die gerade verdrängt werden, und die hängt an der offenen
+    Entscheidung aus Schritt 40. Darf die Grenze überschritten werden, wenn sich ein alter Befehl nicht
+    anhalten lässt, ist der Befund gegenstandslos; soll der neue Befehl weichen, wird er danach gebaut.
+
 ## Risiken
 
 - Die Befunde 7 bis 12 und 14 stammen aus einem Lesen des Codes, nicht aus einem Lauf. Einer oder mehrere
@@ -958,7 +979,7 @@ lag es nicht.
    2026-12-13 zur Kurzform je Plattform), Vertrag 0002 (Zeile `-32603`
    unter „Fehler"; Nachtrag vom 2026-12-13 zur Frist der Anmeldung, mit der Abweichung für
    `serve --stop`; zweiter Nachtrag vom 2026-12-13 zum Annehmen, das scheitert; Nachtrag vom 2026-12-14 zur Pipe ohne freie Instanz; zweiter Nachtrag vom 2026-12-14 aus dem Review vor dem Push; dritter Nachtrag vom 2026-12-14: nur „nicht gefunden" heißt „kein Dienst da"), Vertrag 0003 (Nachtrag zu B5, mit der Ergänzung vom 2026-12-14 zum leeren Namen), Vertrag 0004 N46 bis N52 mit der Ergänzung N51 e (bei N48: dass ein ändernder `git`-Aufruf seinen Exitcode behält, anders als im Rechnerzugang; bei N49: die Zeile im Protokoll des Dienstes; N50 folgt deiner Entscheidung vom 2026-12-14), Vertrag 0006 N30 bis N37 (bei N36 dazu: ob der Rechnerzugang den Exitcode eines
-   Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war; bei N37: ob die Grenze von 16 Befehlen passt; bei N37 g: ob der neue Befehl weichen soll, wenn sich ein alter nicht anhalten lässt), Vertrag 0009
+   Befehls mitgeben soll, dessen Ausgabe nicht zu Ende war; bei N37: ob die Grenze von 16 Befehlen passt; bei N37 g: ob der neue Befehl weichen soll, wenn sich ein alter nicht anhalten lässt – daran hängt Punkt 47), Vertrag 0009
    N29 a bis g.
 8. Punkt 29 entscheiden: ob ein Client sehen soll, dass der Git-Stand eines Projekts alt ist, weil `git`
    nicht antwortet (seit Schritt 28 gilt dann der letzte bekannte Stand weiter). Dazu Punkt 31: ob die

@@ -887,6 +887,12 @@ Was bleibt:
   nie frei, Schließen meldet immer Erfolg, je Aufruf weicht nur einer), jede rot.
   Nicht geprüft: dass ein wiederholter Abbruch einen verfehlten Leser trifft – dazu fehlt ein Leser, der
   sich abbrechen lässt und trotzdem stehen bleibt.
+  Aus dem Review vor dem Push (2026-12-15, Plan 0006, Punkte 46 und 47): Nach der Frist wird nur noch
+  abgebrochen, nicht mehr gewartet; ein vierter Test mit hundert solchen Befehlen prüft es (am Stand davor
+  dauerte das Verdrängen 5,1 Sekunden). **Was bleibt:** enden zwei Befehle zugleich, zählt ein Befehl
+  nicht mit, solange ein Aufruf auf das Ende seiner Leser wartet. Lässt sich danach auch der Befehl des
+  zweiten Aufrufs nicht anhalten, liest der Abfluss mehr Befehle, als die Grenze erlaubt (Punkt 47; hängt
+  an der Entscheidung, ob der neue Befehl weichen soll).
 - `Git` liest die Ausgabe von `git` noch nach dem alten Muster (Plan 0006, Punkt 27). *Seit Vertrag 0004,
   N48 nicht mehr: `Git` und der Rechnerzugang gehen denselben Weg.*
 - Welche der CLIs bei einem Auskunfts- oder `mcp`-Befehl ein Kind zurücklässt, das die Ausgabe hält, ist
