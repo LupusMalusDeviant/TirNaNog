@@ -204,14 +204,14 @@ am Code zu prüfen. Stimmt sie nicht, wird das hier mit der Stelle festgehalten 
    nur auf einem Tag. Die Linux-Archive enthalten bis zu Punkt 11 nur eine Befehlszeile ohne Dienst; der
    Entwurf des Release sagt das. An Punkt 10 ändert der Schritt nichts: der Workflow erwartet weiter die
    Secrets, und ohne sie entsteht kein Windows-Archiv. Offen bleiben die Punkte 19 und 20.
-10. [braucht Nutzer/Unreal/Hardware] Entscheiden, wie ein Release unter Windows signiert wird. Der
+10. [erledigt] [braucht Nutzer/Unreal/Hardware] Entscheiden, wie ein Release unter Windows signiert wird. Der
     Workflow erwartet die `.pfx` als Secret im Repository (`SIGN_PFX_BASE64`, `SIGN_PFX_PASSWORD`); die
     Hausregel sagt, dass die `.pfx` den Rechner nicht verlässt. Entweder signiert der Nutzer das Release
     auf seinem Rechner, oder er hinterlegt die Secrets selbst.
 
 ### Gehört in einen eigenen Vertrag
 
-11. [braucht Nutzer/Unreal/Hardware] **Befund 5 – der Dienst läuft nicht unter Linux und macOS** (hoch,
+11. [erledigt] [braucht Nutzer/Unreal/Hardware] **Befund 5 – der Dienst läuft nicht unter Linux und macOS** (hoch,
     stimmt, bekannt). `Hub.OpenDefault` wirft außerhalb von Windows, weil es dort kein ConPTY gibt; die
     Suche nach Programmen kennt nur Windows. Das ist der Kern des vorgeschlagenen Vertrags „entfernte
     Rechner" (PTY für Unix, Start des Dienstes je Plattform). Bis dahin laufen unter Linux nur die Tests
@@ -256,14 +256,14 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 
 ### Offen aus Befund 1
 
-12. [braucht Nutzer/Unreal/Hardware] Die Beispiele in den Verträgen 0002 und 0004 und in
+12. [erledigt] [braucht Nutzer/Unreal/Hardware] Die Beispiele in den Verträgen 0002 und 0004 und in
     `docs/runbooks/bauen-und-starten.md` nennen den Ordner `X:\CodingAdventures2\TirNaNog`, ein Test den
     Pfad `C:\Users\Anwender\…`. Nichts davon nennt eine Person; ob es trotzdem durch erfundene Pfade
     ersetzt werden soll, entscheidet der Nutzer.
 
 ### Offen aus dem Review von Schritt 4
 
-13. [braucht Nutzer/Unreal/Hardware] **Ein Fehler der Ablage zwischen Schlüssel und Quelle kostet den
+13. [erledigt] [braucht Nutzer/Unreal/Hardware] **Ein Fehler der Ablage zwischen Schlüssel und Quelle kostet den
     Schlüssel** (mittel, aus dem Review vom 2026-12-13). Scheitert bei `source.remove` das Löschen der
     Quelle, nachdem ihr Schlüssel gelöscht ist, bleibt die Quelle ohne Schlüssel; scheitert bei `source.add`
     das Ablegen, ist ein Schlüssel unter der Kennung trotzdem weg; und `source.remove` löscht in der Ablage
@@ -640,7 +640,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 
 ### Offen aus Schritt 28
 
-29. [braucht Nutzer/Unreal/Hardware] **Soll ein Client sehen, dass der Git-Stand eines Projekts alt ist?**
+29. [erledigt] [braucht Nutzer/Unreal/Hardware] **Soll ein Client sehen, dass der Git-Stand eines Projekts alt ist?**
     Seit Schritt 28 gilt der letzte bekannte Stand weiter, solange `git` nicht antwortet – ohne Grenze, und
     ohne dass `Project` es sagt; nur das Protokoll des Dienstes nennt es. Ein Feld am Datentyp (seit wann
     der Stand gilt, oder dass das letzte Lesen ohne Antwort blieb) wäre eine Änderung an Vertrag 0004 und am
@@ -675,7 +675,7 @@ Der erste Push hat beide Workflows zum ersten Mal laufen lassen; beide waren rot
 
 ### Offen aus Schritt 30
 
-31. [braucht Nutzer/Unreal/Hardware] **Soll die Oberfläche einen Worktree entfernen können, dessen
+31. [erledigt] [braucht Nutzer/Unreal/Hardware] **Soll die Oberfläche einen Worktree entfernen können, dessen
     Änderungen sich nicht feststellen lassen?** Seit Schritt 30 lehnt der Hub `worktree.remove` ohne `force`
     dann ab und nennt den Grund. Die Oberfläche fragt nur nach `force`, wenn die Ablehnung Dateien nennt
     (Regel 9); in dem Fall nennt sie keine, also zeigt die Oberfläche die Meldung und entfernt nicht. Zu
@@ -845,7 +845,8 @@ zwei stehen offen (40, 41).
     ein wiederholter Abbruch einen verfehlten Leser trifft, und der Wettlauf zwischen dem Ende eines
     Lesers und dem Ende der Frist – beides lässt sich mit den Mitteln der Tests nicht herstellen.
     **Entscheidung des Nutzers offen:** ob der neue Befehl weichen soll, wenn sich ein alter nicht anhalten
-    lässt, oder ob die Grenze dann überschritten werden darf.
+    lässt, oder ob die Grenze dann überschritten werden darf. **Entschieden am 2026-12-15:** der neue
+    Befehl weicht.
 41. [erledigt] [Claude-prüfbar] **Die Prüfung eines Schlüssels hängt an einer heilen Schlüsseltabelle** (mittel, in der
     Wirkung niedrig; `SecretManager.cs`). Ist `source_keys` beschädigt, kommt bei einem ungültigen
     Schlüssel `-32603` statt `-32011` mit `field: "key"`; die Tests beschädigen nur `secret_vault`.
@@ -945,7 +946,7 @@ anhalten lassen; an wirklichen Kindprozessen ist das nicht gesehen worden.
     abgebrochen, nicht mehr gewartet. *Nachweis:* ein vierter Test in `OutputDrainTests` mit hundert
     Befehlen, die sich nicht anhalten lassen (nur unter Windows); am Stand davor rot, das Verdrängen
     dauerte 5,1 s (zwei Läufe), danach vier Klassen mit 31 Tests, 0 rot (drei Läufe).
-47. [braucht Nutzer/Unreal/Hardware] **Enden zwei Befehle zugleich, kann die Grenze überschritten werden.**
+47. [erledigt] [braucht Nutzer/Unreal/Hardware] **Enden zwei Befehle zugleich, kann die Grenze überschritten werden.**
     Solange ein Aufruf auf das Ende der Leser wartet, die er verdrängt, zählt deren Befehl nicht mit. Ein
     zweiter Aufruf kann in dieser Zeit seine Leser starten; lässt sich nach Ablauf der Frist auch sein
     Befehl nicht anhalten, bleiben beide gezählt, und der Abfluss liest dauerhaft mehr, als die Grenze
@@ -953,6 +954,40 @@ anhalten lassen; an wirklichen Kindprozessen ist das nicht gesehen worden.
     es braucht eine Zählung der Befehle, die gerade verdrängt werden, und die hängt an der offenen
     Entscheidung aus Schritt 40. Darf die Grenze überschritten werden, wenn sich ein alter Befehl nicht
     anhalten lässt, ist der Befund gegenstandslos; soll der neue Befehl weichen, wird er danach gebaut.
+    **Entschieden am 2026-12-15:** der neue Befehl weicht. Gebaut wird das als Punkt 48.
+
+### Entscheidungen des Nutzers vom 2026-12-15
+
+Abgefragt und beantwortet; was daraus zu bauen ist, steht als neuer Punkt darunter.
+
+| Punkt | Entscheidung |
+|---|---|
+| 10 | Ein Windows-Release wird **am eigenen Rechner signiert**; die `.pfx` bleibt dort, im Repository liegen keine Secrets dafür. Der Nutzer hängt das Archiv von Hand an den Entwurf (`docs/runbooks/signing.md`). Folge: Punkt 49. |
+| 11 | Der Vertrag „entfernte Rechner" wird **nach der Abnahme am Rechner** entworfen (`docs/runbooks/abnahme-am-rechner.md`), nicht vorher. Bis der Dienst unter Linux läuft, trägt ein Release **nur das Windows-Archiv**. Folge: Punkt 49. |
+| 12 | Die Beispielpfade werden **durch erfundene ersetzt**; die Geschichte des Repositorys wird nicht umgeschrieben. Folge: Punkt 50. |
+| 13 | **Bleibt, wie es ist:** kein gemeinsamer Zug der Ablage über Schlüssel und Quelle. Vertrag 0009, N29 gilt weiter. |
+| 29 | Das Projekt bekommt ein **Feld „ohne Antwort"** (ja oder nein: das letzte Lesen von `git` blieb ohne Antwort); die Oberfläche zeigt daran einen Hinweis. Folge: Punkt 51. |
+| 31 | **Bleibt, wie es ist:** die Oberfläche fragt nicht nach, wenn sich die Änderungen eines Worktrees nicht feststellen lassen. Regel 9 bleibt. |
+| 40 (N37 g) | Lässt sich ein alter Befehl nicht anhalten, **weicht der neue**; die Grenze hält. Damit ist N37 g in diesem Punkt abgenommen. Folge: Punkt 48. |
+| N37 | Die Grenze von **16 Befehlen passt.** |
+| N36 | Der Rechnerzugang soll **den Exitcode mitgeben**, auch wenn die Ausgabe eines Befehls nicht zu Ende war; mit 0 gilt ein MCP-Befehl dann als gelungen. Folge: Punkt 52. |
+| N48 c | **Abgenommen:** ein ändernder `git`-Aufruf behält seinen Exitcode. |
+
+48. [Claude-prüfbar] **Die Zählung für zwei zugleich endende Befehle** (aus Punkt 47). Ein Befehl, den ein
+    Aufruf gerade verdrängt, zählt mit, bis sein letzter Leser zu Ende ist; ein zweiter Aufruf startet
+    seine Leser nur, wenn dann noch Platz ist. Mit einem Test, in dem zwei Aufrufe zugleich verdrängen.
+49. [Claude-prüfbar] **Der Release-Workflow ohne Signieren und ohne Linux-Archive** (aus den Punkten 10
+    und 11). Der Workflow verlangt keine Secrets für die `.pfx` mehr und baut keine Linux-Archive für ein
+    Release; die CI prüft Linux weiter. Was vom Workflow bleibt, legt der Schritt fest, und
+    `docs/runbooks/signing.md` beschreibt danach nur noch den Weg am eigenen Rechner.
+50. [Claude-prüfbar] **Die Beispielpfade ersetzen** (aus Punkt 12): in den Verträgen 0002 und 0004, in
+    `docs/runbooks/bauen-und-starten.md` und in dem Test, der `C:\Users\Anwender\…` nennt.
+51. [Claude-prüfbar] **Das Feld „ohne Antwort" am Projekt** (aus Punkt 29). Erst der Nachtrag zu Vertrag
+    0004 und zum Protokoll zur Abnahme, dann der Bau. Wie die Oberfläche den Hinweis zeigt, wird vorher an
+    zwei Varianten gewählt.
+52. [Claude-prüfbar] **Der Exitcode eines Befehls, dessen Ausgabe nicht zu Ende war** (aus N36). Erst der
+    Nachtrag zu Vertrag 0006 zur Abnahme – er ersetzt N36 b für den Fall, dass ein Exitcode da ist –, dann
+    der Bau.
 
 ## Risiken
 
@@ -966,6 +1001,10 @@ anhalten lassen; an wirklichen Kindprozessen ist das nicht gesehen worden.
   Zugriffsregel reichte in der Probe nicht, es ist der eigene Aufruf geworden.
 
 ## Prüfliste für den Nutzer
+
+**Stand 2026-12-15:** entschieden sind die Nummern 2, 3, 4 und 8 dieser Liste und aus Nummer 7 die Fragen
+zu N36, N37, N37 g und N48 (siehe „Entscheidungen des Nutzers vom 2026-12-15"). Offen bleiben die Abnahme
+der übrigen Nachträge aus den Nummern 1 und 7 und die Nummern 5 und 6.
 
 1. Die Nachträge abnehmen, die vor dem Push entstanden sind: Vertrag 0003 (Nachtrag vom 2026-12-12),
    Vertrag 0004 N45, Vertrag 0008 N93 bis N95, Vertrag 0009 N28.

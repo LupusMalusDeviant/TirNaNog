@@ -20,7 +20,7 @@ dass der Container läuft, was in ihm lief, und kann ihn anhalten und verwerfen.
 
 Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan done <plan> <schritt>`.
 
-1. [braucht Nutzer/Unreal/Hardware] Die offenen Fragen unten entscheiden; daraus entsteht der Vertrag.
+1. [erledigt] [braucht Nutzer/Unreal/Hardware] Die offenen Fragen unten entscheiden; daraus entsteht der Vertrag.
 2. [Claude-prüfbar] Befund vor dem Vertrag: was Docker auf diesem Rechner und auf einem Linux-Server
    anbietet (Fassung, Linux- oder Windows-Container, wie ein Projektordner hineinkommt, was ohne
    Verwaltungsrechte geht) – nur Auskunftsbefehle, nichts starten, nichts herunterladen.
@@ -47,6 +47,17 @@ Erledigt: `[erledigt]` vor die Triage-Marke setzen, am besten mit `brokkr plan d
    Linux-Container nicht. Der Vertrag muss sagen, was im Container geht und was auf dem Rechner bleibt.
 6. **Verhältnis zu entfernten Rechnern.** Ein Container ist aus Sicht des Hubs fast ein weiterer Rechner.
    Ob beides auf derselben Grundlage steht, klärt sich mit dem Vertrag für entfernte Rechner.
+
+### Entscheidungen des Nutzers vom 2026-12-15
+
+| Frage | Entscheidung |
+|---|---|
+| 1 | **Nur das Bauen** läuft im Container (a). Die CLI bleibt auf dem Rechner, ihre Anmeldung auch. |
+| 2 | Der Container sieht nur den Projektordner oder seinen Worktree und erreicht den Docker-Dienst nicht. **Das Netz ist an, Geheimnisse aus dem Schlüsselspeicher kommen nicht hinein.** |
+| 3 | Das Abbild nennt **eine Datei im Projekt**; der Hub führt keine eigene Auswahl. Ein Abbild zu holen bleibt eine benannte Aktion, die der Nutzer freigibt. |
+| 4 | Eine gemeinsame **Skill** sagt den CLIs, wo gebaut wird; **wo eine CLI Hooks hat, sperrt der Hub** das Bauen auf dem Rechner zusätzlich (ADR 0007). |
+
+Die Fragen 5 und 6 sind keine Wahl des Nutzers: der Vertrag beantwortet sie (Schritt 3).
 
 ## Risiken
 
