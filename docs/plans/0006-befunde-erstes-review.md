@@ -1114,6 +1114,16 @@ Punkt 51 und ist in seinem neuen Teil behoben (Punkt 54); der Rest steht als off
     `git` wieder – die Tabelle stand da, die Meldung war weg. Am Stand davor nicht nachgestellt, nur am
     Code nachvollzogen. Der niedrige Befund derselben Runde (ein Satz in Punkt 48 widersprach Punkt 56)
     ist dort berichtigt.
+59. [Claude-prüfbar] **Antwortet `git` wieder, während die Ansicht gerade neu lädt, bleibt die Meldung stehen**
+    (aus der dritten Runde des Reviews, mittel; die Lücke in Punkt 58). Nach einem gescheiterten Laden
+    kann schon eine Mitteilung zu einem anderen Projekt den neuen Versuch auslösen. Kommt die Mitteilung,
+    dass `git` wieder antwortet, während dieser Versuch läuft, wird sie übergangen; scheitert der Versuch
+    danach noch an seiner Frist, stehen „Kein Git-Repo, oder git fehlt" und die leere Tabelle da, bis sich
+    am Projekt etwas ändert oder es neu gewählt wird. Das Fenster dafür ist die Frist eines `git`-Aufrufs
+    (zehn Sekunden). Nicht nachgestellt, am Code nachvollzogen. Gehört mit Punkt 55 zusammen: sagt
+    `worktree.list`, dass `git` nicht geantwortet hat, statt „kein Repo", kann die Ansicht danach gezielt
+    noch einmal laden. Vorschlag aus dem Review: die Rückkehr während eines laufenden Versuchs merken und
+    bei dessen Scheitern einmal nachladen.
 
 ## Risiken
 
