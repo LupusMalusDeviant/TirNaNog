@@ -79,15 +79,21 @@ internal static class Project
         }
     }
 
-    /// <summary>Der Zweig, mit Stern bei ungesicherten Änderungen; ein Strich, wenn der Ordner kein Repo ist.</summary>
-    private static string Branch(JsonElement project)
+    /// <summary>
+    /// Der Zweig, mit Stern bei ungesicherten Änderungen; ein Strich, wenn der Ordner kein Repo ist; ein
+    /// Fragezeichen dahinter – oder allein –, wenn git zuletzt nicht geantwortet hat (Vertrag 0004, N53 f).
+    /// </summary>
+    internal static string Branch(JsonElement project)
     {
+        // Ein älterer Dienst nennt das Feld nicht: dann hat git geantwortet (Vertrag 0004, N53 e).
+        var unanswered = project.TryGetProperty("gitUnanswered", out var flag) && flag.ValueKind == JsonValueKind.True;
         if (!project.TryGetProperty("git", out var git) || git.ValueKind != JsonValueKind.Object)
         {
-            return "-";
+            return unanswered ? "?" : "-";
         }
 
         var name = git.GetProperty("branch").GetString() ?? git.GetProperty("head").GetString() ?? "?";
-        return git.GetProperty("dirty").GetBoolean() ? name + " *" : name;
+        var shown = git.GetProperty("dirty").GetBoolean() ? name + " *" : name;
+        return unanswered ? shown + " ?" : shown;
     }
 }

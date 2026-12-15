@@ -274,6 +274,12 @@ Brechende Änderungen tragen **Breaking** und einen Hinweis zum Upgrade.
   (Schritt 8) und die der Nachträge (Schritt 9).
 - Plan 0005 „Bauumgebung in Docker" als Vormerkung für später: je Projekt ein Container, in dem die
   Agenten bauen und testen. Noch ohne Vertrag; der Plan nennt die sechs Fragen, die davor zu klären sind.
+- Ein Projekt sagt, dass `git` zuletzt nicht geantwortet hat (Plan 0006, Punkt 51; Vertrag 0004, N53): das
+  neue Feld `gitUnanswered` am Projekt, und `project.changed`, wenn es wechselt. Die Ansicht „Projekte"
+  zeigt dann unter den Marken „git antwortet gerade nicht. Gezeigt wird der zuletzt gelesene Stand." und in
+  der Liste ein Warnzeichen vor der Zeile zum Git-Stand; `tirnanog project ls` hängt ein Fragezeichen an den
+  Zweig (`main * ?`). Ein Projekt, dessen Stand noch nie gelesen werden konnte, heißt „Git-Stand unbekannt"
+  statt „kein Git-Repo". `protocol` bleibt `2`.
 
 ### Geändert
 

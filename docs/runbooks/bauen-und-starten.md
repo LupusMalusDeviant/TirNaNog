@@ -100,7 +100,7 @@ In der Oberfläche: links in der Leiste „Projekte". Dieselben Handgriffe an de
 
 ```powershell
 tirnanog project add X:\Code\TirNaNog                    # merkt den Ordner; nennt die Kennung
-tirnanog project ls                                       # Zweig (mit * bei ungesicherten Änderungen), Sitzungen, Ordner
+tirnanog project ls                                       # Zweig (* = ungesichert, ? = git antwortet nicht), Sitzungen, Ordner
 tirnanog new --profile <id> --project tirnanog            # Sitzung im Ordner des Projekts
 tirnanog new --profile <id> --project tirnanog --worktree profil-pflege
 tirnanog project rm tirnanog                              # nur der Eintrag; Ordner, Worktrees, Sitzungen bleiben

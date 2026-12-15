@@ -74,6 +74,63 @@ public sealed class ProjectBoardTests
         ProjectText.GitLine(Project(git: new ProjectGit("main", "7dc9aef", false), exists: false)).ShouldBe("Ordner fehlt");
     }
 
+    // ---- git hat zuletzt nicht geantwortet (Plan 0006, Punkt 51; Vertrag 0004, N53 g und h) -----------
+
+    [Fact]
+    public void While_git_does_not_answer_the_line_says_that_the_state_is_the_last_one_read()
+    {
+        var main = new ProjectGit("main", "7dc9aef", true);
+
+        ProjectText.GitLine(Project(git: main) with { GitUnanswered = true }).ShouldBe("Zweig main · ungesichert · zuletzt gelesen");
+        ProjectText.GitLine(Project(git: main with { Dirty = false }) with { GitUnanswered = true }).ShouldBe("Zweig main · zuletzt gelesen");
+
+        // Ohne je gelesenen Stand ist der Ordner nicht „kein Git-Repo": das weiß der Hub nicht.
+        ProjectText.GitLine(Project() with { GitUnanswered = true }).ShouldBe("Git-Stand unbekannt");
+
+        // Fehlt der Ordner, wird git nicht gefragt.
+        ProjectText.GitLine(Project(git: main, exists: false) with { GitUnanswered = true }).ShouldBe("Ordner fehlt");
+    }
+
+    [Fact]
+    public void The_note_says_what_the_hub_knows_and_is_only_there_while_git_does_not_answer()
+    {
+        var main = new ProjectGit("main", "7dc9aef", false);
+
+        ProjectText.GitNote(Project(git: main)).ShouldBeNull();
+        ProjectText.GitNote(Project()).ShouldBeNull();
+        ProjectText.GitNote(Project(git: main, exists: false) with { GitUnanswered = true }).ShouldBeNull();
+        ProjectText.GitNote(Project(git: main) with { GitUnanswered = true })
+            .ShouldBe("git antwortet gerade nicht. Gezeigt wird der zuletzt gelesene Stand.");
+        ProjectText.GitNote(Project() with { GitUnanswered = true })
+            .ShouldBe("git antwortet gerade nicht. Der Git-Stand ist noch nicht gelesen.");
+    }
+
+    [Fact]
+    public void A_project_whose_git_never_answered_does_not_blame_a_missing_repository_for_its_worktrees()
+    {
+        var reason = ProjectText.NoWorktrees(Project() with { GitUnanswered = true });
+
+        reason.ShouldNotBeNull().ShouldContain("git antwortet gerade nicht");
+        reason.ShouldNotContain("Kein Git-Repo");
+
+        // Mit einem zuletzt gelesenen Stand bleiben die Worktrees wählbar, wie bisher.
+        ProjectText.NoWorktrees(Project(git: new ProjectGit("main", "7dc9aef", false)) with { GitUnanswered = true }).ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_row_whose_git_did_not_answer_is_read_out_with_the_note()
+    {
+        var silent = Project(git: new ProjectGit("main", "7dc9aef", false), sessions: 2) with { GitUnanswered = true };
+
+        ProjectRow.Of(silent).Unanswered.ShouldBeTrue();
+        ProjectRow.Of(silent).Spoken.ShouldBe("hub, Zweig main · zuletzt gelesen, git antwortet nicht, 2 Sitzungen");
+        ProjectRow.Of(silent with { GitUnanswered = false }).Unanswered.ShouldBeFalse();
+        ProjectRow.Of(silent with { GitUnanswered = false }).Spoken.ShouldBe("hub, Zweig main, 2 Sitzungen");
+
+        // Fehlt der Ordner, steht kein Warnzeichen für git an der Zeile.
+        ProjectRow.Of(silent with { Exists = false }).Unanswered.ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData(0, "–")]
     [InlineData(1, "1 Sitzung")]

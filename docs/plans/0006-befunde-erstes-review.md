@@ -1020,9 +1020,23 @@ Abgefragt und beantwortet; was daraus zu bauen ist, steht als neuer Punkt darunt
     `ProjectBoardTests` 0 rot. **Was bleibt:** die früheren Commits zeigen die alten Pfade weiter; die
     Geschichte wird nicht umgeschrieben (so entschieden). Kein Test verhindert, dass ein solcher Pfad
     wieder hineingerät.
-51. [Claude-prüfbar] **Das Feld „ohne Antwort" am Projekt** (aus Punkt 29). Erst der Nachtrag zu Vertrag
+51. [erledigt] [Claude-prüfbar] **Das Feld „ohne Antwort" am Projekt** (aus Punkt 29). Erst der Nachtrag zu Vertrag
     0004 und zum Protokoll zur Abnahme, dann der Bau. Wie die Oberfläche den Hinweis zeigt, wird vorher an
     zwei Varianten gewählt.
+    *Ergebnis:* Vertrag 0004, N53, vom Nutzer am 2026-12-15 abgenommen; für den Hinweis hat er die eigene
+    Zeile gewählt (Variante B). Das Projekt trägt `gitUnanswered`; `project.changed` geht je Wechsel
+    hinaus, `protocol` bleibt `2`. `project ls` hängt ein Fragezeichen an den Zweig. Die Ansicht „Projekte"
+    zeigt unter den Marken den Hinweis mit Warnzeichen und in der Liste das Warnzeichen vor der Zeile zum
+    Git-Stand; ein Projekt ohne je gelesenen Stand heißt „Git-Stand unbekannt". Die Zeile der Liste liegt
+    jetzt im Modell der Ansicht, damit Tests sie erreichen. Die Tests zu N49, die mitgeteilte Git-Stände
+    zählen, zählen denselben Stand hintereinander einmal: dazwischen wechselt jetzt nur das Feld.
+    *Nachweis:* `ProjectGitAnswerTests`, `ProjectCommandTests`, `ProjectBoardTests` und
+    `ProjectReadOnceTests`, 67 Tests, 0 rot (unter Linux drei Läufe); am Stand vor dem Bau 5 rot.
+    Gegenprobe mit 21 Veränderungen, jede macht 1 bis 7 Tests rot. Am laufenden Fenster gegen einen
+    Probe-Dienst gesehen: beide Fälle bei 1280 und 940 Pixeln Breite, und der Rückweg. **Nicht geprüft:**
+    ein am Fenster wirklich hängendes `git` (die Probe ließ `status` scheitern), ein wirkliches
+    Vorleseprogramm, `dist\`. **Was bleibt:** bei 940 Pixeln Breite ist das Ende der Zeile in der Liste
+    abgeschnitten, das Warnzeichen bleibt; wie alt der Stand ist, sagt die Ansicht nicht (so entschieden).
 52. [erledigt] [Claude-prüfbar] **Der Exitcode eines Befehls, dessen Ausgabe nicht zu Ende war** (aus N36). Erst der
     Nachtrag zu Vertrag 0006 zur Abnahme – er ersetzt N36 b für den Fall, dass ein Exitcode da ist –, dann
     der Bau.

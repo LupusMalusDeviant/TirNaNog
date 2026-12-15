@@ -563,6 +563,9 @@ public sealed class ProjectManager
             {
                 Exists = entry.Exists,
                 Git = entry.Git,
+
+                // Der Stand darüber ist dann der zuletzt gelesene, und der Client soll es wissen (N53).
+                GitUnanswered = entry.GitSilent,
                 Brokkr = entry.Brokkr,
                 Sessions = running.Count(s => s.ProjectId == stored.Id),
             };

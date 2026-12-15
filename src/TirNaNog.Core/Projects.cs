@@ -24,7 +24,15 @@ public sealed record Project(
     ProjectBrokkr? Brokkr,
     string? WorktreeRoot,
     int Sessions,
-    DateTimeOffset LastUsedAt);
+    DateTimeOffset LastUsedAt)
+{
+    /// <summary>
+    /// true: das letzte Lesen des Git-Stands blieb ohne Antwort; <see cref="Git"/> ist dann der zuletzt
+    /// gelesene Stand oder null, wenn es noch keinen gab. false nach jeder Antwort – auch „kein Repo" –,
+    /// solange noch nie gelesen wurde und wenn der Ordner fehlt (Vertrag 0004, N53).
+    /// </summary>
+    public bool GitUnanswered { get; init; }
+}
 
 /// <summary>Ein Arbeitsbaum eines Git-Repos (Vertrag 0004).</summary>
 /// <param name="Main">true: der Hauptordner des Repos.</param>

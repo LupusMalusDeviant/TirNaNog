@@ -140,6 +140,60 @@ public sealed class ProjectCommandTests
         output.ShouldContain("1");
     }
 
+    /// <summary>
+    /// Hier steht ein Skript an der Stelle von git, das an der Frage nach den Änderungen scheitert: das gilt
+    /// wie keine Antwort (Vertrag 0004, N50 c), und das Projekt sagt es (N53 f).
+    /// </summary>
+    [Fact]
+    public async Task Ls_marks_a_project_whose_git_did_not_answer_with_a_question_mark()
+    {
+        using var fake = new FakeGit();
+        await using var hub = new HubFixture(git: new TirNaNog.Dienst.Git(fake.Program, Limits.Answer));
+        var host = CliRunner.HostFor(hub);
+        await CliRunner.RunAsync(host, "project", "add", Directory.CreateDirectory(Path.Combine(hub.DataDir, "bekannt")).FullName);
+        var (_, before, _) = await CliRunner.RunAsync(host, "project", "ls");
+
+        fake.FailingAt(TirNaNog.Dienst.GitCommands.Status, true);
+        await CliRunner.RunAsync(host, "project", "add", Directory.CreateDirectory(Path.Combine(hub.DataDir, "nie")).FullName);
+        var output = string.Empty;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        timeout.CancelAfter(Limits.Answer);
+        while (!output.Contains("main * ?", StringComparison.Ordinal))
+        {
+            hub.Time.Advance(TimeSpan.FromSeconds(31));
+            await hub.Hub.Projects.Tick(clientConnected: true);
+            (_, output, _) = await CliRunner.RunAsync(host, "project", "ls");
+            await Task.Delay(25, timeout.Token);
+        }
+
+        // Vorher: der Zweig mit dem Stern, ohne Fragezeichen.
+        Row(before, "bekannt")[1..3].ShouldBe(["main", "*"]);
+        Row(before, "bekannt")[3].ShouldNotBe("?");
+
+        // Der zuletzt gelesene Stand, mit Fragezeichen; und wo es noch keinen gab, nur das Fragezeichen.
+        Row(output, "bekannt")[1..4].ShouldBe(["main", "*", "?"]);
+        Row(output, "nie")[1].ShouldBe("?");
+    }
+
+    /// <summary>Ein älterer Dienst nennt das Feld nicht; dann hat git geantwortet (Vertrag 0004, N53 e).</summary>
+    [Theory]
+    [InlineData("""{"git":{"branch":"main","head":"abc1234","dirty":true}}""", "main *")]
+    [InlineData("""{"git":null}""", "-")]
+    [InlineData("""{"git":{"branch":"main","head":"abc1234","dirty":false},"gitUnanswered":false}""", "main")]
+    [InlineData("""{"git":{"branch":null,"head":"abc1234","dirty":false},"gitUnanswered":true}""", "abc1234 ?")]
+    public void The_branch_column_reads_a_project_with_and_without_the_field(string project, string shown)
+    {
+        using var json = JsonDocument.Parse(project);
+
+        TirNaNog.Commands.Project.Branch(json.RootElement).ShouldBe(shown);
+    }
+
+    /// <summary>Die Wörter der Zeile eines Projekts in der Ausgabe von <c>project ls</c>.</summary>
+    private static string[] Row(string output, string projectId) =>
+        output.Split('\n')
+            .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Single(words => words.Length > 0 && words[0] == projectId);
+
     [Fact]
     public async Task New_with_a_project_starts_in_the_folder_of_the_project()
     {

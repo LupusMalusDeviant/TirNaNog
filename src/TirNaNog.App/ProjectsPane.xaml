@@ -36,8 +36,16 @@
                                     </DockPanel>
                                     <TextBlock Text="{Binding Path}" Style="{StaticResource Muted}" Margin="0,2,0,0"
                                                TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Git}" Style="{StaticResource Muted}" Margin="0,2,0,0"
-                                               TextTrimming="CharacterEllipsis" />
+                                    <DockPanel Margin="0,2,0,0">
+                                        <!-- git hat zuletzt nicht geantwortet (Vertrag 0004, N53 g). -->
+                                        <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;"
+                                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"
+                                                   Foreground="{StaticResource Chip.Dirty.Text}" Margin="0,0,5,0"
+                                                   VerticalAlignment="Center"
+                                                   Visibility="{Binding Unanswered, Converter={StaticResource Shown}}" />
+                                        <TextBlock Text="{Binding Git}" Style="{StaticResource Muted}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -59,6 +67,14 @@
                         <TextBlock x:Name="PathText" Style="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"
                                    Margin="0,2,0,12" />
                         <WrapPanel x:Name="Chips" />
+                        <!-- Solange git nicht antwortet: die Marken darüber zeigen den zuletzt gelesenen Stand. -->
+                        <DockPanel x:Name="GitNote" Visibility="Collapsed" Margin="0,0,0,2">
+                            <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;"
+                                       FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+                                       Foreground="{StaticResource Chip.Dirty.Text}" Margin="1,2,7,0"
+                                       VerticalAlignment="Top" />
+                            <TextBlock x:Name="GitNoteText" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                        </DockPanel>
                         <WrapPanel Margin="0,10,0,0">
                             <Button x:Name="NewHereButton" Style="{StaticResource Primary}" Content="Neue Sitzung"
                                     Click="OnNewHere" Margin="0,0,8,6" />

@@ -88,6 +88,7 @@ public sealed class ProjectGitAnswerTests
 
         added.Git.ShouldBe(Main);
         gone.Id.ShouldBe("projekt");
+        gone.GitUnanswered.ShouldBeFalse();
         (await client.ListProjectsAsync(Cancel)).Single().Git.ShouldBeNull();
     }
 
@@ -108,6 +109,7 @@ public sealed class ProjectGitAnswerTests
 
         added.Git.ShouldBe(Main);
         missing.Git.ShouldBeNull();
+        missing.GitUnanswered.ShouldBeFalse();
         SilentLines(hub).ShouldBeEmpty();
     }
 
@@ -124,7 +126,9 @@ public sealed class ProjectGitAnswerTests
         var known = await ChangedAsync(hub, p => p.Git is not null);
 
         added.Git.ShouldBeNull();
+        added.GitUnanswered.ShouldBeTrue();
         known.Git.ShouldBe(Main);
+        known.GitUnanswered.ShouldBeFalse();
     }
 
     [Fact]
@@ -157,8 +161,8 @@ public sealed class ProjectGitAnswerTests
     }
 
     /// <summary>
-    /// Ein Schweigen endet auch dann, wenn git mit demselben Stand wieder antwortet – am Projekt ändert sich
-    /// dabei nichts, und mitgeteilt wird nichts. Statt zu schweigen scheitert git hier an der Frage nach den
+    /// Ein Schweigen endet auch dann, wenn git mit demselben Stand wieder antwortet – am Git-Stand des
+    /// Projekts ändert sich dabei nichts. Statt zu schweigen scheitert git hier an der Frage nach den
     /// Änderungen: das gilt wie keine Antwort (N50 c) und braucht keine Frist, die abläuft.
     /// </summary>
     [Fact]
@@ -184,6 +188,68 @@ public sealed class ProjectGitAnswerTests
         answered.ShouldBe(1);
         second.ShouldBe(2);
         Told(hub, "projekt").ShouldBe([Main]);
+
+        // Mitgeteilt wird dabei nur, dass git schweigt und wieder antwortet (N53 d).
+        Flags(hub, "projekt").ShouldBe([false, true, false, true]);
+    }
+
+    // ---- Das Projekt sagt, dass git zuletzt nicht geantwortet hat (Plan 0006, Punkt 51; N53) ----------
+
+    [Fact]
+    public async Task While_git_does_not_answer_the_project_says_so_and_shows_its_last_state()
+    {
+        using var fake = new FakeGit();
+        await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Answer));
+        var client = await hub.ConnectAsync();
+        var added = await client.AddProjectAsync(Sub(hub, "projekt"), null, Cancel);
+
+        fake.FailingAt(GitCommands.Status, true);
+        var silent = await ChangedAsync(hub, p => p.GitUnanswered);
+        var listed = (await client.ListProjectsAsync(Cancel)).Single();
+        fake.Branch("tnn/neu");
+        fake.FailingAt(GitCommands.Status, false);
+        var again = await ChangedAsync(hub, p => p.Git is { Branch: "tnn/neu" });
+
+        added.GitUnanswered.ShouldBeFalse();
+        silent.Git.ShouldBe(Main);
+        listed.GitUnanswered.ShouldBeTrue();
+        listed.Git.ShouldBe(Main);
+        again.GitUnanswered.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task The_project_is_told_once_when_git_falls_silent_and_not_with_every_attempt()
+    {
+        using var fake = new FakeGit();
+        await using var hub = new HubFixture(git: new Git(fake.Program, Limits.Answer));
+        var client = await hub.ConnectAsync();
+        await client.AddProjectAsync(Sub(hub, "projekt"), null, Cancel);
+
+        fake.FailingAt(GitCommands.Status, true);
+        await ChangedAsync(hub, p => p.GitUnanswered);
+        await ReadAgainAsync(hub, fake);
+        await ReadAgainAsync(hub, fake);
+        await ReadAgainAsync(hub, fake);
+
+        Flags(hub, "projekt").ShouldBe([false, true]);
+    }
+
+    [Fact]
+    public void On_the_wire_the_field_is_gitUnanswered_and_a_project_without_it_counts_as_answered()
+    {
+        var project = new Project("projekt", "projekt", "ordner", true, Main, null, null, 0, DateTimeOffset.UnixEpoch)
+        {
+            GitUnanswered = true,
+        };
+
+        var sent = JsonSerializer.SerializeToNode(project, ProtocolJson.Default.Project)!.AsObject();
+        var flag = sent["gitUnanswered"];
+        sent.Remove("gitUnanswered");
+        var fromOlderService = sent.Deserialize(ProtocolJson.Default.Project);
+
+        flag.ShouldNotBeNull().GetValue<bool>().ShouldBeTrue();
+        fromOlderService.ShouldNotBeNull().GitUnanswered.ShouldBeFalse();
+        fromOlderService.Git.ShouldBe(Main);
     }
 
     /// <summary>
@@ -302,13 +368,36 @@ public sealed class ProjectGitAnswerTests
             : [];
     }
 
-    /// <summary>Die Git-Stände, die der Dienst für das Projekt mitgeteilt hat, in ihrer Reihenfolge.</summary>
-    private static List<ProjectGit?> Told(HubFixture hub, string projectId) =>
+    /// <summary>Was der Dienst für das Projekt mitgeteilt hat, in seiner Reihenfolge.</summary>
+    private static List<Project> Notified(HubFixture hub, string projectId) =>
         [.. hub.Notifications.All
             .Where(n => n.Method == Methods.ProjectChanged)
             .Select(n => n.Params?.Deserialize(ProtocolJson.Default.Project))
             .Where(p => p?.Id == projectId)
-            .Select(p => p!.Git)];
+            .Select(p => p!)];
+
+    /// <summary>
+    /// Die Git-Stände, die der Dienst für das Projekt mitgeteilt hat, in ihrer Reihenfolge. Derselbe Stand
+    /// zweimal hintereinander zählt einmal: dazwischen hat nur gewechselt, ob git antwortet (N53 d) – auf
+    /// einem langsamen Rechner auch dort, wo ein Test es nicht herbeiführt.
+    /// </summary>
+    private static List<ProjectGit?> Told(HubFixture hub, string projectId)
+    {
+        var states = new List<ProjectGit?>();
+        foreach (var project in Notified(hub, projectId))
+        {
+            if (states.Count == 0 || states[^1] != project.Git)
+            {
+                states.Add(project.Git);
+            }
+        }
+
+        return states;
+    }
+
+    /// <summary>Ob git zuletzt nicht geantwortet hat, je Mitteilung für das Projekt.</summary>
+    private static List<bool> Flags(HubFixture hub, string projectId) =>
+        [.. Notified(hub, projectId).Select(project => project.GitUnanswered)];
 
     /// <summary>
     /// Wie <see cref="Told"/>, aber erst ab dem ersten Stand: was davor war, ist ein Projekt, dessen Stand noch

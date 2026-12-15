@@ -11,13 +11,6 @@ using TirNaNog.Protocol;
 
 namespace TirNaNog.App;
 
-/// <summary>Eine Zeile in der Liste der Projekte.</summary>
-public sealed record ProjectRow(string Id, string Name, string Path, string Git, string Count)
-{
-    /// <summary>Wie ein Vorleseprogramm die Zeile nennt.</summary>
-    public string Spoken => $"{Name}, {Git}, {Count}";
-}
-
 /// <summary>Der Wunsch nach einer Sitzung in einem Projekt: im Hauptordner, in einem vorhandenen oder in einem neuen Worktree.</summary>
 public sealed record SessionTarget(string ProjectId, string? WorktreePath, bool NewWorktree);
 
@@ -92,8 +85,7 @@ public partial class ProjectsPane : UserControl
             _rows.Clear();
             foreach (var project in ordered)
             {
-                _rows.Add(new ProjectRow(
-                    project.Id, project.Name, project.Path, ProjectText.GitLine(project), ProjectText.SessionCount(project.Sessions)));
+                _rows.Add(ProjectRow.Of(project));
             }
 
             ProjectList.SelectedItem = _rows.FirstOrDefault(r => r.Id == _selected);
@@ -149,7 +141,7 @@ public partial class ProjectsPane : UserControl
         }
         else if (project.Git is not { } git)
         {
-            AddChip("kein Git-Repo", null);
+            AddChip(project.GitUnanswered ? ProjectText.UnknownGit : ProjectText.NoRepository, null);
         }
         else
         {
@@ -169,6 +161,11 @@ public partial class ProjectsPane : UserControl
         {
             AddChip(brokkr.Vorlage is { } vorlage ? $"Brokkr {brokkr.Version} · {vorlage}" : $"Brokkr {brokkr.Version}", "Brokkr");
         }
+
+        // Die Zeile unter den Marken: sie gilt für alle Marken zum Git-Stand darüber (N53 g, Variante B).
+        var note = ProjectText.GitNote(project);
+        GitNoteText.Text = note ?? string.Empty;
+        GitNote.Visibility = note is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void AddChip(string text, string? tone)
@@ -235,7 +232,7 @@ public partial class ProjectsPane : UserControl
             .Where(s => s.ProjectId == project.Id && !StateMachine.IsFinal(s.State))
             .Select(s => s.Id)
             .Order(StringComparer.Ordinal));
-        var stamp = $"{project.Id}|{project.Git}|{project.WorktreeRoot}|{project.Sessions}|{running}";
+        var stamp = $"{project.Id}|{project.Git}|{project.GitUnanswered}|{project.WorktreeRoot}|{project.Sessions}|{running}";
         if (stamp == _loadedStamp)
         {
             return;

@@ -76,10 +76,33 @@ public sealed record WorktreeLine(
     public string Spoken => $"{Folder}, Zweig {Branch}, {State}";
 }
 
+/// <summary>
+/// Eine Zeile in der Liste der Projekte. <see cref="Unanswered"/>: git hat zuletzt nicht geantwortet, und
+/// die Zeile trägt ein Warnzeichen (Vertrag 0004, N53 g).
+/// </summary>
+public sealed record ProjectRow(string Id, string Name, string Path, string Git, string Count, bool Unanswered)
+{
+    /// <summary>Wie ein Vorleseprogramm die Zeile nennt; den Hinweis nennt es mit, das Warnzeichen liest es nicht.</summary>
+    public string Spoken => Unanswered ? $"{Name}, {Git}, git antwortet nicht, {Count}" : $"{Name}, {Git}, {Count}";
+
+    public static ProjectRow Of(Project project) => new(
+        project.Id,
+        project.Name,
+        project.Path,
+        ProjectText.GitLine(project),
+        ProjectText.SessionCount(project.Sessions),
+        ProjectText.GitNote(project) is not null);
+}
+
 /// <summary>Wie die Oberfläche Projekte und Worktrees nennt. An einer Stelle, damit es überall gleich heißt.</summary>
 public static class ProjectText
 {
     public const string MainFolder = "Hauptordner";
+
+    public const string NoRepository = "kein Git-Repo";
+
+    /// <summary>Statt <see cref="NoRepository"/>, wenn git noch nie geantwortet hat.</summary>
+    public const string UnknownGit = "Git-Stand unbekannt";
 
     /// <summary>Ab dieser Länge wird ein Pfad außerhalb des üblichen Orts auf seine letzten zwei Teile gekürzt.</summary>
     private const int LongPath = 36;
@@ -94,12 +117,23 @@ public static class ProjectText
 
         if (project.Git is not { } git)
         {
-            return "kein Git-Repo";
+            // Ohne Antwort weiß der Hub nicht, ob der Ordner ein Repo ist (N53 h).
+            return project.GitUnanswered ? UnknownGit : NoRepository;
         }
 
         var where = git.Branch is { } branch ? $"Zweig {branch}" : git.Head is { } head ? $"Stand {head}, ohne Zweig" : "noch ohne Commit";
-        return git.Dirty ? $"{where} · ungesichert" : where;
+        var state = git.Dirty ? $"{where} · ungesichert" : where;
+        return project.GitUnanswered ? $"{state} · zuletzt gelesen" : state;
     }
+
+    /// <summary>
+    /// Der Hinweis, solange git nicht antwortet; sonst null. Er sagt, was der Hub weiß – nicht „veraltet",
+    /// denn ob sich etwas geändert hat, weiß er nicht (Vertrag 0004, N53 g).
+    /// </summary>
+    public static string? GitNote(Project project) =>
+        !project.Exists || !project.GitUnanswered ? null
+        : project.Git is null ? "git antwortet gerade nicht. Der Git-Stand ist noch nicht gelesen."
+        : "git antwortet gerade nicht. Gezeigt wird der zuletzt gelesene Stand.";
 
     /// <summary>„–", „1 Sitzung", „3 Sitzungen".</summary>
     public static string SessionCount(int count) => count switch
@@ -128,8 +162,9 @@ public static class ProjectText
     /// <summary>Warum ein Projekt keine Worktrees anbietet; leer, wenn es geht.</summary>
     public static string? NoWorktrees(Project project) =>
         !project.Exists ? "Der Ordner fehlt. Liegt er auf einem Laufwerk, das gerade nicht da ist?"
-        : project.Git is null ? "Kein Git-Repo, oder git ist nicht installiert: Worktrees sind hier nicht wählbar."
-        : null;
+        : project.Git is not null ? null
+        : project.GitUnanswered ? "git antwortet gerade nicht: Worktrees sind hier erst wählbar, wenn der Git-Stand gelesen ist."
+        : "Kein Git-Repo, oder git ist nicht installiert: Worktrees sind hier nicht wählbar.";
 
     /// <summary>Wo eine Sitzung des Projekts arbeitet: im Hauptordner, in einem Worktree (genannt beim Zweig) oder in einem Unterordner.</summary>
     public static string Where(Session session, Project project, IReadOnlyList<Worktree> worktrees)

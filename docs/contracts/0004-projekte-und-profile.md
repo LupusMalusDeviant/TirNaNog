@@ -15,7 +15,9 @@ die Regeln für Argumente oder für die Umgebung nicht erfüllt) zur Abnahme, un
 2026-12-14 (lassen sich ungesicherte Änderungen nicht feststellen, heißt das nicht „sauber") und Nachtrag
 N51 vom 2026-12-14 (der Stand eines Projekts wird nie zweimal zugleich gelesen; mit der Ergänzung N51 e:
 auch nicht gleich danach noch einmal) und Nachtrag N52 vom 2026-12-14 (zwei Schalter für Zugangsdaten
-hintereinander; ein `git`, das sich nach der Frist nicht beenden lässt) zur Abnahme, unten
+hintereinander; ein `git`, das sich nach der Frist nicht beenden lässt) zur Abnahme, unten · Nachtrag N53
+vom 2026-12-15 (ein Projekt sagt mit `gitUnanswered`, dass `git` zuletzt nicht geantwortet hat), abgenommen
+am 2026-12-15, unten
 
 Deckt Stufe C des Plans 0002 (Schritte 16 bis 20). Entscheidung dahinter: ADR 0004 (Profile aus CLI mal
 Modell-Quelle). Der Nutzer hat den Vertrag am 2026-12-09 abgenommen, mit den Änderungen an den Verträgen
@@ -63,6 +65,7 @@ Aufgerufen wird das von der Oberfläche und der Befehlszeile über das Dienst-Pr
     "head": "2ee09f6",
     "dirty": true
   },
+  "gitUnanswered": false,                  // true: git hat zuletzt nicht geantwortet; "git" ist der Stand davor (N53)
   "brokkr": { "version": "0.2.0", "vorlage": "dotnet-cli" },   // aus .brokkr/lock.json; sonst null
   "worktreeRoot": null,                    // null: Vorgabe aus E1
   "sessions": 2,                           // laufende Sitzungen in diesem Projekt
@@ -935,6 +938,67 @@ Nachweis:
 - N52 b: **kein Test.** Dass das Beenden scheitert, lässt sich ohne einen eigenen Hebel im Code nicht
   herbeiführen; die Änderung ist ein Fang um den einen Aufruf. `GitChildTests` und `ProjectGitAnswerTests`
   laufen unverändert grün.
+
+## Nachtrag vom 2026-12-15 – ein Projekt sagt, dass `git` zuletzt nicht geantwortet hat (N53, abgenommen am 2026-12-15)
+
+Anlass ist Plan 0006, Punkt 51 (aus Punkt 29). Seit N49 gilt der letzte bekannte Git-Stand weiter, solange
+`git` nicht antwortet – ohne Grenze, und ohne dass ein Client es erfährt: nur das Protokoll des Dienstes
+nennt es. Ein Projekt zeigt dann „Zweig main", auch wenn dieser Stand Stunden alt ist; und ein Projekt,
+dessen Stand noch nie gelesen werden konnte, zeigt „kein Git-Repo" (N49 d). Der Nutzer hat am 2026-12-15
+entschieden: das Projekt bekommt ein Feld „ohne Antwort", ja oder nein, und die Oberfläche zeigt daran
+einen Hinweis. Den Nachtrag hat er am selben Tag abgenommen und für den Hinweis die zweite von zwei
+gezeigten Formen gewählt (eine eigene Zeile, N53 g); danach wurde gebaut.
+
+```jsonc
+// Project, ergänzt
+{
+  "git": { "branch": "main", "head": "2ee09f6", "dirty": true },   // wie bisher: der zuletzt gelesene Stand
+  "gitUnanswered": true                    // neu. true: das letzte Lesen des Git-Stands blieb ohne Antwort
+}
+```
+
+| Nr. | Betrifft | Was gilt |
+|---|---|---|
+| N53 a | Datentyp `Project` | **`gitUnanswered` ist `true`, wenn das letzte Lesen des Git-Stands ohne Antwort blieb** – in genau den Fällen, in denen nach N49 a, N49 b und N50 c der letzte bekannte Stand weitergilt (die Frist lief ab, ein Kind hielt die Ausgabe offen, `git status` scheiterte). `git` am Projekt ist dann der zuletzt gelesene Stand, oder `null`, wenn es noch keinen gab (N49 d). |
+| N53 b | Datentyp `Project` | **Sonst ist es `false`:** nach jedem Lesen, das geantwortet hat – auch mit „kein Arbeitsbaum" oder weil `git` fehlt (N49 c) –, solange noch nie gelesen wurde, und wenn der Ordner fehlt (dann wird `git` nicht gefragt). |
+| N53 c | – | **Wie alt der Stand ist, sagt das Feld nicht.** Es ist ja oder nein, wie entschieden; eine Zeitangabe gibt es nicht. |
+| N53 d | Mitteilungen, N49 e | **`project.changed` geht hinaus, wenn das Feld wechselt** – in beide Richtungen, und auch dann, wenn `git` am Projekt gleich blieb. Einmal je Wechsel, nicht bei jedem weiteren Versuch ohne Antwort. |
+| N53 e | Vertrag 0002, Fassung | **`protocol` bleibt `2`.** Das Feld kommt dazu und ändert nichts Bestehendes: ein älterer Client überliest es, und ein neuerer Client liest ein fehlendes Feld eines älteren Dienstes als `false`. |
+| N53 f | Befehlszeile | **`tirnanog project ls` hängt in der Spalte ZWEIG ein Fragezeichen an:** `main ?`, `main * ?`, und nur `?`, wenn es noch keinen Stand gab (statt des Strichs für „kein Repo"). |
+| N53 g | Oberfläche, Ansicht „Projekte" | **Die Ansicht zeigt einen Hinweis** in der Zeile des Projekts in der Liste und im Kopf seiner Seite; die Sprachausgabe nennt ihn mit. Gewählt ist die eigene Zeile: im Kopf steht unter den Marken, mit einem Warnzeichen davor, „git antwortet gerade nicht. Gezeigt wird der zuletzt gelesene Stand." (ohne je gelesenen Stand: „… Der Git-Stand ist noch nicht gelesen."); in der Liste steht das Warnzeichen vor der Zeile zum Git-Stand, und sie endet auf „· zuletzt gelesen". Der Wortlaut sagt, was der Hub weiß – nicht „veraltet", denn ob sich etwas geändert hat, weiß er nicht. Fehlt der Ordner, steht kein Hinweis. |
+| N53 h | Oberfläche | **Gab es noch keinen Stand, heißt es nicht mehr „kein Git-Repo"**, sondern „Git-Stand unbekannt"; und wo ein Worktree nicht wählbar ist, nennt der Hinweis `git`, das nicht antwortet, statt eines fehlenden Repos. Wählbar wird dadurch nichts: ohne Stand gibt es weiter keine Worktrees (wie bisher bei `git: null`). |
+
+Was bleibt:
+
+- **Die Liste der Worktrees sagt es nicht.** `Worktree` hat kein solches Feld; dort gilt N50 (im Zweifel
+  „ungesichert"). Der Hinweis steht am Projekt.
+- **Ohne verbundenen Client liest der Dienst nicht im Takt** (N49 e). Das Feld sagt, wie das letzte Lesen
+  ausging – nicht, dass eben gelesen wurde.
+- **Ein Stand, der gelesen wurde und seither alt ist, trägt keinen Hinweis:** antwortet `git`, gilt der
+  Stand als gelesen, bis zum nächsten Takt.
+
+Nachweis:
+
+- **Dienst** (`ProjectGitAnswerTests`, mit einem Skript an der Stelle von `git`): das Feld nach einem Lesen
+  ohne Antwort, mit und ohne letzten Stand; nach der nächsten Antwort; nach „kein Repo"; bei fehlendem
+  Ordner; die Mitteilung einmal je Wechsel und nicht je Versuch; der Name `gitUnanswered` auf der Leitung
+  und ein Projekt ohne das Feld.
+- **Befehlszeile** (`ProjectCommandTests`): `project ls` gegen einen Dienst, dessen `git` an `status`
+  scheitert – `main * ?` und `?` –, und die Spalte für ein Projekt mit und ohne das Feld.
+- **Ansicht** (`ProjectBoardTests`): die Zeile der Liste, der Hinweis, die Zeile zu den Worktrees und was
+  die Sprachausgabe für eine Zeile nennt.
+- Mit `ProjectReadOnceTests` vier Klassen, 67 Tests, 0 rot; am Stand vor dem Bau waren 5 der neuen und
+  ergänzten Tests rot. Gegenprobe mit 21 Veränderungen an Dienst, Datentyp, Befehlszeile und Ansicht: jede
+  macht 1 bis 7 Tests rot.
+- **Am laufenden Fenster** gegen einen Probe-Dienst (eigener Datenordner, eigene Pipe; vor dem wirklichen
+  `git` stand ein Programm, das `status` scheitern ließ): ein Projekt mit zuletzt gelesenem Stand und eines
+  ohne zeigten Warnzeichen, Zeile und Hinweis wie in N53 g und h, bei 1280 und bei 940 Pixeln Breite;
+  `project ls` zeigte `main * ?` und `?`; nachdem `git` wieder antwortete, war beides weg. Was UI Automation
+  für die Zeilen nennt, enthält „git antwortet nicht".
+
+Nicht geprüft: ein `git`, das am Fenster wirklich hängt (die Probe ließ `status` scheitern, N50 c; das
+Hängen decken die Tests zu N49 ab); ein wirkliches Vorleseprogramm; die ausgelieferte Fassung in `dist\`.
+Bei 940 Pixeln Breite schneidet die Liste das Ende der Zeile ab („· zu…"); das Warnzeichen davor bleibt.
 
 ## Befund zur Bindung je CLI – abgenommen am 2026-12-09
 
